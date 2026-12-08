@@ -1,0 +1,14 @@
+{
+  "name": "wewant-iot",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": "24.13.0",
+    "pnpm": "11.18.0"
+  },
+  "scripts": {
+    "check:env": "node tools/check-env.mjs",
+    "check:content": "node tools/check-content.mjs"
+  }
+}
