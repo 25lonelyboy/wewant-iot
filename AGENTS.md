@@ -1,6 +1,6 @@
 # AGENTS.md
 
-wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备接入、状态与生产数据、OEE 等指标口径、北向集成。代码由人和 Agent 共同维护，公开仓库、MIT 许可（[ADR-0018](docs/adr/0018-public-repository-and-mit-license.md)）。领域术语以 [GLOSSARY.md](GLOSSARY.md) 为准，难以回退的决定记录在 [docs/adr/](docs/adr/)。
+wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备接入、状态与生产数据、OEE 等指标口径、北向接入。代码由人和 Agent 共同维护，公开仓库、MIT 许可（[ADR-0018](docs/adr/0018-public-repository-and-mit-license.md)）。领域术语以 [GLOSSARY.md](GLOSSARY.md) 为准，难以回退的决定记录在 [docs/adr/](docs/adr/)。
 
 ## 目录布局
 
