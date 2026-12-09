@@ -1,0 +1,54 @@
+name: 质量门
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    # edited 让改标题后重新校验，避免开门后改名绕过
+    types: [opened, synchronize, reopened, edited]
+
+# 两条状态检查只读仓库内容，不授予写权限
+permissions:
+  contents: read
+
+# 同一 PR 的新推送取消过期运行；主干推送按 ref 分组
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  content-gate:
+    # 固定名，供分支保护规则引用
+    name: 内容门
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.13.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:content
+
+  commit-message:
+    # 固定名，供分支保护规则引用；PR 事件校验标题，push 事件校验最新提交
+    name: 提交信息
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.13.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 校验 PR 标题
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s' "$PR_TITLE" | pnpm exec commitlint
+      - name: 校验最新提交
+        if: github.event_name == 'push'
+        run: git log -1 --pretty=%B | pnpm exec commitlint
