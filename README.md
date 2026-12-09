@@ -5,7 +5,7 @@
 ## 三端
 
 - `backend/` — .NET 后端宿主
-- `frontend/` — Vue 3 + TypeScript 前端
+- `web/` — Vue 3 + TypeScript 前端
 - `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型
 
 ## 命令

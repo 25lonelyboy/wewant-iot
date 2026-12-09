@@ -38,7 +38,7 @@
 Conventional Commits：`<type>(optional-scope): 中文描述`。
 
 - type 白名单十二项：`feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert` `security`；全小写。
-- scope 可选，出现时必须是端与工具目录的白名单之一：`backend` `frontend` `gateway` `docs` `tools`。
+- scope 可选，出现时必须是端与工具目录的白名单之一：`backend` `web` `gateway` `docs` `tools`。
 - 描述 4–50 字符、中文、不以句号或分号结尾；"描述必须是中文"工具无法校验，由规约与评审承担。
 - 破坏性变更在标题加 `!` 并在正文写 `BREAKING CHANGE:`。
 - PR 标题按同一规则校验（squash 后它就是主干提交）。
