@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const ADR_DIR = 'docs/adr/';
 const ADR_NAME = /^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
-const ADR_STATUS = new Set(['proposed', 'accepted', 'rejected', 'superseded', 'deprecated']);
+const ADR_STATUS = /^(?:proposed|accepted|deprecated|superseded by ADR-\d{4})$/;
 const CONFLICT_MARKER = /^(?:<{7}|={7}|>{7})(?:\s|$)/;
 const INLINE_LINK = /\[[^\]]*\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/g;
 const REFERENCE_LINK = /^\s{0,3}\[[^\]]+\]:\s*(\S+)/;
@@ -171,8 +171,8 @@ function checkAdr(relPath, frontmatter, numbers) {
   const status = frontmatter.fields.get('status');
   if (!status) {
     report(relPath, 1, 'frontmatter 缺少 status');
-  } else if (!ADR_STATUS.has(status.value)) {
-    report(relPath, status.line, `status 取值非法：${status.value}`);
+  } else if (!ADR_STATUS.test(status.value)) {
+    report(relPath, status.line, `status 必须是 proposed、accepted、deprecated 或 superseded by ADR-NNNN：${status.value}`);
   }
   const date = frontmatter.fields.get('date');
   if (!date) {
