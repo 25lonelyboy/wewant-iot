@@ -1,0 +1,29 @@
+# 协作流
+
+本仓库由人和 Agent 共同开发，走 GitHub issue 驱动的分支流。远端仓库为 `25lonelyboy/wewant-iot`，issue 用法见 [issue-tracker.md](issue-tracker.md)。
+
+## 端到端流程
+
+1. 领取 issue：一个切片对应一个 issue，范围以 issue 的验收标准为准。
+2. 拉主题分支：分支名格式 `<type>/<issue 编号>-<简短英文描述>`，`type` 与提交类型白名单一致（见 [toolchain.md](toolchain.md)）。例如 `docs/6-agent-protocol-docs`、`chore/3-env-and-content-gate`。
+3. 开发与自检：每片改动有红绿证明——先证明检查能变红（故意违规被拦下），再撤销使其变绿。提交前本地跑内容门。
+4. 提交与推送：提交信息遵循 Conventional Commits（见 [toolchain.md](toolchain.md)），钩子与 CI 都会校验。
+5. 开 PR：标题同样必须通过提交信息校验（squash 后即主干提交）；PR 描述写明验证方式与结果，按 DoD 逐条勾选（见 [definition-of-done.md](definition-of-done.md)）。
+6. 评审与合并：必需状态检查为「内容门」与「提交信息」两个 CI 作业，全部通过后由**人**评审并 squash 合并；合并后自动删除分支。
+
+## 合并策略
+
+- 主干开发，`main` 历史线性。
+- 只允许 squash 合并，关闭 merge commit 与 rebase merge：每个 PR 在主干上正好对应一个提交。
+- 主干保护要求必须走 PR、必须过两个状态检查、禁止强推与删除分支；管理员同样受限。
+
+## 禁止事项
+
+- 不直接向 `main` 推送，不强推（force push），不删除主干。
+- 不绕过钩子（如 `--no-verify`）提交或推送。本地钩子可被绕过，但 CI 是唯一权威，绕过的提交在 PR 上仍会被拦下。
+- Agent 不自行合并 PR、不启用自动合并（auto-merge）。合并动作永远由人完成。
+- 不把与本 issue 无关的问题顺手修进当前分支：发现范围外问题，另开 issue，留待排期。
+
+## 范围纪律
+
+变更范围以 ticket 为准。实现过程中发现缺口、冲突或改进点时，记录到 issue 并在 PR 描述中引用，不扩大本期范围；需要改变已接受决定的，走 ADR 替代流程（见 [doc-discipline.md](doc-discipline.md)），不直接修改。
