@@ -7,7 +7,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 顶层按端扁平划分，不引入额外的源码外层目录：
 
 - `backend/` — .NET 后端宿主（骨架未落地）
-- `frontend/` — Vue 3 + TypeScript 前端（骨架未落地）
+- `web/` — Vue 3 + TypeScript 前端（骨架未落地）
 - `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型（骨架未落地）
 - `docs/` — ADR 与 Agent 规约专题文档
 - `tools/` — 环境自检与内容门脚本
@@ -45,5 +45,5 @@ pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据
 - [docs/agents/triage-labels.md](docs/agents/triage-labels.md) — triage 标签词汇
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
 - [docs/agents/backend.md](docs/agents/backend.md) — 后端规约模板：骨架落地时实例化
-- [docs/agents/frontend.md](docs/agents/frontend.md) — 前端规约模板：骨架落地时实例化
+- [docs/agents/web.md](docs/agents/web.md) — 前端规约模板：骨架落地时实例化
 - [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约模板：骨架落地时实例化
