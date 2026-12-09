@@ -1,18 +1,18 @@
-# Domain Docs
+# 领域文档
 
-How the engineering skills should consume this repo's domain documentation when exploring the codebase.
+工程 skill 在探索代码库时，应按下述方式消费本仓库的领域文档。
 
-## Before exploring, read these
+## 探索前先读这些
 
-- **`GLOSSARY.md`** at the repo root, or
-- **`GLOSSARY-MAP.md`** at the repo root if it exists: it points at one `GLOSSARY.md` per context. Read each one relevant to the topic.
-- **`docs/adr/`**: read ADRs that touch the area you're about to work in. In multi-context repos, also check `src/<context>/docs/adr/` for context-scoped decisions.
+- 仓库根级的 **`GLOSSARY.md`**；或
+- 根级存在 **`GLOSSARY-MAP.md`** 时以其为准：它按上下文各指向一份 `GLOSSARY.md`，只读与当前主题相关的。
+- **`docs/adr/`**：阅读与即将改动领域相关的 ADR。多上下文仓库还要查 `src/<context>/docs/adr/` 下按上下文划分的决定。
 
-If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
+这些文件若不存在，**直接继续，不做提示**：不要报告缺失，也不要主动建议先创建。`/domain-modeling` skill（经 `/grill-with-docs` 与 `/improve-codebase-architecture` 进入）会在术语或决定真正定下来时按需创建它们。
 
-## File structure
+## 文件结构
 
-Single-context repo (most repos):
+单上下文仓库（多数仓库）：
 
 ```
 /
@@ -23,7 +23,7 @@ Single-context repo (most repos):
 └── src/
 ```
 
-Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
+多上下文仓库（根级存在 `GLOSSARY-MAP.md`）：
 
 ```
 /
@@ -38,14 +38,14 @@ Multi-context repo (presence of `GLOSSARY-MAP.md` at the root):
         └── docs/adr/
 ```
 
-## Use the glossary's vocabulary
+## 使用术语表的词汇
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
+输出中点名领域概念时（issue 标题、重构提案、假设、测试名），使用 `GLOSSARY.md` 中定义的术语，不漂移到术语表明确避免的同义词。
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
+如果需要的概念还不在术语表里，这是一个信号：要么你在发明项目不用的说法（重新考虑），要么存在真实缺口（记录下来交给 `/domain-modeling`）。
 
-## Flag ADR conflicts
+## 标记 ADR 冲突
 
-If your output contradicts an existing ADR, surface it explicitly rather than silently overriding:
+如果输出与既有 ADR 矛盾，显式指出，而不是静默覆盖：
 
 > _Contradicts ADR-0007 (event-sourced orders), but worth reopening because…_
