@@ -11,12 +11,12 @@
 ## 命令
 
 ```bash
-pnpm install        # 安装依赖并自动装好本地钩子
-pnpm check:env      # 环境自检：Node / pnpm / .NET 版本，Go 只警告
-pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据
+pnpm install
+pnpm check:env
+pnpm check:content
 ```
 
-版本钉住与工具链细节见 [docs/agents/toolchain.md](docs/agents/toolchain.md)。
+命令定义与版本钉住的单一来源见 [docs/agents/toolchain.md](docs/agents/toolchain.md)。
 
 ## 决策与规约
 
