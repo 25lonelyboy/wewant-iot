@@ -44,3 +44,6 @@ pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据
 - [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) — issue 与 spec 的跟踪方式
 - [docs/agents/triage-labels.md](docs/agents/triage-labels.md) — triage 标签词汇
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
+- [docs/agents/backend.md](docs/agents/backend.md) — 后端规约模板：骨架落地时实例化
+- [docs/agents/frontend.md](docs/agents/frontend.md) — 前端规约模板：骨架落地时实例化
+- [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约模板：骨架落地时实例化
