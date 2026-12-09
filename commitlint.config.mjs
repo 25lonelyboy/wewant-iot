@@ -1,0 +1,37 @@
+const TYPES = [
+  'feat',
+  'fix',
+  'docs',
+  'style',
+  'refactor',
+  'perf',
+  'test',
+  'build',
+  'ci',
+  'chore',
+  'revert',
+  'security',
+];
+
+const SCOPES = ['backend', 'frontend', 'gateway', 'docs', 'tools'];
+
+const noTrailingPunctuation = ({ subject }) => {
+  if (!subject) return [true, ''];
+  return [!/[.。;；]$/.test(subject), '描述不能以句号或分号结尾'];
+};
+
+export default {
+  extends: ['@commitlint/config-conventional'],
+  plugins: [{ rules: { 'subject-no-trailing-punctuation': noTrailingPunctuation } }],
+  rules: {
+    'type-enum': [2, 'always', TYPES],
+    'type-case': [2, 'always', 'lower-case'],
+    'scope-enum': [2, 'always', SCOPES],
+    'scope-case': [2, 'always', 'lower-case'],
+    'subject-min-length': [2, 'always', 4],
+    'subject-max-length': [2, 'always', 50],
+    'subject-no-trailing-punctuation': [2, 'always'],
+    'body-leading-blank': [2, 'always'],
+    'footer-leading-blank': [2, 'always'],
+  },
+};
