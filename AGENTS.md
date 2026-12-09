@@ -26,14 +26,14 @@ pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据
 
 ## 八条硬规则
 
-1. **分支与合并纪律**：不直推主干、不强推、不绕过钩子、不自行合并 PR、不启用自动合并（[collaboration.md](docs/agents/collaboration.md)）。
-2. **不改已接受的决定**：只能新增 ADR 标记替代，不编辑既有 ADR 结论（[doc-discipline.md](docs/agents/doc-discipline.md)）。
-3. **不搬项目材料**：客户名称、现场数据、商务资料、外部文档代号一律不入公开仓库。
-4. **不写解释代码的文档**：不把代码或脚本实现复制进文档，文档只记终态与理由。
-5. **不顺手修范围外问题**：发现即记 issue，变更范围以当前 ticket 为准（[collaboration.md](docs/agents/collaboration.md)）。
-6. **不新增依赖与文件**：除非 ticket 明确要求（[definition-of-done.md](docs/agents/definition-of-done.md)）。
-7. **不用术语表标记避免的同义词**（[GLOSSARY.md](GLOSSARY.md)）。
-8. **不提交密钥与内网地址**：含任何日志、issue、PR 描述（[doc-discipline.md](docs/agents/doc-discipline.md)）。
+1. **分支与合并纪律**：每个改动经主题分支与 PR 进主干，合并由人完成；历史只追加不改写，钩子保持生效（[collaboration.md](docs/agents/collaboration.md)）。
+2. **决定变更走替代**：改变已接受的决定时新增 ADR 标记替代，既有结论保持原文（[doc-discipline.md](docs/agents/doc-discipline.md)）。
+3. **仓库只放产品级内容**：客户名称、现场数据、商务资料与外部文档代号留在仓库外（[doc-discipline.md](docs/agents/doc-discipline.md)）。
+4. **文档只写终态与理由**：行为描述指向配置与命令本身，不复述实现。
+5. **范围以 ticket 为准**：范围外问题记 issue 后回到本切片（[collaboration.md](docs/agents/collaboration.md)）。
+6. **新增依赖与文件先在 ticket 说明理由**（[definition-of-done.md](docs/agents/definition-of-done.md)）。
+7. **术语以术语表为准**：使用 [GLOSSARY.md](GLOSSARY.md) 收录的词。
+8. **协作记录只含可公开信息**：密钥与内网地址由本地配置承载，日志、issue、PR 同样遵守（[doc-discipline.md](docs/agents/doc-discipline.md)）。
 
 ## 专题文档索引
 

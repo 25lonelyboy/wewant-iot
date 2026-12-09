@@ -4,12 +4,12 @@
 
 ## 版本钉住
 
-| 工具 | 钉住方式 | 当前值 |
-|------|----------|--------|
-| Node | `package.json` 的 `engines.node`（精确版本） | 24.13.0 |
-| pnpm | `package.json` 的 `packageManager` 与 `engines.pnpm` | 11.18.0 |
-| .NET SDK | 根级 `global.json`（`latestPatch` 滚动） | 10.0.300 |
-| Go | 暂未钉住，安装与锁定推迟到网关骨架阶段 | — |
+| 工具 | 钉住方式 |
+|------|----------|
+| Node | `package.json` 的 `engines.node`（精确版本），CI 与本地同源 |
+| pnpm | `package.json` 的 `packageManager` 与 `engines.pnpm` |
+| .NET SDK | 根级 `global.json`（`latestPatch` 滚动） |
+| Go | 暂未钉住，安装与锁定推迟到网关骨架阶段 |
 
 ## 命令入口
 
@@ -38,7 +38,7 @@
 Conventional Commits：`<type>(optional-scope): 中文描述`。
 
 - type 白名单十二项：`feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert` `security`；全小写。
-- scope 可选，出现时必须是端与工具目录的白名单之一：`backend` `web` `gateway` `docs` `tools`。
+- scope 可选，出现时必须是端、工具目录或 CI 的白名单之一：`backend` `web` `gateway` `docs` `tools` `ci`。
 - 描述 4–50 字符、中文、不以句号或分号结尾；"描述必须是中文"工具无法校验，由规约与评审承担。
 - 破坏性变更在标题加 `!` 并在正文写 `BREAKING CHANGE:`。
 - PR 标题按同一规则校验（squash 后它就是主干提交）。
