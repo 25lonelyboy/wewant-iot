@@ -2,7 +2,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\WeWant.Iot.Framework\WeWant.Iot.Framework.csproj" />
+    <ProjectReference Include="..\Modules\PlatformGovernance\WeWant.Iot.PlatformGovernance.Infrastructure\WeWant.Iot.PlatformGovernance.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\PlatformSupport\WeWant.Iot.PlatformSupport.Infrastructure\WeWant.Iot.PlatformSupport.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\DeviceAssets\WeWant.Iot.DeviceAssets.Infrastructure\WeWant.Iot.DeviceAssets.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\RealtimeMonitoring\WeWant.Iot.RealtimeMonitoring.Infrastructure\WeWant.Iot.RealtimeMonitoring.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\ProductionCoordination\WeWant.Iot.ProductionCoordination.Infrastructure\WeWant.Iot.ProductionCoordination.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\PerformanceAnalytics\WeWant.Iot.PerformanceAnalytics.Infrastructure\WeWant.Iot.PerformanceAnalytics.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\IntegrationEdge\WeWant.Iot.IntegrationEdge.Infrastructure\WeWant.Iot.IntegrationEdge.Infrastructure.csproj" />
   </ItemGroup>
 

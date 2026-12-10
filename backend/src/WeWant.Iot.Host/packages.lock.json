@@ -33,6 +33,71 @@
       },
       "wewant.iot.kernel": {
         "type": "Project"
+      },
+      "wewant.iot.performanceanalytics.core": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Kernel": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.performanceanalytics.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Framework": "[1.0.0, )",
+          "WeWant.Iot.PerformanceAnalytics.Core": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.platformgovernance.core": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Kernel": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.platformgovernance.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Framework": "[1.0.0, )",
+          "WeWant.Iot.PlatformGovernance.Core": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.platformsupport.core": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Kernel": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.platformsupport.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Framework": "[1.0.0, )",
+          "WeWant.Iot.PlatformSupport.Core": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.productioncoordination.core": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Kernel": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.productioncoordination.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Framework": "[1.0.0, )",
+          "WeWant.Iot.ProductionCoordination.Core": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.realtimemonitoring.core": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Kernel": "[1.0.0, )"
+        }
+      },
+      "wewant.iot.realtimemonitoring.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Framework": "[1.0.0, )",
+          "WeWant.Iot.RealtimeMonitoring.Core": "[1.0.0, )"
+        }
       }
     }
   }
