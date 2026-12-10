@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\WeWant.Iot.IntegrationEdge.Core\WeWant.Iot.IntegrationEdge.Core.csproj" />
+    <ProjectReference Include="..\..\..\WeWant.Iot.Framework\WeWant.Iot.Framework.csproj" />
+  </ItemGroup>
+
+</Project>

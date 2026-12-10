@@ -8,7 +8,7 @@ on:
     # edited 让改标题后重新校验，避免开门后改名绕过
     types: [opened, synchronize, reopened, edited]
 
-# 两条状态检查只读仓库内容，不授予写权限
+# 质量门各作业只读仓库内容，不授予写权限
 permissions:
   contents: read
 
@@ -52,3 +52,20 @@ jobs:
       - name: 校验最新提交
         if: github.event_name == 'push'
         run: git log -1 --pretty=%B | pnpm exec commitlint
+
+  backend-gate:
+    # 固定名，供分支保护规则引用；与本地 pnpm check:backend 同一条命令
+    name: 后端门
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:backend

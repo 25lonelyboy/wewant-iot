@@ -13,10 +13,11 @@
 
 ## 命令入口
 
-统一入口只有两条 pnpm 脚本，不引入 make 或 Taskfile：
+统一入口只有三条 pnpm 脚本，不引入 make 或 Taskfile：
 
 - `pnpm check:env`：环境自检，核对 Node、pnpm、.NET 是否满足钉住版本；Go 缺失只警告不失败。
 - `pnpm check:content`：内容门，一次性输出全部违规（文件与行号），退出码非零即未通过。
+- `pnpm check:backend`：后端门，依次还原（锁定模式）、构建与测试 `backend/WeWant.Iot.slnx`；警告即错误由 `backend/Directory.Build.props` 强制。
 
 安装依赖即装好钩子（`pnpm install` 的 `prepare` 脚本），无需单独的环境初始化命令。
 
@@ -31,7 +32,13 @@
 ## 钩子与 CI
 
 - 本地 husky 钩子：`commit-msg` 跑 commitlint；`pre-push` 跑内容门。钩子可被绕过，CI 是唯一权威。
-- CI（`.github/workflows/quality-gate.yml`）两个作业，名字固定供主干保护引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）。
+- CI（`.github/workflows/quality-gate.yml`）三个作业，名字固定供主干保护引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）。
+
+## 依赖与锁文件
+
+- NuGet 包版本集中在 `backend/Directory.Packages.props`，锁文件是各项目的 `packages.lock.json`；`pnpm check:backend` 以锁定模式还原，锁文件与实际依赖不一致会直接失败。
+- 增删或升级依赖后，先在 `backend/` 运行一次不带锁定模式的 `dotnet restore WeWant.Iot.slnx` 更新锁文件，再提交。
+- Dependabot 每周检查 NuGet、npm 与 GitHub Actions 依赖（`.github/dependabot.yml`）；依赖更新的 PR 需要同时带上刷新后的锁文件。
 
 ## 提交与 PR 标题规范
 
