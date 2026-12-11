@@ -40,11 +40,6 @@
         "resolved": "3.1.4",
         "contentHash": "5mj99LvCqrq3CNi06xYdyIAXOEh+5b33F2nErCzI5zWiDdLHXiPXEWFSUAF8zlIv0ZWqjZNCwHTQeAPYbF3pCg=="
       },
-      "Microsoft.AspNetCore.TestHost": {
-        "type": "Transitive",
-        "resolved": "10.0.9",
-        "contentHash": "mR4y30XFsVbn7EwV3Ic5/KMBO5QGwukTJE2ztGmpAST5ACX+Z+9r+Y6D1eibJojsOIW5KHpM4myo9/aRALJOyg=="
-      },
       "Microsoft.CodeCoverage": {
         "type": "Transitive",
         "resolved": "17.14.1",
@@ -412,7 +407,10 @@
         }
       },
       "wewant.iot.framework": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Kernel": "[1.0.0, )"
+        }
       },
       "wewant.iot.host": {
         "type": "Project",
@@ -507,6 +505,12 @@
           "WeWant.Iot.Framework": "[1.0.0, )",
           "WeWant.Iot.RealtimeMonitoring.Core": "[1.0.0, )"
         }
+      },
+      "Microsoft.AspNetCore.TestHost": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.9, )",
+        "resolved": "10.0.9",
+        "contentHash": "mR4y30XFsVbn7EwV3Ic5/KMBO5QGwukTJE2ztGmpAST5ACX+Z+9r+Y6D1eibJojsOIW5KHpM4myo9/aRALJOyg=="
       }
     }
   }

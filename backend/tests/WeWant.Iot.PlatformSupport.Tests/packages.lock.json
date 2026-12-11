@@ -94,7 +94,10 @@
         }
       },
       "wewant.iot.framework": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "WeWant.Iot.Kernel": "[1.0.0, )"
+        }
       },
       "wewant.iot.kernel": {
         "type": "Project"
