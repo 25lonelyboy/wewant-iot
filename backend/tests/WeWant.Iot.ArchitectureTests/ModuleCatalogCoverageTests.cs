@@ -38,6 +38,38 @@ public sealed class ModuleCatalogCoverageTests
     }
 
     [Fact]
+    public void ModuleDirectoriesMatchSolutionModules()
+    {
+        var directories = SolutionModules.ModuleDirectories()
+            .Select(path => Path.GetFileName(path)!)
+            .ToArray();
+        var declaredBySolution = SolutionModules.InfrastructureAssemblyNames()
+            .Select(ModuleAssemblies.ModuleOf)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(declaredBySolution, directories);
+    }
+
+    [Fact]
+    public void EveryModuleDirectoryDeclaresCoreAndInfrastructureProjects()
+    {
+        foreach (var directory in SolutionModules.ModuleDirectories())
+        {
+            var module = Path.GetFileName(directory);
+            var core = Path.Combine(directory, $"WeWant.Iot.{module}.Core", $"WeWant.Iot.{module}.Core.csproj");
+            var infrastructure = Path.Combine(
+                directory,
+                $"WeWant.Iot.{module}.Infrastructure",
+                $"WeWant.Iot.{module}.Infrastructure.csproj");
+
+            Assert.True(File.Exists(core), $"{module} 目录缺少 Core 项目：{core}");
+            Assert.True(File.Exists(infrastructure), $"{module} 目录缺少 Infrastructure 项目：{infrastructure}");
+        }
+    }
+
+    [Fact]
     public void EveryModuleAssemblyDeclaresExactlyOneModule()
     {
         var assemblies = ModuleAssemblies.LoadInfrastructure();

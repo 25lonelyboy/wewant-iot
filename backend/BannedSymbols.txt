@@ -1,0 +1,12 @@
+P:System.DateTime.Now;禁止本地时间，注入 TimeProvider（ADR-0020）
+P:System.DateTime.UtcNow;禁止系统时钟，注入 TimeProvider（ADR-0020）
+P:System.DateTimeOffset.Now;禁止本地时间，注入 TimeProvider（ADR-0020）
+P:System.DateTimeOffset.UtcNow;禁止系统时钟，注入 TimeProvider（ADR-0020）
+P:System.Threading.Tasks.Task`1.Result;禁止同步等待，改用 await（ADR-0019）
+M:System.Threading.Tasks.Task.Wait;禁止同步等待，改用 await（ADR-0019）
+M:System.Threading.Tasks.Task.Wait(System.Int32);禁止同步等待，改用 await（ADR-0019）
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);禁止同步等待，改用 await（ADR-0019）
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);禁止同步等待，改用 await（ADR-0019）
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);禁止同步等待，改用 await（ADR-0019）
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan,System.Threading.CancellationToken);禁止同步等待，改用 await（ADR-0019）
+M:System.Guid.NewGuid;禁止随机 GUID，标识由平台标识契约生成（ADR-0020）

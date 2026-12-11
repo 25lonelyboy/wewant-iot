@@ -1,11 +1,107 @@
-# 后端 Agent 规约（模板）
+# 后端 Agent 规约
 
-状态：**模板**。`backend/` 骨架落地时按本提纲实例化填写；此前不预写具体规约。模块边界与技术栈的既成决定以 [ADR-0011](../adr/0011-tech-stack.md)、[ADR-0012](../adr/0012-module-boundaries-and-split.md) 为准，本文件只登记落地时需要补齐的端内细则。
+状态：**已实例化**（2026-12-11，骨架期）。本文件规定后端代码放在哪里、依赖方向与横切契约；技术栈与模块拆分见 [ADR-0011](../adr/0011-tech-stack.md)、[ADR-0012](../adr/0012-module-boundaries-and-split.md)，其余难以回退的决定见[关联决定](#关联决定)，领域术语以 [GLOSSARY.md](../../GLOSSARY.md) 为准。
 
-## 落地时需填的最小内容
+## 模块映射
 
-- **目录与模块映射**：七个业务模块到 .NET 项目/目录的一一对应，及每个模块的 DbContext 与表/schema 归属。
-- **命名与分层约定**：模块内目录分层、类型与成员命名、公开应用接口（拆分缝）的声明位置。
-- **对外契约**：REST 路由与错误响应形态、领域事件与 outbox/inbox 的字段约定、配置键清单。
-- **测试与红绿门槛**：架构测试如何强制模块依赖方向、跨模块事件的最小回归样例、哪些行为必须有单测。
-- **术语对齐点**：涉及五态、停机区间、OEE 口径的实现必须引用 [GLOSSARY.md](../../GLOSSARY.md) 的词条，不另立说法。
+七个业务模块各占 `backend/src/Modules/<模块>/` 下一个目录，目录内固定两个项目：
+
+| 模块 | Core 项目 | Infrastructure 项目 |
+|------|-----------|---------------------|
+| PlatformGovernance | `WeWant.Iot.PlatformGovernance.Core` | `WeWant.Iot.PlatformGovernance.Infrastructure` |
+| PlatformSupport | `WeWant.Iot.PlatformSupport.Core` | `WeWant.Iot.PlatformSupport.Infrastructure` |
+| DeviceAssets | `WeWant.Iot.DeviceAssets.Core` | `WeWant.Iot.DeviceAssets.Infrastructure` |
+| RealtimeMonitoring | `WeWant.Iot.RealtimeMonitoring.Core` | `WeWant.Iot.RealtimeMonitoring.Infrastructure` |
+| ProductionCoordination | `WeWant.Iot.ProductionCoordination.Core` | `WeWant.Iot.ProductionCoordination.Infrastructure` |
+| PerformanceAnalytics | `WeWant.Iot.PerformanceAnalytics.Core` | `WeWant.Iot.PerformanceAnalytics.Infrastructure` |
+| IntegrationEdge | `WeWant.Iot.IntegrationEdge.Core` | `WeWant.Iot.IntegrationEdge.Infrastructure` |
+
+内核 `WeWant.Iot.Kernel`、公共技术层 `WeWant.Iot.Framework` 与宿主 `WeWant.Iot.Host` 不是业务模块，不进入模块目录、不声明 `IModule`。
+
+每个模块自有表/schema 与 DbContext，跨模块不共享表、不做跨 schema 外键或 join，只传 ID 或经公开查询接口读取（ADR-0012）。schema 与 DbContext 名称随模块首个持久化切片登记，不预建空壳。
+
+## 分层与依赖
+
+- **Core**：Domain 与 Application，只引用内核；物理上看不到 ASP.NET Core、EF、Npgsql、Redis。
+- **Infrastructure**：Api、持久化、外部适配器与模块组合；引用本模块 Core 与公共技术层。
+- **Host**：只引用各模块 Infrastructure 与公共技术层，不直接使用模块 Domain/Application/Persistence 命名空间。
+- 模块之间零引用，反向通知走领域事件（ADR-0012）。
+- 内核准入：至少两个模块要用、不含业务规则、只依赖 BCL；当前只放 `Result`、`Error` 与 `ErrorType`。
+- 公共技术层准入：跨模块的 HTTP/装配契约，或出现第二个消费者才上移的适配器；单一消费者留在模块内。内核与公共技术层不叫 Common/Shared。
+
+模块内目录按 `Domain`、`Application`、`Api`、`Persistence`、`Adapters` 组织；应用接口放 Core/Application，是未来拆分缝，一期只有进程内实现。
+
+## 装配
+
+- `IModule` 在模块 Infrastructure 实现一次，`Name` 与目录、程序集一致。
+- `ModuleCatalog` 手写固定顺序：PlatformGovernance、PlatformSupport、DeviceAssets、RealtimeMonitoring、ProductionCoordination、PerformanceAnalytics、IntegrationEdge；不做反射扫描或运行时插件加载。
+- 宿主启用 `ValidateOnBuild` 与 `ValidateScopes`，装配错误在启动时暴露。
+- 新增模块必须同时补 Core、Infrastructure、解决方案、`ModuleCatalog` 与冒烟测试；漏注册、重复声明与跨模块引用由架构测试拦截。
+- 生产宿主只发布 `/health/live` 与 `/health/ready`，骨架期没有业务端点。
+
+## 对外契约
+
+对外的 REST/JSON、`/api/v1`、成功与失败形状、状态映射、版本与分页规则以 [ADR-0019](../adr/0019-http-contract-and-error-shape.md) 为准；实现入口是 `WeWant.Iot.Framework.Http`，生产宿主与测试宿主共用同一条管道。新增端点必须复用该管道，不自定义 JSON 或错误形状，也不使用成功信封。
+
+## 错误码
+
+错误码格式 `<模块>.<场景>`：小写英文、永不复用、永不本地化；平台级通用错误使用保留前缀 `platform`。本表是唯一注册表，新增码在同一 PR 登记并同步前端文案映射。
+
+| code | 语义 | HTTP |
+|------|------|------|
+| `platform.unexpected` | 未预期异常，响应不含内部细节 | 500 |
+
+## 标识
+
+代理主键 UUIDv7 加不可变业务编码、租户与工厂必填、W3C traceId 与幂等键构成见 [ADR-0020](../adr/0020-identity-and-time.md)。UUIDv7 生成器随首个业务模块落地，本期不预建；模块代码只经平台标识契约取 ID，不自行生成随机 GUID。
+
+## 时间
+
+时刻用 `DateTimeOffset`、UTC 存储与传输、入站必须带时区、`TimeOnly` 加 IANA 工厂时区表达重复口径、区间半开，完整规则见 [ADR-0020](../adr/0020-identity-and-time.md)。代码禁止直接读系统时钟，统一注入 `TimeProvider`；事件时刻、接收时刻与生产日以 [GLOSSARY.md](../../GLOSSARY.md) 为准。工厂时区即 [ADR-0007](../adr/0007-time-and-shift.md) 的"站点时区"，对外统一写"工厂时区"。
+
+## 日志
+
+- 请求日志作用域固定携带 `traceId`、`tenantId`、`factoryId`、`method`、`path`；请求体、响应体与请求头不进日志。
+- 健康探针不进请求日志。控制台日志为 JSON、含作用域、时间戳用 UTC。
+- 未预期异常只在边界处理器记录一次，对外只给 500、稳定 `code` 与 `traceId`，不含堆栈或内部异常消息。
+- 密钥、口令、令牌与凭据字段永不进入日志与序列化输出。
+
+## 配置
+
+| 键 | 必填 | 说明 |
+|----|------|------|
+| `Platform:TenantId` | 是 | 租户 UUID，非空 |
+| `Platform:FactoryId` | 是 | 工厂 UUID，非空 |
+| `Platform:FactoryTimeZone` | 是 | IANA 工厂时区，必须可解析 |
+| `Platform:Cors:AllowedOrigins` | 否 | 跨域来源白名单，空集合不放行任何来源 |
+| `Platform:MaxRequestBodySizeBytes` | 否 | 请求体上限（字节） |
+
+默认值、格式校验与启动失败行为以 `WeWant.Iot.Framework.Platform` 的实现为准。站点级真实值由部署配置或密钥管理承载，仓库内不留占位值、不提交密钥。
+
+## 安全
+
+- 业务端点默认要求认证、健康检查显式匿名是对外契约承诺；认证与鉴权实现随平台治理落地，本期管道不放占位策略。
+- 跨域只认配置白名单；HSTS 只在生产启用；请求体上限走 Kestrel 配置。
+- 错误响应不含堆栈、内部异常消息或敏感字段；未预期异常统一映射为 500。
+- 限流的 429 与 `Retry-After` 先定契约，实现后置。
+
+## 测试与强制约束
+
+- 后端门是 `pnpm check:backend`：锁定模式还原、构建、测试整个解决方案；警告即错误。
+- 架构测试（`backend/tests/WeWant.Iot.ArchitectureTests`）强制：内核只依赖 BCL；Framework 不引用业务模块与宿主；模块之间程序集与类型两级零引用；宿主不依赖模块 Domain/Application/Persistence 命名空间；物理模块目录、解决方案、构建输出、`IModule` 声明与 `ModuleCatalog` 一一对应。
+- 禁用 API 由 `Microsoft.CodeAnalysis.BannedApiAnalyzers` 在构建期拦截，清单以 `backend/BannedSymbols.txt` 为准：本地/系统时间、`Task.Result`、`Task.Wait` 与 `Guid.NewGuid`。替代：时间注入 `TimeProvider`，异步用 `await`，标识由平台标识契约生成。测试同样受清单约束，固定输入用常量或可控时钟。
+- 契约测试跑在只注册测试端点的测试宿主上，复用生产管道；模块行为测试放 `backend/tests/WeWant.Iot.<模块>.Tests`。
+- 新增模块或依赖按 ticket 说明理由，依赖锁文件随同提交。
+
+## 术语对齐
+
+- 设备状态只用术语表的**五态**（运行、待机、故障、离线、未知）；**离线**是数据质量问题，不计入停机或性能损失。
+- **停机区间**只由**状态事件**派生；**停机上报**补充原因，不改变区间起止。
+- OEE 只用**时间稼动率**×**性能效率**×**质量合格率**；质量默认**首次通过（FPY）**，**最终良品率**不能替代质量因子。
+- 时间口径用**事件时刻**、**接收时刻**、**生产日**、**班次净时长**等术语表词条，不另立说法。
+
+## 关联决定
+
+- [ADR-0019：客户端 HTTP 契约与错误形状](../adr/0019-http-contract-and-error-shape.md)
+- [ADR-0020：标识与时间](../adr/0020-identity-and-time.md)
+- [ADR-0021：后端工程结构与装配](../adr/0021-backend-structure-and-assembly.md)

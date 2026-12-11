@@ -25,6 +25,18 @@ internal static class SolutionModules
             .ToArray();
     }
 
+    /// <summary>
+    /// 列出 <c>src/Modules/</c> 下的物理模块目录，抓目录存在但未登记进解决方案的情况。
+    /// </summary>
+    public static IReadOnlyList<string> ModuleDirectories()
+    {
+        var modulesRoot = Path.Combine(Path.GetDirectoryName(FindSolutionFile())!, "src", "Modules");
+
+        return Directory.EnumerateDirectories(modulesRoot)
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+    }
+
     private static string FindSolutionFile()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
