@@ -17,7 +17,7 @@
 
 - `pnpm check:env`：环境自检，核对 Node、pnpm、.NET 是否满足钉住版本；Go 缺失只警告不失败。
 - `pnpm check:content`：内容门，一次性输出全部违规（文件与行号），退出码非零即未通过。
-- `pnpm check:backend`：后端门，依次还原（锁定模式）、构建与测试 `backend/WeWant.Iot.slnx`；警告即错误由 `backend/Directory.Build.props` 强制。
+- `pnpm check:backend`：后端门，依次还原（锁定模式）、构建与测试 `backend/WeWant.Iot.slnx`；架构测试与禁用 API 分析在同一构建/测试中执行，警告即错误由 `backend/Directory.Build.props` 强制。
 
 安装依赖即装好钩子（`pnpm install` 的 `prepare` 脚本），无需单独的环境初始化命令。
 
@@ -28,6 +28,15 @@
 1. 文本卫生：CRLF、行尾空白、UTF-8 BOM、合并冲突标记、末尾缺换行、Markdown 首行必须是标题。
 2. 本地相对链接可解析（指向仓库外或不存在的目标报错）。
 3. ADR 元数据：文件名形态、编号唯一、`status` 枚举、`date` 为真实 `YYYY-MM-DD`。
+
+## 后端强制约束
+
+后端门包含两条构建期约束，均由 `pnpm check:backend` 执行，本地与 CI 同源：
+
+- **禁用 API**：`Microsoft.CodeAnalysis.BannedApiAnalyzers` 经 `Directory.Build.props` 应用于所有后端项目，符号清单是 `backend/BannedSymbols.txt`；警告即错误。新增禁用项改清单，不在代码里加例外。
+- **架构测试**：`backend/tests/WeWant.Iot.ArchitectureTests` 校验内核、公共技术层、模块与宿主的依赖方向，以及解决方案模块与目录、`ModuleCatalog` 的一一对应。新增模块或依赖边时必须让这些测试保持绿色，规则说明见 [backend.md](backend.md#测试与强制约束)。
+
+依赖版本集中在 `backend/Directory.Packages.props`；新增分析器或包后按[依赖与锁文件](#依赖与锁文件)刷新锁文件。
 
 ## 钩子与 CI
 

@@ -8,6 +8,12 @@
         "resolved": "10.0.9",
         "contentHash": "mR4y30XFsVbn7EwV3Ic5/KMBO5QGwukTJE2ztGmpAST5ACX+Z+9r+Y6D1eibJojsOIW5KHpM4myo9/aRALJOyg=="
       },
+      "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
+        "type": "Direct",
+        "requested": "[3.3.4, )",
+        "resolved": "3.3.4",
+        "contentHash": "0k2Jwpc8eq0hjOtX6TxRkHm9clkJ2PAQ3heEHgqIJZcsfdFosC/iyz18nsgTVDDWpID80rC7aiYK7ripx+Qndg=="
+      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[17.14.1, )",
@@ -99,118 +105,14 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
-      "wewant.iot.deviceassets.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.deviceassets.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.DeviceAssets.Core": "[1.0.0, )",
-          "WeWant.Iot.Framework": "[1.0.0, )"
-        }
-      },
       "wewant.iot.framework": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
-      "wewant.iot.host": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.DeviceAssets.Infrastructure": "[1.0.0, )",
-          "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.IntegrationEdge.Infrastructure": "[1.0.0, )",
-          "WeWant.Iot.PerformanceAnalytics.Infrastructure": "[1.0.0, )",
-          "WeWant.Iot.PlatformGovernance.Infrastructure": "[1.0.0, )",
-          "WeWant.Iot.PlatformSupport.Infrastructure": "[1.0.0, )",
-          "WeWant.Iot.ProductionCoordination.Infrastructure": "[1.0.0, )",
-          "WeWant.Iot.RealtimeMonitoring.Infrastructure": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.integrationedge.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.integrationedge.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.IntegrationEdge.Core": "[1.0.0, )"
-        }
-      },
       "wewant.iot.kernel": {
         "type": "Project"
-      },
-      "wewant.iot.performanceanalytics.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.performanceanalytics.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PerformanceAnalytics.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformgovernance.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformgovernance.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PlatformGovernance.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformsupport.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformsupport.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PlatformSupport.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.productioncoordination.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.productioncoordination.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.ProductionCoordination.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.realtimemonitoring.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.realtimemonitoring.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.RealtimeMonitoring.Core": "[1.0.0, )"
-        }
       }
     }
   }

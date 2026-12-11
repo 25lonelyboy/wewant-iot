@@ -6,7 +6,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 
 顶层按端扁平划分，不引入额外的源码外层目录：
 
-- `backend/` — .NET 后端宿主：解决方案、内核、公共技术层、模块与宿主（骨架已落地，业务未开始）
+- `backend/` — .NET 后端宿主：解决方案、内核、公共技术层、模块与宿主；骨架已落地，放置规则与强制约束见 [docs/agents/backend.md](docs/agents/backend.md)（业务未开始）
 - `web/` — Vue 3 + TypeScript 前端（骨架未落地）
 - `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型（骨架未落地）
 - `docs/` — ADR 与 Agent 规约专题文档
@@ -20,7 +20,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 pnpm install        # 安装依赖并自动装好本地钩子
 pnpm check:env      # 环境自检：Node / pnpm / .NET 版本，Go 只警告
 pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据
-pnpm check:backend  # 后端门：还原、构建与测试后端解决方案，零警告
+pnpm check:backend  # 后端门：还原、构建与测试后端解决方案（含架构测试与禁用 API），零警告
 ```
 
 细节与版本钉住见 [docs/agents/toolchain.md](docs/agents/toolchain.md)。
@@ -45,6 +45,6 @@ pnpm check:backend  # 后端门：还原、构建与测试后端解决方案，�
 - [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) — issue 与 spec 的跟踪方式
 - [docs/agents/triage-labels.md](docs/agents/triage-labels.md) — triage 标签词汇
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
-- [docs/agents/backend.md](docs/agents/backend.md) — 后端规约模板：骨架落地时实例化
+- [docs/agents/backend.md](docs/agents/backend.md) — 后端规约：模块映射、分层、契约、配置与强制约束
 - [docs/agents/web.md](docs/agents/web.md) — 前端规约模板：骨架落地时实例化
 - [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约模板：骨架落地时实例化
