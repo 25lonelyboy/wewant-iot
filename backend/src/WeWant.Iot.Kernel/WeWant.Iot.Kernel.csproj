@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 内核：纯契约库，只依赖 BCL。准入规则见 docs/adr/0021-backend-structure-and-assembly.md。 -->
+
+</Project>
