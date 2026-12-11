@@ -25,7 +25,7 @@
 
 内容门只查三类与文本内容无关的项，不做词表/模式式的文档内容检查：
 
-1. 文本卫生：CRLF、行尾空白、UTF-8 BOM、合并冲突标记、末尾缺换行、Markdown 首行必须是标题。
+1. 文本卫生：CRLF、行尾空白、UTF-8 BOM、合并冲突标记、末尾缺换行、Markdown 首行必须是标题。NuGet 写出的 `packages.lock.json` 豁免 CRLF 与末尾缺换行两项，其余照查。
 2. 本地相对链接可解析（指向仓库外或不存在的目标报错）。
 3. ADR 元数据：文件名形态、编号唯一、`status` 枚举、`date` 为真实 `YYYY-MM-DD`。
 
@@ -47,7 +47,7 @@
 
 - NuGet 包版本集中在 `backend/Directory.Packages.props`，锁文件是各项目的 `packages.lock.json`；`pnpm check:backend` 以锁定模式还原，锁文件与实际依赖不一致会直接失败。
 - 增删或升级依赖后，先在 `backend/` 运行一次不带锁定模式的 `dotnet restore WeWant.Iot.slnx` 更新锁文件，再提交。
-- Dependabot 每周检查 NuGet、npm 与 GitHub Actions 依赖（`.github/dependabot.yml`）；依赖更新的 PR 需要同时带上刷新后的锁文件。
+- Dependabot 每周检查 NuGet、npm 与 GitHub Actions 依赖（`.github/dependabot.yml`）；依赖更新的 PR 需要同时带上刷新后的锁文件。提交标题前缀按生态配置在同一文件，使 squash 后的主干提交符合下面的提交规范。
 
 ## 提交与 PR 标题规范
 
@@ -55,7 +55,7 @@ Conventional Commits：`<type>(optional-scope): 中文描述`。
 
 - type 白名单十二项：`feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert` `security`；全小写。
 - scope 可选，出现时必须是端、工具目录或 CI 的白名单之一：`backend` `web` `gateway` `docs` `tools` `ci`。
-- 描述 4–50 字符、中文、不以句号或分号结尾；"描述必须是中文"工具无法校验，由规约与评审承担。
+- 描述 4–72 字符、中文、不以句号或分号结尾；"描述必须是中文"工具无法校验，由规约与评审承担。上限容纳依赖更新里的长包名，中文描述不受影响。
 - 破坏性变更在标题加 `!` 并在正文写 `BREAKING CHANGE:`。
 - PR 标题按同一规则校验（squash 后它就是主干提交）。
 

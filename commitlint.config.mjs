@@ -29,7 +29,7 @@ export default {
     'scope-enum': [2, 'always', SCOPES],
     'scope-case': [2, 'always', 'lower-case'],
     'subject-min-length': [2, 'always', 4],
-    'subject-max-length': [2, 'always', 50],
+    'subject-max-length': [2, 'always', 72],
     'subject-no-trailing-punctuation': [2, 'always'],
     'body-leading-blank': [2, 'always'],
     'footer-leading-blank': [2, 'always'],

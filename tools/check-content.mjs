@@ -2,7 +2,7 @@
 // 零依赖；收集全部违规后一次性输出，退出码非零即未通过。
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -13,6 +13,10 @@ const CONFLICT_MARKER = /^(?:<{7}|={7}|>{7})(?:\s|$)/;
 const INLINE_LINK = /\[[^\]]*\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)/g;
 const REFERENCE_LINK = /^\s{0,3}\[[^\]]+\]:\s*(\S+)/;
 const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
+
+// NuGet 写出的锁文件缺末尾换行，在 Windows 上还写成 CRLF；Dependabot 同样重写这些文件，
+// 而它跑不到仓库内的归一化命令，因此只对这两项豁免生成物，其余卫生项照查。
+const isNuGetLockFile = (relPath) => basename(relPath) === 'packages.lock.json';
 
 const violations = [];
 const report = (path, line, message) => violations.push({ path, line, message });
@@ -62,7 +66,8 @@ function checkHygiene(relPath, buffer, crlfExceptions) {
     report(relPath, 0, '不是合法的 UTF-8 文本');
     return null;
   }
-  const crlfAllowed = crlfExceptions.some((matches) => matches(relPath));
+  const eolExempt = isNuGetLockFile(relPath);
+  const crlfAllowed = eolExempt || crlfExceptions.some((matches) => matches(relPath));
   const lines = content.split('\n');
   lines.forEach((line, index) => {
     const lineNumber = index + 1;
@@ -71,7 +76,7 @@ function checkHygiene(relPath, buffer, crlfExceptions) {
     if (/[ \t]+$/.test(body)) report(relPath, lineNumber, '行尾有多余空白');
     if (CONFLICT_MARKER.test(body)) report(relPath, lineNumber, '含合并冲突标记');
   });
-  if (content.length > 0 && !content.endsWith('\n')) {
+  if (!eolExempt && content.length > 0 && !content.endsWith('\n')) {
     report(relPath, lines.length, '文件末尾缺少换行');
   }
   return lines;
