@@ -1,6 +1,6 @@
 # 后端 Agent 规约
 
-状态：**已实例化**（2026-12-11，骨架期）。本文件规定后端代码放在哪里、依赖方向与横切契约；技术栈与模块拆分见 [ADR-0011](../adr/0011-tech-stack.md)、[ADR-0012](../adr/0012-module-boundaries-and-split.md)，其余难以回退的决定见[关联决定](#关联决定)，领域术语以 [GLOSSARY.md](../../GLOSSARY.md) 为准。
+本文件规定后端代码放在哪里、依赖方向与横切契约；技术栈与模块拆分见 [ADR-0011](../adr/0011-tech-stack.md)、[ADR-0012](../adr/0012-module-boundaries-and-split.md)，其余难以回退的决定见[关联决定](#关联决定)，领域术语以 [GLOSSARY.md](../../GLOSSARY.md) 为准。
 
 ## 模块映射
 
@@ -26,7 +26,7 @@
 - **Infrastructure**：Api、持久化、外部适配器与模块组合；引用本模块 Core 与公共技术层。
 - **Host**：只引用各模块 Infrastructure 与公共技术层，不直接使用模块 Domain/Application/Persistence 命名空间。
 - 模块之间零引用，反向通知走领域事件（ADR-0012）。
-- 内核准入：至少两个模块要用、不含业务规则、只依赖 BCL；当前只放 `Result`、`Error` 与 `ErrorType`。
+- 内核准入：至少两个模块要用、不含业务规则、只依赖 BCL；只放 `Result`、`Error` 与 `ErrorType`。
 - 公共技术层准入：跨模块的 HTTP/装配契约，或出现第二个消费者才上移的适配器；单一消费者留在模块内。内核与公共技术层不叫 Common/Shared。
 
 模块内目录按 `Domain`、`Application`、`Api`、`Persistence`、`Adapters` 组织；应用接口放 Core/Application，是未来拆分缝，一期只有进程内实现。
@@ -37,7 +37,7 @@
 - `ModuleCatalog` 手写固定顺序：PlatformGovernance、PlatformSupport、DeviceAssets、RealtimeMonitoring、ProductionCoordination、PerformanceAnalytics、IntegrationEdge；不做反射扫描或运行时插件加载。
 - 宿主启用 `ValidateOnBuild` 与 `ValidateScopes`，装配错误在启动时暴露。
 - 新增模块必须同时补 Core、Infrastructure、解决方案、`ModuleCatalog` 与冒烟测试；漏注册、重复声明与跨模块引用由架构测试拦截。
-- 生产宿主只发布 `/health/live` 与 `/health/ready`，骨架期没有业务端点。
+- 生产宿主只发布 `/health/live` 与 `/health/ready`，不发布业务端点。
 
 ## 对外契约
 
@@ -53,7 +53,7 @@
 
 ## 标识
 
-代理主键 UUIDv7 加不可变业务编码、租户与工厂必填、W3C traceId 与幂等键构成见 [ADR-0020](../adr/0020-identity-and-time.md)。UUIDv7 生成器随首个业务模块落地，本期不预建；模块代码只经平台标识契约取 ID，不自行生成随机 GUID。
+代理主键 UUIDv7 加不可变业务编码、租户与工厂必填、W3C traceId 与幂等键构成见 [ADR-0020](../adr/0020-identity-and-time.md)。UUIDv7 生成器由首个使用标识的业务模块提供；模块代码只经平台标识契约取 ID，不自行生成随机 GUID。
 
 ## 时间
 
@@ -80,7 +80,7 @@
 
 ## 安全
 
-- 业务端点默认要求认证、健康检查显式匿名是对外契约承诺；认证与鉴权实现随平台治理落地，本期管道不放占位策略。
+- 业务端点默认要求认证、健康检查显式匿名是对外契约承诺；认证与鉴权由平台治理模块提供，管道不放占位策略。
 - 跨域只认配置白名单；HSTS 只在生产启用；请求体上限走 Kestrel 配置。
 - 错误响应不含堆栈、内部异常消息或敏感字段；未预期异常统一映射为 500。
 - 限流的 429 与 `Retry-After` 先定契约，实现后置。
