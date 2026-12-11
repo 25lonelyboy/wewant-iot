@@ -32,7 +32,7 @@
 ## 钩子与 CI
 
 - 本地 husky 钩子：`commit-msg` 跑 commitlint；`pre-push` 跑内容门。钩子可被绕过，CI 是唯一权威。
-- CI（`.github/workflows/quality-gate.yml`）三个作业，名字固定供主干保护引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）。
+- CI（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）。新增作业需同时改工作流与本行；哪些作业设为必需由主干保护配置决定，不在文档里复述。
 
 ## 依赖与锁文件
 
