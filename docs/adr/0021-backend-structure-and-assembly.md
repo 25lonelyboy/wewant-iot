@@ -7,7 +7,7 @@ date: 2026-12-10
 
 后端是一套 .NET 解决方案，统一前缀 `WeWant.Iot`，目录在 `backend/` 下按 `src/Modules/<模块>/` 与 `src/` 平铺。每个业务模块拆成两个项目：`Core` 只含 Domain 与 Application，只引用内核，物理上看不到 ASP.NET、EF、Npgsql、Redis；`Infrastructure` 含 Api、持久化与外部适配器以及模块组合，引用本模块 Core 与公共技术层。宿主只引用各模块 Infrastructure 与公共技术层，不直接使用模块 Domain/Application 命名空间。模块之间互相零引用，反向通知一律走领域事件（ADR-0012）。
 
-内核 `WeWant.Iot.Kernel` 是纯契约库，只依赖 BCL，本期为空壳；其准入条件是至少两个模块要用、不含业务规则、不依赖框架。公共技术层 `WeWant.Iot.Framework` 允许依赖 ASP.NET 抽象，本期只放模块契约 `IModule`，后续放错误映射等跨模块适配器；共享适配器只在第二个消费者出现时上移，每次上移在 PR 说明两个消费者。内核与公共技术层的名字不叫 Common 或 Shared，避免长成杂物间。
+内核 `WeWant.Iot.Kernel` 是纯契约库，只依赖 BCL，只放跨模块契约，当前为 `Result`/`Error`/`ErrorType`（[ADR-0019](0019-http-contract-and-error-shape.md)）；其准入条件是至少两个模块要用、不含业务规则、不依赖框架。公共技术层 `WeWant.Iot.Framework` 允许依赖 ASP.NET 抽象，放模块契约 `IModule` 与客户端 HTTP 契约（错误映射、JSON 约定、请求日志作用域、站点身份与安全基线）；共享适配器只在第二个消费者出现时上移，每次上移在 PR 说明两个消费者。内核与公共技术层的名字不叫 Common 或 Shared，避免长成杂物间。
 
 模块装配是显式的：`IModule` 声明模块名、注册服务与映射端点，每个模块在 Infrastructure 项目实现一次；宿主用 `ModuleCatalog` 手写模块列表，顺序固定为治理、支撑、设备资产、实时监控、生产协同、绩效分析、接入与边缘。宿主开启 `ValidateOnBuild` 与 `ValidateScopes`，装配错误在启动时暴露。七个模块全部经目录注册，新增模块必须同时补目录项；目录遗漏、重复实现或程序集间引用由架构测试抓住，不做反射扫描，也不做运行时插件加载。架构测试允许在测试输出中按程序集名发现模块，仅用于覆盖校验，不参与宿主装配。宿主只发布 `/health/live` 与 `/health/ready`，骨架阶段没有任何业务端点。
 

@@ -13,17 +13,20 @@ public static class ResultResponses
     public static IResult ToResponse<T>(this Result<T> result, HttpContext http) =>
         result.IsSuccess
             ? Results.Ok(result.Value)
-            : Results.Problem(result.Error!.ToProblemDetails(http));
+            : Problem(result, http);
 
     /// <summary>无值结果：成功 204，失败按错误语义映射状态码。</summary>
     public static IResult ToResponse(this Result result, HttpContext http) =>
         result.IsSuccess
             ? Results.NoContent()
-            : Results.Problem(result.Error!.ToProblemDetails(http));
+            : Problem(result, http);
 
     /// <summary>创建成功：201 + Location 指向新资源。</summary>
     public static IResult ToCreatedResponse<T>(this Result<T> result, HttpContext http, string location) =>
         result.IsSuccess
             ? Results.Created(location, result.Value)
-            : Results.Problem(result.Error!.ToProblemDetails(http));
+            : Problem(result, http);
+
+    private static IResult Problem(Result result, HttpContext http) =>
+        Results.Problem(result.Error!.ToProblemDetails(http));
 }

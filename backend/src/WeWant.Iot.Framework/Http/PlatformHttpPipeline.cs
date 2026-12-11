@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.Framework.Http;
@@ -29,7 +30,7 @@ public static class PlatformHttpPipeline
         builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
         {
             // 白名单为空即不放行任何跨域来源，前端与集成方必须显式配置后才能互通。
-            var origins = PlatformCors.AllowedOrigins(builder.Configuration);
+            var origins = PlatformSecurity.AllowedOrigins(builder.Configuration);
             if (origins.Length > 0)
             {
                 policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
@@ -38,7 +39,7 @@ public static class PlatformHttpPipeline
 
         // 请求体上限走 Kestrel 限制；测试宿主用 TestServer，该项由部署配置与集成环境验证。
         builder.WebHost.ConfigureKestrel(options =>
-            options.Limits.MaxRequestBodySize = PlatformCors.MaxRequestBodySizeBytes(builder.Configuration));
+            options.Limits.MaxRequestBodySize = PlatformSecurity.MaxRequestBodySizeBytes(builder.Configuration));
         return builder;
     }
 
@@ -51,6 +52,13 @@ public static class PlatformHttpPipeline
         app.UseMiddleware<PlatformRequestLogScopeMiddleware>();
         app.UseExceptionHandler();
         app.UseCors();
+
+        // HSTS 只在生产生效：开发与非 HTTPS 场景不该被强跳转锁住。
+        if (app.ApplicationServices.GetRequiredService<IWebHostEnvironment>().IsProduction())
+        {
+            app.UseHsts();
+        }
+
         return app;
     }
 }

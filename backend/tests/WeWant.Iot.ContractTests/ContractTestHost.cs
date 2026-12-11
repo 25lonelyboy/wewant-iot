@@ -32,9 +32,7 @@ internal sealed class ContractTestHost : IAsyncDisposable
 
     internal HttpClient Client => this.app.GetTestClient();
 
-    internal static async Task<ContractTestHost> StartAsync(
-        Action<Dictionary<string, string?>>? configure = null,
-        Action<WebApplication>? mapEndpoints = null)
+    internal static async Task<ContractTestHost> StartAsync(Action<Dictionary<string, string?>>? configure = null)
     {
         var capture = new LogCapture();
         var settings = DefaultSettings();
@@ -64,7 +62,6 @@ internal sealed class ContractTestHost : IAsyncDisposable
         var app = builder.Build();
         app.UsePlatformHttp();
         app.MapProbeEndpoints();
-        mapEndpoints?.Invoke(app);
 
         await app.StartAsync();
         return new ContractTestHost(app, capture);

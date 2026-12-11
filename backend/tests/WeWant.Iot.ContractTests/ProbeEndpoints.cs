@@ -31,7 +31,7 @@ internal static class ProbeEndpoints
                 request.State,
                 null,
                 new DateOnly(2026, 3, 5),
-                new TimeOnly(8, 30, 0),
+                new TimeOnly(8, 30, 15, 500),
                 request.SampledAt)).ToCreatedResponse(http, $"{Route}/{CreatedProbeId}"));
         app.MapPost(AckRouteTemplate, (HttpContext http) => Result.Ok().ToResponse(http));
         app.MapGet(MissingRoute, (HttpContext http) =>
@@ -60,7 +60,7 @@ internal static class ProbeEndpoints
         ProbeState.Running,
         null,
         new DateOnly(2026, 3, 5),
-        new TimeOnly(8, 30, 0),
+        new TimeOnly(8, 30, 15, 500),
         new DateTimeOffset(2026, 3, 5, 8, 30, 15, 250, TimeSpan.FromHours(8)));
 }
 
@@ -85,6 +85,9 @@ internal static class ProbePayloads
 internal enum ProbeState
 {
     Idle,
+
+    /// <summary>用与成员名不同的 wire 名，证明契约取显式声明而不是 C# 标识符。</summary>
+    [EnumWireName("running")]
     Running,
     Faulted,
 }

@@ -39,9 +39,9 @@ public sealed class JsonContractTests
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
 
-        Assert.Equal("Running", root.GetProperty("state").GetString());
+        Assert.Equal("running", root.GetProperty("state").GetString());
         Assert.Equal("2026-03-05T00:30:15.250Z", root.GetProperty("sampledAt").GetString());
         Assert.Equal("2026-03-05", root.GetProperty("productionDay").GetString());
-        Assert.Equal("08:30:00", root.GetProperty("shiftStart").GetString());
+        Assert.Equal("08:30:15", root.GetProperty("shiftStart").GetString());
     }
 }

@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.Host.Tests;
@@ -49,6 +50,21 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
         var response = await client.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ProductionHostSendsHstsOnSecureRequests()
+    {
+        using var factory = this.factory.WithWebHostBuilder(builder => builder.UseEnvironment(Environments.Production));
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://iot.example.com/"),
+        });
+
+        using var response = await client.GetAsync("/health/live");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("max-age=2592000", response.Headers.GetValues("Strict-Transport-Security").Single());
     }
 
     [Fact]

@@ -5,7 +5,7 @@ namespace WeWant.Iot.Framework.Http;
 
 /// <summary>
 /// 平台统一的 JSON 约定（ADR-0019）：属性 camelCase、响应包含 null、输入忽略未知字段、
-/// 枚举以显式 wire 名输出为字符串且拒绝未知取值、瞬时时间走 UTC Z。
+/// 枚举以显式 wire 名输出为字符串且拒绝未知取值、瞬时时间走 UTC Z、墙钟时间走 HH:mm:ss。
 /// </summary>
 public static class PlatformJson
 {
@@ -13,7 +13,8 @@ public static class PlatformJson
     {
         options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
-        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        options.Converters.Add(new EnumWireNameConverterFactory());
         options.Converters.Add(new UtcInstantJsonConverter());
+        options.Converters.Add(new WallClockJsonConverter());
     }
 }

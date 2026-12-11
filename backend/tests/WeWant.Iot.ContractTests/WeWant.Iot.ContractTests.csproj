@@ -21,7 +21,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\WeWant.Iot.Framework\WeWant.Iot.Framework.csproj" />
-    <ProjectReference Include="..\..\src\WeWant.Iot.Host\WeWant.Iot.Host.csproj" />
   </ItemGroup>
 
 </Project>
