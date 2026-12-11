@@ -13,9 +13,35 @@
     <Project Path="src/Modules/IntegrationEdge/WeWant.Iot.IntegrationEdge.Core/WeWant.Iot.IntegrationEdge.Core.csproj" />
     <Project Path="src/Modules/IntegrationEdge/WeWant.Iot.IntegrationEdge.Infrastructure/WeWant.Iot.IntegrationEdge.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Modules/PerformanceAnalytics/">
+    <Project Path="src/Modules/PerformanceAnalytics/WeWant.Iot.PerformanceAnalytics.Core/WeWant.Iot.PerformanceAnalytics.Core.csproj" />
+    <Project Path="src/Modules/PerformanceAnalytics/WeWant.Iot.PerformanceAnalytics.Infrastructure/WeWant.Iot.PerformanceAnalytics.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/PlatformGovernance/">
+    <Project Path="src/Modules/PlatformGovernance/WeWant.Iot.PlatformGovernance.Core/WeWant.Iot.PlatformGovernance.Core.csproj" />
+    <Project Path="src/Modules/PlatformGovernance/WeWant.Iot.PlatformGovernance.Infrastructure/WeWant.Iot.PlatformGovernance.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/PlatformSupport/">
+    <Project Path="src/Modules/PlatformSupport/WeWant.Iot.PlatformSupport.Core/WeWant.Iot.PlatformSupport.Core.csproj" />
+    <Project Path="src/Modules/PlatformSupport/WeWant.Iot.PlatformSupport.Infrastructure/WeWant.Iot.PlatformSupport.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/ProductionCoordination/">
+    <Project Path="src/Modules/ProductionCoordination/WeWant.Iot.ProductionCoordination.Core/WeWant.Iot.ProductionCoordination.Core.csproj" />
+    <Project Path="src/Modules/ProductionCoordination/WeWant.Iot.ProductionCoordination.Infrastructure/WeWant.Iot.ProductionCoordination.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/RealtimeMonitoring/">
+    <Project Path="src/Modules/RealtimeMonitoring/WeWant.Iot.RealtimeMonitoring.Core/WeWant.Iot.RealtimeMonitoring.Core.csproj" />
+    <Project Path="src/Modules/RealtimeMonitoring/WeWant.Iot.RealtimeMonitoring.Infrastructure/WeWant.Iot.RealtimeMonitoring.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/WeWant.Iot.ArchitectureTests/WeWant.Iot.ArchitectureTests.csproj" />
     <Project Path="tests/WeWant.Iot.DeviceAssets.Tests/WeWant.Iot.DeviceAssets.Tests.csproj" />
     <Project Path="tests/WeWant.Iot.Host.Tests/WeWant.Iot.Host.Tests.csproj" />
     <Project Path="tests/WeWant.Iot.IntegrationEdge.Tests/WeWant.Iot.IntegrationEdge.Tests.csproj" />
+    <Project Path="tests/WeWant.Iot.PerformanceAnalytics.Tests/WeWant.Iot.PerformanceAnalytics.Tests.csproj" />
+    <Project Path="tests/WeWant.Iot.PlatformGovernance.Tests/WeWant.Iot.PlatformGovernance.Tests.csproj" />
+    <Project Path="tests/WeWant.Iot.PlatformSupport.Tests/WeWant.Iot.PlatformSupport.Tests.csproj" />
+    <Project Path="tests/WeWant.Iot.ProductionCoordination.Tests/WeWant.Iot.ProductionCoordination.Tests.csproj" />
+    <Project Path="tests/WeWant.Iot.RealtimeMonitoring.Tests/WeWant.Iot.RealtimeMonitoring.Tests.csproj" />
   </Folder>
 </Solution>
