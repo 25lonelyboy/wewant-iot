@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using WeWant.Iot.Framework.Http;
 using WeWant.Iot.Framework.Modules;
 using WeWant.Iot.Host;
 
@@ -11,6 +12,9 @@ builder.Host.UseDefaultServiceProvider(options =>
     options.ValidateScopes = true;
 });
 
+// 平台级 HTTP 契约先于模块注册，模块端点共用同一套 JSON、错误与安全约定。
+builder.AddPlatformHttp();
+
 var modules = ModuleCatalog.Create();
 foreach (var module in modules)
 {
@@ -20,6 +24,7 @@ foreach (var module in modules)
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+app.UsePlatformHttp();
 
 foreach (var module in modules)
 {

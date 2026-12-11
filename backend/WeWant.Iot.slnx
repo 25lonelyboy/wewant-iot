@@ -35,6 +35,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/WeWant.Iot.ArchitectureTests/WeWant.Iot.ArchitectureTests.csproj" />
+    <Project Path="tests/WeWant.Iot.ContractTests/WeWant.Iot.ContractTests.csproj" />
     <Project Path="tests/WeWant.Iot.DeviceAssets.Tests/WeWant.Iot.DeviceAssets.Tests.csproj" />
     <Project Path="tests/WeWant.Iot.Host.Tests/WeWant.Iot.Host.Tests.csproj" />
     <Project Path="tests/WeWant.Iot.IntegrationEdge.Tests/WeWant.Iot.IntegrationEdge.Tests.csproj" />
