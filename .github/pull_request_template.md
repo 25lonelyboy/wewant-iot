@@ -1,25 +1,27 @@
 # PR 说明
 
-<!-- 评审最低门槛见 ../docs/agents/definition-of-done.md，以下勾选即该清单逐条。 -->
+<!-- 评审最低门槛见 ../docs/agents/definition-of-done.md，七条由评审者按 diff 核对，不在正文勾选。 -->
+<!-- 小节名沿用开 PR 工具的固定模板，正文用中文（见 ../docs/agents/doc-discipline.md 的语言策略）。 -->
+<!-- 关联 issue 用 Closes #<编号>，squash 合并后自动关单。 -->
 
-## 本 PR 做了什么
+## Summary
 
-- 概述：
-- 关联 issue：Closes #
+<!-- 能说清关键点的最小视图：文件树、diff 或调用树。 -->
 
-## 验证方式与结果
+Closes #
 
-<!-- 做了什么检查、红证明（故意违规被拦下）、撤销后变绿、哪些点未验证。 -->
+## Evidence
 
-## DoD 勾选
+- **Before:** <!-- 故意违规被拦下的输出 -->
+  **After:** <!-- 撤销后变绿的输出 -->
 
-- [ ] 一、内容门本地与 CI 全绿（`pnpm check:content`）
-- [ ] 二、变更范围与 ticket 一致，范围外问题已记 issue
-- [ ] 三、涉及决定或术语时已更新 ADR 或术语表
-- [ ] 四、未引入站点级或客户内容、未提交密钥
-- [ ] 五、分支名、提交信息、PR 标题合规
-- [ ] 六、PR 已写明验证方式与结果
-- [ ] 七、未新增依赖或文件，除非 ticket 要求
+## Merge Danger
+
+**Door:** <!-- one-way 或 two-way -->
+
+**Blast Radius:** <!-- 一个词 -->
+
+<!-- 合并后的潜在影响与回滚方式。 -->
 
 ## 内容红线确认
 

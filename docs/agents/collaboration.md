@@ -8,9 +8,9 @@
 2. 拉主题分支：分支名格式 `<type>/<issue 编号>-<简短英文描述>`，`type` 与提交类型白名单一致（见 [toolchain.md](toolchain.md)）。例如 `docs/6-agent-protocol-docs`、`chore/3-env-and-content-gate`。
 3. 开发与自检：每片改动有红绿证明——先证明检查能变红（故意违规被拦下），再撤销使其变绿。提交前本地跑内容门。
 4. 提交与推送：提交信息遵循 Conventional Commits（见 [toolchain.md](toolchain.md)），钩子与 CI 都会校验。
-5. 开 PR：标题同样必须通过提交信息校验（squash 后即主干提交）；PR 描述写明验证方式与结果，按 DoD 逐条勾选（见 [definition-of-done.md](definition-of-done.md)）。
+5. 开 PR：标题同样必须通过提交信息校验（squash 后即主干提交）；正文写明验证方式与结果，DoD 七条由评审者按 diff 核对（见 [definition-of-done.md](definition-of-done.md)）；关联 issue 用 `Closes #<编号>`，合并即自动关单。
 6. 评审与合并：必需状态检查由主干保护配置决定，全部通过后由**人**评审并 squash 合并；合并后自动删除远端分支。
-7. 合并后收尾：PR 作者同步本地主干、删除已合并的本地分支、关闭或注记关联 issue。
+7. 合并后收尾：PR 作者同步本地主干、删除已合并的本地分支；用 `Closes` 关联的 issue 自动关闭，其余补注记。
 
 ## 合并策略
 

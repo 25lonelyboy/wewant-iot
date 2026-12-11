@@ -1,17 +1,24 @@
 version: 2
 
+# 提交标题前缀让 squash 后的主干提交符合提交规范；scope 只按仓库位置分类，因此不引入 deps。
 updates:
   - package-ecosystem: nuget
     directory: /backend
     schedule:
       interval: weekly
+    commit-message:
+      prefix: build(backend)
 
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: chore(tools)
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci
