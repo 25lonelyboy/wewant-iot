@@ -10,12 +10,18 @@ namespace WeWant.Iot.Framework.Modules;
 /// </summary>
 public interface IModule
 {
-    /// <summary>模块名，与模块目录、程序集命名一致，稳定且不可重复。</summary>
+    /// <summary>
+    /// 模块名，与模块目录、程序集命名一致，稳定且不可重复。
+    /// </summary>
     string Name { get; }
 
-    /// <summary>注册模块内部服务。配置只读，模块不得依赖其他模块的 Domain/Application 类型。</summary>
+    /// <summary>
+    /// 注册模块内部服务。配置只读，模块不得依赖其他模块的 Domain/Application 类型。
+    /// </summary>
     void RegisterServices(IServiceCollection services, IConfiguration configuration);
 
-    /// <summary>在宿主管道上映射模块端点。骨架阶段模块不提供业务端点。</summary>
+    /// <summary>
+    /// 在宿主构建完成后调用，用于映射模块自身的路由端点。
+    /// </summary>
     void MapEndpoints(IEndpointRouteBuilder endpoints);
 }

@@ -5,7 +5,9 @@ using WeWant.Iot.Framework.Modules;
 
 namespace WeWant.Iot.IntegrationEdge.Infrastructure;
 
-/// <summary>接入与边缘模块的组合入口。骨架阶段不注册服务、不映射端点。</summary>
+/// <summary>
+/// 接入与边缘模块的组合入口。
+/// </summary>
 public sealed class IntegrationEdgeModule : IModule
 {
     public string Name => "IntegrationEdge";
