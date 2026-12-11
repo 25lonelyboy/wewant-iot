@@ -11,18 +11,21 @@ namespace WeWant.Iot.Framework.Http;
 /// </summary>
 public sealed class UnexpectedErrorHandler(ILogger<UnexpectedErrorHandler> logger) : IExceptionHandler
 {
-    /// <summary>未预期异常的固定错误码。</summary>
+    /// <summary>
+    /// 未预期异常的固定错误码。
+    /// </summary>
     public const string UnexpectedErrorCode = "platform.unexpected";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken cancellationToken)
     {
         logger.LogError(exception, "请求 {Method} {Path} 发生未预期异常，已按 500 返回。", http.Request.Method, http.Request.Path);
 
-        var problem = new Error(
+        var problem = ErrorMapper.ToProblemDetails(
+            new Error(
                 ErrorType.Unexpected,
                 UnexpectedErrorCode,
-                "The request could not be completed due to an unexpected server error.")
-            .ToProblemDetails(http);
+                "The request could not be completed due to an unexpected server error."),
+            http);
 
         await Results.Problem(problem).ExecuteAsync(http);
         return true;

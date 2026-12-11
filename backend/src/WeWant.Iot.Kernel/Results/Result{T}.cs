@@ -14,7 +14,9 @@ public sealed class Result<T> : Result
         this.value = value;
     }
 
-    /// <summary>成功结果的值；在失败结果上读取属于编程错误。</summary>
+    /// <summary>
+    /// 成功结果的值；在失败结果上读取属于编程错误。
+    /// </summary>
     public T Value => this.IsSuccess
         ? this.value
         : throw new InvalidOperationException($"失败结果没有值，错误码 {this.Error!.Code}");

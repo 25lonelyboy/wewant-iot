@@ -17,7 +17,9 @@ public sealed class PlatformOptions
 
     public Guid FactoryId { get; }
 
-    /// <summary>工厂时区的 IANA 标识，班次窗口与展示时区按它解释（ADR-0007）。</summary>
+    /// <summary>
+    /// 工厂时区的 IANA 标识，班次窗口与展示时区按它解释（ADR-0007）。
+    /// </summary>
     public string FactoryTimeZoneId { get; }
 }
 

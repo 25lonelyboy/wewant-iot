@@ -43,7 +43,9 @@ public sealed class PlatformRequestLogScopeMiddleware(
         }
     }
 
-    /// <summary>存活与就绪探针由运维高频调用，不进请求日志，避免淹没业务请求。</summary>
+    /// <summary>
+    /// 存活与就绪探针由运维高频调用，不进请求日志，避免淹没业务请求。
+    /// </summary>
     private static bool IsProbeRequest(HttpContext http) =>
         http.Request.Path.StartsWithSegments("/health", StringComparison.OrdinalIgnoreCase);
 }

@@ -34,7 +34,9 @@ internal sealed record LogRecord(
     Exception? Exception,
     IReadOnlyList<IReadOnlyDictionary<string, object?>> Scopes)
 {
-    /// <summary>把作用域链摊平成单个字典，同名键以最近一层为准。</summary>
+    /// <summary>
+    /// 把作用域链摊平成单个字典，同名键以最近一层为准。
+    /// </summary>
     public IReadOnlyDictionary<string, object?> Scope()
     {
         var flat = new Dictionary<string, object?>(StringComparer.Ordinal);

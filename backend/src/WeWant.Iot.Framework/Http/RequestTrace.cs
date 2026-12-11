@@ -10,7 +10,9 @@ namespace WeWant.Iot.Framework.Http;
 /// </summary>
 public static class RequestTrace
 {
-    /// <summary>W3C Trace Context 的入站请求头名。</summary>
+    /// <summary>
+    /// W3C Trace Context 的入站请求头名。
+    /// </summary>
     public const string TraceParentHeader = "traceparent";
 
     internal const string ItemKey = "WeWant.Iot.Http.TraceId";

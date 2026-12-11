@@ -10,7 +10,9 @@ namespace WeWant.Iot.Framework.Http;
 /// </summary>
 public static class ErrorMapper
 {
-    /// <summary>错误语义类别到对外状态码与 title 的唯一映射表。</summary>
+    /// <summary>
+    /// 错误语义类别到对外状态码与 title 的唯一映射表。
+    /// </summary>
     public static (int StatusCode, string Title) Describe(ErrorType type) => type switch
     {
         ErrorType.Validation => (StatusCodes.Status400BadRequest, "Bad Request"),
@@ -23,7 +25,10 @@ public static class ErrorMapper
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "错误语义类别没有对应的外部状态码。"),
     };
 
-    public static ProblemDetails ToProblemDetails(this Error error, HttpContext http)
+    /// <summary>
+    /// 把错误投影为问题响应，状态码与 title 取自 <see cref="Describe"/>。
+    /// </summary>
+    public static ProblemDetails ToProblemDetails(Error error, HttpContext http)
     {
         var (statusCode, title) = Describe(error.Type);
         var problem = new ProblemDetails

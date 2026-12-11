@@ -44,7 +44,9 @@ public sealed class UtcInstantJsonConverter : JsonConverter<DateTimeOffset>
             $"{value.ToUniversalTime().ToString(WireFormat, CultureInfo.InvariantCulture)}Z");
     }
 
-    /// <summary>日期段之后是否出现 Z 或 ±hh:mm 偏移标记。</summary>
+    /// <summary>
+    /// 日期段之后是否出现 Z 或 ±hh:mm 偏移标记。
+    /// </summary>
     private static bool HasExplicitOffset(string text) =>
         text.Length > 10
         && (text.EndsWith("Z", StringComparison.Ordinal)

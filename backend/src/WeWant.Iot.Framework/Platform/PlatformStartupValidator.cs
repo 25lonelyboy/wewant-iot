@@ -4,8 +4,9 @@ using Microsoft.Extensions.Logging;
 namespace WeWant.Iot.Framework.Platform;
 
 /// <summary>
-/// 启动校验器：宿主启动时构造站点身份配置，租户、工厂或工厂时区缺失与非法都让启动失败。
-/// 校验发生在启动阶段而不是装配阶段，本地配置与密钥注入完成后才会被读取。
+/// 站点身份的启动闸门：注册为宿主服务，宿主启动解析该服务时由 DI 构造 <see cref="PlatformOptions"/>，
+/// 配置缺失或非法都在这一解析时刻抛出并让启动失败，不会推迟到首个请求；<see cref="StartAsync"/>
+/// 只在启动成功后记录已通过校验的身份。
 /// </summary>
 public sealed class PlatformStartupValidator(
     PlatformOptions platform,

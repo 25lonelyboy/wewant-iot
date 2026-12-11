@@ -66,7 +66,9 @@ internal static class ProbeEndpoints
 
 internal sealed record ProbeRequest(string Name, ProbeState State, DateTimeOffset SampledAt);
 
-/// <summary>测试请求体：字段齐全，避免绑定阶段失败掩盖被验证的契约。</summary>
+/// <summary>
+/// 测试请求体：字段齐全，避免绑定阶段失败掩盖被验证的契约。
+/// </summary>
 internal static class ProbePayloads
 {
     internal const string Valid = """
@@ -86,7 +88,9 @@ internal enum ProbeState
 {
     Idle,
 
-    /// <summary>用与成员名不同的 wire 名，证明契约取显式声明而不是 C# 标识符。</summary>
+    /// <summary>
+    /// 用与成员名不同的 wire 名，证明契约取显式声明而不是 C# 标识符。
+    /// </summary>
     [EnumWireName("running")]
     Running,
     Faulted,

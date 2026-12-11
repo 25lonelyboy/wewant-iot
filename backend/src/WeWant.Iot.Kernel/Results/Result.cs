@@ -15,7 +15,9 @@ public class Result
 
     public bool IsFailure => !this.IsSuccess;
 
-    /// <summary>失败原因；成功时为 null。</summary>
+    /// <summary>
+    /// 失败原因；成功时为 null。
+    /// </summary>
     public Error? Error { get; }
 
     public static Result Ok() => new(null);

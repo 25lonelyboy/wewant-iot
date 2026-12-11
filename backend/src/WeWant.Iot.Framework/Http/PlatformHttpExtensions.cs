@@ -9,7 +9,7 @@ namespace WeWant.Iot.Framework.Http;
 /// <summary>
 /// 客户端 HTTP 契约的装配入口，生产宿主与测试宿主共用同一条管道（ADR-0019、ADR-0020）。
 /// </summary>
-public static class PlatformHttpPipeline
+public static class PlatformHttpExtensions
 {
     /// <summary>
     /// 注册平台级 HTTP 契约：JSON 约定、请求日志作用域、错误映射、站点身份与安全基线。

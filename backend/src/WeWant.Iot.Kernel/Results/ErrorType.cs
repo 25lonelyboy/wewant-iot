@@ -6,24 +6,38 @@ namespace WeWant.Iot.Kernel.Results;
 /// </summary>
 public enum ErrorType
 {
-    /// <summary>入参或请求状态不满足用例前置条件。</summary>
+    /// <summary>
+    /// 入参或请求状态不满足用例前置条件。
+    /// </summary>
     Validation,
 
-    /// <summary>身份缺失或不可信。</summary>
+    /// <summary>
+    /// 身份缺失或不可信。
+    /// </summary>
     Unauthorized,
 
-    /// <summary>身份可信但无权限。</summary>
+    /// <summary>
+    /// 身份可信但无权限。
+    /// </summary>
     Forbidden,
 
-    /// <summary>目标资源不存在或不在当前租户/工厂范围内。</summary>
+    /// <summary>
+    /// 目标资源不存在或不在当前租户/工厂范围内。
+    /// </summary>
     NotFound,
 
-    /// <summary>与既有资源的状态或唯一性冲突。</summary>
+    /// <summary>
+    /// 与既有资源的状态或唯一性冲突。
+    /// </summary>
     Conflict,
 
-    /// <summary>依赖暂不可用，稍后重试可能成功。</summary>
+    /// <summary>
+    /// 依赖暂不可用，稍后重试可能成功。
+    /// </summary>
     Unavailable,
 
-    /// <summary>未被用例预期的失败，映射为服务端错误且不泄露内部细节。</summary>
+    /// <summary>
+    /// 未被用例预期的失败，映射为服务端错误且不泄露内部细节。
+    /// </summary>
     Unexpected,
 }
