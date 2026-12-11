@@ -16,7 +16,7 @@ public sealed class LayerReferenceTests
 
         Assert.True(
             forbidden.Length == 0,
-            $"{Kernel} 只允许依赖 BCL，实际引用了：{string.Join(", ", forbidden)}");
+            $"{Kernel} 只允许引用 System、mscorlib、netstandard 或 System.*，实际引用了：{string.Join(", ", forbidden)}");
     }
 
     [Fact]
@@ -28,7 +28,7 @@ public sealed class LayerReferenceTests
 
         Assert.True(
             forbidden.Length == 0,
-            $"{Framework} 只允许引用内核，实际引用了：{string.Join(", ", forbidden)}");
+            $"{Framework} 不得引用内核之外的 WeWant.Iot 程序集，实际引用了：{string.Join(", ", forbidden)}");
     }
 
     private static bool IsBaseClassLibrary(string assemblyName) =>

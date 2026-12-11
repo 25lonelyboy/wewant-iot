@@ -85,9 +85,18 @@
 - 错误响应不含堆栈、内部异常消息或敏感字段；未预期异常统一映射为 500。
 - 限流的 429 与 `Retry-After` 先定契约，实现后置。
 
+## 代码约定
+
+- 注释克制：能从代码本身读出的信息不写注释，注释只承载意图、约束与非显然的因果。公开成员不强制 XML 注释：强制需要 `GenerateDocumentationFile` 与大量补注释，会把注释从信息变成噪声，因此不开启，CS1591 不纳入零警告策略。
+- 文档摘要统一三行：`<summary>`、正文与 `</summary>` 各占一行，单行写法由后端门拦截。
+- 扩展类命名：生产程序集中含扩展方法的静态类以 `Extensions` 结尾，文件名与类型名一致，由架构测试强制。
+- 映射类不混扩展语法：扩展方法只用于把已有类型接入平台管道；纯映射与转换用静态方法。
+- 注释描述真实因果：不复述签名，不写与实现不符的断言。启动失败发生在 DI 解析配置时，`StartAsync` 只记日志。
+- 测试失败信息与谓词一一对应：声称白名单就枚举白名单，谓词收紧或放宽时同步修改消息。
+
 ## 测试与强制约束
 
-- 后端门是 `pnpm check:backend`：锁定模式还原、构建、测试整个解决方案；警告即错误。
+- 后端门是 `pnpm check:backend`：文档摘要格式检查、锁定模式还原、构建与测试整个解决方案；警告即错误。
 - 架构测试（`backend/tests/WeWant.Iot.ArchitectureTests`）强制：内核只依赖 BCL；Framework 不引用业务模块与宿主；模块之间程序集与类型两级零引用；宿主不依赖模块 Domain/Application/Persistence 命名空间；物理模块目录、解决方案、构建输出、`IModule` 声明与 `ModuleCatalog` 一一对应。
 - 禁用 API 由 `Microsoft.CodeAnalysis.BannedApiAnalyzers` 在构建期拦截，清单以 `backend/BannedSymbols.txt` 为准：本地/系统时间、`Task.Result`、`Task.Wait` 与 `Guid.NewGuid`。替代：时间注入 `TimeProvider`，异步用 `await`，标识由平台标识契约生成。测试同样受清单约束，固定输入用常量或可控时钟。
 - 契约测试跑在只注册测试端点的测试宿主上，复用生产管道；模块行为测试放 `backend/tests/WeWant.Iot.<模块>.Tests`。
