@@ -16,14 +16,16 @@
 
 ## Backlog 口径
 
-Backlog 的唯一载体是 GitHub issue；不建仓库内的待办表或占位文档（见 [doc-discipline.md](doc-discipline.md)）。
+Backlog 是决策队列，不是任务收集箱。本仓库的产品与工程 backlog 只以 GitHub issue 为载体，不建仓库内待办表或占位文档（见 [doc-discipline.md](doc-discipline.md)）。
 
-- **记问题，不记方案**：标题与正文写现象、影响、触发条件与期望结果；方案留给 spec 或后续切片。已有方向写在“可选方向”并注明未拍板。
-- **准入**：范围外发现先记录并提议，经人确认后建 issue；Agent 不自行登记。新 issue 默认 `needs-triage`，用户明确要求立即执行的切片可直接标 `ready-for-agent`；其余由 triage 决定进入 `ready-for-agent`、`ready-for-human`、`needs-info` 或 `wontfix`（见 [triage-labels.md](triage-labels.md)）。
-- **状态与日期**：状态只用现有 triage 标签；阻塞用原生 issue 依赖；创建与关闭日期由 GitHub 记录，评估结论在评论中注明日期（`YYYY-MM-DD`），不另建状态表。
+- **载体边界**：代码、架构、工具链与产品能力缺口进本仓库 issue；客户、站点与交付特定事项留在仓库外私有工作区，只有抽象成可公开的产品级问题后才进入本仓库。会话草稿与未验证猜测不属于 backlog。
+- **准入**：新条目必须同时满足：有证据（观察、复现、契约冲突或评审发现）；不在当前 ticket 范围（本次改动引入的缺陷必须现在修）；写得出影响；可公开或可抽象；不与既有 issue 或 ADR 重复；只记问题与约束、不锁方案；有明确下一步（外部依赖、spec/ADR 决策、补证据或可排期）。
+- **登记**：Agent 只提议，经人确认后建 issue；人可直接登记。新 issue 默认 `needs-triage`，用户明确要求立即执行的切片可直接标 `ready-for-agent`；其余由 triage 决定进入 `ready-for-agent`、`ready-for-human`、`needs-info` 或 `wontfix`（见 [triage-labels.md](triage-labels.md)）。
+- **正文**：问题、证据、影响、触发条件、当前绕过方式、相关符号或 ADR、来源（PR、issue 或复盘日期）。未拍板的方案只写“可选方向”，不写成任务。日期由 GitHub 记录，状态只用 triage 标签，不另建状态字段。
+- **防偷懒**：修复优先——本次改动引入的问题、或修复成本低于记录成本的事项，现在修，不转 backlog。允许延期的理由只有外部依赖未就绪、需要先做 spec/ADR 决策、缺少当前拿不到的证据、明确超出本切片范围；复杂、耗时、不确定、没想清楚、做不了都不构成理由，应缩小问题或回到需求澄清。每个延期项必须写明解锁条件与一直不做的后果。
+- **回扫**：每个 spec 合并或复盘时回扫相关 issue，分为推进、合并、关闭、保留；长期无进展的条目关闭并写明原因。单次切片新增的延期项应逐条可解释；数量明显多于完成项时，先检查范围与拆分。
 - **三个视图**：待评估 = `needs-triage`；待执行 = `ready-for-agent` 或 `ready-for-human`；阻塞 = 存在未关闭的阻塞方。三个视图是查询口径，不是三份文档。
-- **收口回扫**：每个 spec 合并后回扫相关 issue；已解决项在评论中写明解决 PR、ADR 或符号名，再关闭；GitHub 的 closed 状态即关闭表，不复制到文档。
-- **引用代码**：以符号名为主（类型、函数、配置键、ADR 编号、错误码）；文件路径可附，但不能只写路径或行号。
+- **引用**：以符号名为主（类型、函数、配置键、ADR 编号、错误码）；文件路径可附，但不能只写路径或行号。
 
 在 clone 内运行时 `gh` 会自动从 `git remote -v` 推断仓库，无需手动指定。
 
