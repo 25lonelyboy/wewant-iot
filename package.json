@@ -11,7 +11,8 @@
     "prepare": "husky",
     "check:env": "node tools/check-env.mjs",
     "check:content": "node tools/check-content.mjs",
-    "check:backend": "node tools/check-doc-summary.mjs && node tools/check-backend.mjs"
+    "check:backend": "node tools/check-doc-summary.mjs && node tools/check-backend.mjs",
+    "check:web": "pnpm --filter @wewant/web run check"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

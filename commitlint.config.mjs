@@ -13,7 +13,7 @@ const TYPES = [
   'security',
 ];
 
-const SCOPES = ['backend', 'web', 'gateway', 'docs', 'tools', 'ci'];
+const SCOPES = ['backend', 'web', 'gateway', 'docs', 'tools', 'ci', 'deps'];
 
 const noTrailingPunctuation = ({ subject }) => {
   if (!subject) return [true, ''];

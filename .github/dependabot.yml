@@ -1,6 +1,6 @@
 version: 2
 
-# 提交标题前缀让 squash 后的主干提交符合提交规范；scope 只按仓库位置分类，因此不引入 deps。
+# 提交标题前缀让 squash 后的主干提交符合提交规范；npm 依赖统一标为 deps，与功能变更分开。
 updates:
   - package-ecosystem: nuget
     directory: /backend
@@ -14,7 +14,7 @@ updates:
     schedule:
       interval: weekly
     commit-message:
-      prefix: chore(tools)
+      prefix: build(deps)
 
   - package-ecosystem: github-actions
     directory: /
