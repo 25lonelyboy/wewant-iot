@@ -6,11 +6,14 @@ import { createApp } from 'vue'
 import type { Router } from 'vue-router'
 
 import App from './App.vue'
+import { installGlobalErrorHandling } from './error-handling'
 import { createAppQueryClient } from './query-client'
 import { createAppRouter } from './router'
 
 export function createAppShell(router: Router = createAppRouter()) {
   const app = createApp(App)
+
+  installGlobalErrorHandling(app)
 
   app.use(createPinia())
   app.use(VueQueryPlugin, { queryClient: createAppQueryClient() })
