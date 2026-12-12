@@ -15,6 +15,7 @@ pnpm install
 pnpm check:env
 pnpm check:content
 pnpm check:backend
+pnpm check:web
 ```
 
 命令定义与版本钉住的单一来源见 [docs/agents/toolchain.md](docs/agents/toolchain.md)。

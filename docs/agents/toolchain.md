@@ -13,11 +13,12 @@
 
 ## 命令入口
 
-统一入口只有三条 pnpm 脚本，不引入 make 或 Taskfile：
+统一入口只有四条 pnpm 脚本，不引入 make 或 Taskfile：
 
 - `pnpm check:env`：环境自检，核对 Node、pnpm、.NET 是否满足钉住版本；Go 缺失只警告不失败。
 - `pnpm check:content`：内容门，一次性输出全部违规（文件与行号），退出码非零即未通过。
 - `pnpm check:backend`：后端门，先检查文档摘要格式，再依次还原（锁定模式）、构建与测试 `backend/WeWant.Iot.slnx`；架构测试与禁用 API 分析在同一构建/测试中执行，警告即错误由 `backend/Directory.Build.props` 强制。
+- `pnpm check:web`：前端门，对 `web/` 依次运行类型检查、lint（Oxlint 与 type-aware ESLint，零警告）、单测与构建；规则与豁免见 [web.md](web.md)。
 
 安装依赖即装好钩子（`pnpm install` 的 `prepare` 脚本），无需单独的环境初始化命令。
 
@@ -41,20 +42,21 @@
 ## 钩子与 CI
 
 - 本地 husky 钩子：`commit-msg` 跑 commitlint；`pre-push` 跑内容门。钩子可被绕过，CI 是唯一权威。
-- CI（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）。新增作业需同时改工作流与本行；哪些作业设为必需由主干保护配置决定，不在文档里复述。
+- CI（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）、**前端门**（PR 与主干跑 `pnpm check:web`）。新增作业需同时改工作流与本行；哪些作业设为必需由主干保护配置决定，不在文档里复述。
 
 ## 依赖与锁文件
 
 - NuGet 包版本集中在 `backend/Directory.Packages.props`，锁文件是各项目的 `packages.lock.json`；`pnpm check:backend` 以锁定模式还原，锁文件与实际依赖不一致会直接失败。
 - 增删或升级依赖后，先在 `backend/` 运行一次不带锁定模式的 `dotnet restore WeWant.Iot.slnx` 更新锁文件，再提交。
-- Dependabot 每周检查 NuGet、npm 与 GitHub Actions 依赖（`.github/dependabot.yml`）；依赖更新的 PR 需要同时带上刷新后的锁文件。提交标题前缀按生态配置在同一文件，使 squash 后的主干提交符合下面的提交规范。
+- npm 依赖只保留根目录一份 `pnpm-lock.yaml`，`web/` 是工作区成员、依赖写在自己的清单；增删后在根目录安装并一并提交锁文件。
+- Dependabot 每周检查 NuGet、npm 与 GitHub Actions 依赖（`.github/dependabot.yml`）；依赖更新的 PR 需要同时带上刷新后的锁文件。提交标题前缀按生态配置在同一文件，squash 后符合下面的提交规范：NuGet 用 `build(backend)`，npm（含 Web 工作区）统一用 `build(deps)`，机器人无法按子包拆分前缀。
 
 ## 提交与 PR 标题规范
 
 Conventional Commits：`<type>(optional-scope): 中文描述`。
 
 - type 白名单十二项：`feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert` `security`；全小写。
-- scope 可选，出现时必须是端、工具目录或 CI 的白名单之一：`backend` `web` `gateway` `docs` `tools` `ci`。
+- scope 可选，出现时必须是端、工具目录、CI 或依赖的白名单之一：`backend` `web` `gateway` `docs` `tools` `ci` `deps`。
 - 描述 4–72 字符、中文、不以句号或分号结尾；"描述必须是中文"工具无法校验，由规约与评审承担。上限容纳依赖更新里的长包名，中文描述不受影响。
 - 描述的大小写不设规则：中文描述没有大小写，机器人生成的英文标题（如 dependabot 的 `Bump …`）也不该被拦；type 与 scope 仍强制小写。
 - 破坏性变更在标题加 `!` 并在正文写 `BREAKING CHANGE:`。
