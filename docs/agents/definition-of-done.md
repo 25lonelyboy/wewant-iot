@@ -8,11 +8,11 @@
 
 ## 二、变更范围与 ticket 一致，范围外问题记 issue
 
-diff 里的每个文件都能追溯到本 ticket 的验收标准。过程中发现的无关问题一律新开 issue 记录，不在本分支顺手修（见 [collaboration.md](collaboration.md) 的范围纪律）。
+diff 里的每个文件都能追溯到本 ticket 的验收标准。过程中发现的无关问题先记录并提议，确认后另开 issue（Agent 不自行登记，见 [issue-tracker.md](issue-tracker.md#backlog-口径)），不在本分支顺手修（见 [collaboration.md](collaboration.md) 的范围纪律）。文档或规约实例化模板时逐节落点；未落地的一节写明延期 issue，不省略。
 
 ## 三、涉及决定或术语时更新 ADR 或术语表
 
-实现中做出的难以回退的技术/架构决定，新增 ADR 记录；改变已有决定，新增 ADR 标记替代。用到或定义领域术语时与 `GLOSSARY.md` 对齐。写法约束见 [doc-discipline.md](doc-discipline.md)。
+实现中做出的难以回退的技术/架构决定，新增 ADR 记录；改变已有决定，新增 ADR 标记替代。用到或定义领域术语时与 `GLOSSARY.md` 对齐。文档描述机器约束时，判定范围与配置一致，并引用规则名或配置路径（归属见 [doc-discipline.md](doc-discipline.md#文档归属)）。写法约束见 [doc-discipline.md](doc-discipline.md)。
 
 ## 四、未引入站点级或客户内容、未提交密钥
 

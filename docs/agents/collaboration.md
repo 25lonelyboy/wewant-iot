@@ -8,7 +8,7 @@
 2. 拉主题分支：分支名格式 `<type>/<issue 编号>-<简短英文描述>`，`type` 与提交类型白名单一致（见 [toolchain.md](toolchain.md)）。以主干为基线：`git fetch --prune && git switch -c <type>/<issue 编号>-<简短英文描述> origin/main`。例如 `docs/6-agent-protocol-docs`、`chore/3-env-and-content-gate`。
 3. 开发与自检：每片改动有红绿证明——先证明检查能变红（故意违规被拦下），再撤销使其变绿。提交前本地跑内容门。
 4. 提交与推送：提交信息遵循 Conventional Commits（见 [toolchain.md](toolchain.md)），钩子与 CI 都会校验。
-5. 开 PR：标题同样必须通过提交信息校验（squash 后即主干提交）；正文写明验证方式与结果，DoD 七条由评审者按 diff 核对（见 [definition-of-done.md](definition-of-done.md)）；关联 issue 用 `Closes #<编号>`，合并即自动关单。
+5. 开 PR：标题同样必须通过提交信息校验（squash 后即主干提交）；正文以仓库 [`.github/pull_request_template.md`](../../.github/pull_request_template.md) 为骨架，工具自带模板只补充 Summary/Evidence/Merge Danger，不替代仓库小节；正文写明验证方式与结果，DoD 七条由评审者按 diff 核对（见 [definition-of-done.md](definition-of-done.md)）；关联 issue 用 `Closes #<编号>`，合并即自动关单。
 6. 评审与合并：必需状态检查由主干保护配置决定，全部通过后由**人**评审并 squash 合并；合并后自动删除远端分支。
 7. 合并后收尾：PR 作者同步本地主干、删除已合并的本地分支；用 `Closes` 关联的 issue 自动关闭，其余补注记。
 
@@ -24,8 +24,8 @@
 - 不直接向 `main` 推送，不强推（force push），不删除主干。
 - 不绕过钩子（如 `--no-verify`）提交或推送。本地钩子可被绕过，但 CI 是唯一权威，绕过的提交在 PR 上仍会被拦下。
 - Agent 不自行合并 PR、不启用自动合并（auto-merge）。合并动作永远由人完成。
-- 不把与本 issue 无关的问题顺手修进当前分支：发现范围外问题，另开 issue，留待排期。
+- 不把与本 issue 无关的问题顺手修进当前分支：发现范围外问题先记录并提议，确认后另开 issue，留待排期（详见 [issue-tracker.md](issue-tracker.md#backlog-口径)）。
 
 ## 范围纪律
 
-变更范围以 ticket 为准。实现过程中发现缺口、冲突或改进点时，记录到 issue 并在 PR 描述中引用，不扩大本期范围；需要改变已接受决定的，走 ADR 替代流程（见 [doc-discipline.md](doc-discipline.md)），不直接修改。
+变更范围以 ticket 为准。实现过程中发现缺口、冲突或改进点时，先记录并提议，确认后记 issue 并在 PR 描述中引用，不扩大本期范围；需要改变已接受决定的，走 ADR 替代流程（见 [doc-discipline.md](doc-discipline.md)），不直接修改。
