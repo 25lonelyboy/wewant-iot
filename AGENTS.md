@@ -38,7 +38,7 @@ pnpm check:backend  # 后端门：文档摘要格式、还原、构建与测试�
 
 ## 专题文档索引
 
-- [docs/agents/collaboration.md](docs/agents/collaboration.md) — 协作流：分支命名、PR 流程、合并策略、禁止事项
+- [docs/agents/collaboration.md](docs/agents/collaboration.md) — 协作流：远端 `25lonelyboy/wewant-iot`、分支命名、PR 流程、合并策略、禁止事项
 - [docs/agents/definition-of-done.md](docs/agents/definition-of-done.md) — DoD 七条：每个 PR 的最低门槛
 - [docs/agents/doc-discipline.md](docs/agents/doc-discipline.md) — 文档纪律：三类文档、薄壳、引用、语言策略、内容红线
 - [docs/agents/toolchain.md](docs/agents/toolchain.md) — 工具链：版本钉住、命令、钩子、CI、提交规范
