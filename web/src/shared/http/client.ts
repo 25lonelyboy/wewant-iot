@@ -1,4 +1,5 @@
 import { apiBaseUrl } from '@/shared/config/env'
+import { getTraceHeaders } from '@/shared/logging/trace-context'
 
 import { ApiProblemError, NetworkError, TimeoutError, UnexpectedResponseError } from './errors'
 import type { ProblemDetails } from './errors'
@@ -16,6 +17,7 @@ async function get<T>(path: string, options: RequestOptions = {}): Promise<T> {
 
 async function request<T>(path: string, options: RequestOptions): Promise<T> {
   const { signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options
+  const traceHeaders = getTraceHeaders()
   const controller = new AbortController()
   let timedOut = false
 
@@ -29,7 +31,11 @@ async function request<T>(path: string, options: RequestOptions): Promise<T> {
 
   let response: Response
   try {
-    response = await fetch(buildUrl(path), { method: 'GET', signal: controller.signal })
+    response = await fetch(buildUrl(path), {
+      method: 'GET',
+      signal: controller.signal,
+      ...(traceHeaders ? { headers: traceHeaders } : {}),
+    })
   } catch (error) {
     if (timedOut) throw new TimeoutError()
     if (signal?.aborted) throw error

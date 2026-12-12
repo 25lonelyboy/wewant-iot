@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { setTraceContext, setTraceHeaderInjector } from '@/shared/logging/trace-context'
+
 import { http } from '../client'
 import { ApiProblemError, NetworkError, TimeoutError, UnexpectedResponseError } from '../errors'
 
@@ -12,6 +14,8 @@ function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
 describe('http.get', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    setTraceContext(undefined)
+    setTraceHeaderInjector(undefined)
   })
 
   it('成功响应直接返回资源本身', async () => {
@@ -101,6 +105,49 @@ describe('http.get', () => {
     )
 
     await expect(http.get('/health/ready', { timeoutMs: 10 })).rejects.toBeInstanceOf(TimeoutError)
+  })
+
+  it('无 trace 上下文时请求不携带 traceparent', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    setTraceHeaderInjector(() => ({ traceparent: 'from-propagator' }))
+
+    await http.get('/health/ready')
+
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toBeUndefined()
+  })
+
+  it('存在 trace 上下文时合并注入点产出的请求头', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    setTraceContext({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
+    setTraceHeaderInjector(() => ({ traceparent: 'from-propagator' }))
+
+    await http.get('/health/ready')
+
+    const init = fetchMock.mock.calls[0]?.[1]
+    expect(new Headers(init?.headers).get('traceparent')).toBe('from-propagator')
+  })
+
+  it('注入点无输出时省略 trace 头', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    setTraceContext({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
+    setTraceHeaderInjector(() => undefined)
+
+    await http.get('/health/ready')
+
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toBeUndefined()
+  })
+
+  it('存在 trace 上下文但无注入点时请求不带头', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+    setTraceContext({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
+
+    await http.get('/health/ready')
+
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toBeUndefined()
   })
 
   it('取消信号原样传播 AbortError', async () => {
