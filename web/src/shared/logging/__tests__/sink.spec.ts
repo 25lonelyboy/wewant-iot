@@ -11,7 +11,7 @@ const record: LogRecord = {
   attributes: { password: 'secret', status: 503 },
 }
 
-describe('日志 sink', () => {
+describe('log sink', () => {
   const createOutput = () => ({
     debug: vi.fn<(...data: unknown[]) => void>(),
     info: vi.fn<(...data: unknown[]) => void>(),
@@ -19,7 +19,7 @@ describe('日志 sink', () => {
     error: vi.fn<(...data: unknown[]) => void>(),
   })
 
-  it('开发态 sink 按级别输出并先脱敏', () => {
+  it('writes to the console method matching the severity after redaction', () => {
     const output = createOutput()
 
     createConsoleSink(output).write(record)
@@ -30,7 +30,7 @@ describe('日志 sink', () => {
     expect(output.warn).not.toHaveBeenCalled()
   })
 
-  it('生产态选择空实现', () => {
+  it('selects the no-op sink in production', () => {
     expect(selectSink(false)).toBe(noopSink)
   })
 })

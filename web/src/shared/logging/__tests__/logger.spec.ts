@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 describe('createLogger', () => {
-  it('产生含时间戳、级别、作用域、事件名与属性的记录', () => {
+  it('emits a record with timestamp, severity, scope, event and attributes', () => {
     const records = captureRecords()
 
     createLogger('tests.logger').warn('tests.logger.retry', { attempt: 2 })
@@ -33,7 +33,7 @@ describe('createLogger', () => {
     expect(record?.traceId).toBeUndefined()
   })
 
-  it('缺省属性为空对象', () => {
+  it('uses an empty attributes object by default', () => {
     const records = captureRecords()
 
     createLogger('tests.logger').info('tests.logger.started')
@@ -41,7 +41,7 @@ describe('createLogger', () => {
     expect(records[0]?.attributes).toEqual({})
   })
 
-  it('存在 trace 上下文时附带 traceId', () => {
+  it('attaches traceId when a trace context exists', () => {
     const records = captureRecords()
     setTraceContext({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
 

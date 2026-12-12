@@ -22,20 +22,25 @@ export interface SerializedError {
   name: string
   message: string
   stack?: string
+  /** 非 Error 抛出值的原样内容，交由 sink 做键级脱敏。 */
+  details?: unknown
 }
 
 export function serializeError(value: unknown): SerializedError {
   if (value instanceof Error) {
     return { name: value.name, message: value.message, stack: value.stack }
   }
+  if (typeof value === 'object' && value !== null) {
+    return {
+      name: value.constructor?.name ?? 'Object',
+      message: '抛出的值不是 Error',
+      details: value,
+    }
+  }
   return { name: value === null ? 'null' : typeof value, message: describe(value) }
 }
 
 function describe(value: unknown): string {
-  if (typeof value === 'string') return value
-  try {
-    return JSON.stringify(value) ?? String(value)
-  } catch {
-    return String(value)
-  }
+  if (typeof value === 'function') return '[function]'
+  return String(value)
 }

@@ -4,7 +4,7 @@ import type { Router } from 'vue-router'
 import { createMemoryHistory } from 'vue-router'
 
 import type { LogRecord } from '@/shared/logging'
-import { setLogSink } from '@/shared/logging'
+import { createConsoleSink, setLogSink } from '@/shared/logging/sink'
 
 import { createAppShell } from '../create-app'
 import { createAppRouter } from '../router'
@@ -15,6 +15,15 @@ function captureRecords(): LogRecord[] {
   const records: LogRecord[] = []
   setLogSink({ write: (record) => records.push(record) })
   return records
+}
+
+function createConsoleOutput() {
+  return {
+    debug: vi.fn<(...data: unknown[]) => void>(),
+    info: vi.fn<(...data: unknown[]) => void>(),
+    warn: vi.fn<(...data: unknown[]) => void>(),
+    error: vi.fn<(...data: unknown[]) => void>(),
+  }
 }
 
 async function mountShell(router: Router = createAppRouter(createMemoryHistory())) {
@@ -36,8 +45,8 @@ afterEach(() => {
   setLogSink(undefined)
 })
 
-describe('全局错误处理', () => {
-  it('Vue 全局错误处理器产生结构化记录', async () => {
+describe('global error handling', () => {
+  it('logs Vue global errors as structured records', async () => {
     const records = captureRecords()
     const app = await mountShell()
 
@@ -52,7 +61,7 @@ describe('全局错误处理', () => {
     })
   })
 
-  it('未处理的 Promise 拒绝产生结构化记录，卸载后不再监听', async () => {
+  it('logs unhandled rejections as structured records and stops listening after unmount', async () => {
     const records = captureRecords()
     const app = await mountShell()
 
@@ -72,7 +81,30 @@ describe('全局错误处理', () => {
     expect(records).toHaveLength(1)
   })
 
-  it('路由错误产生结构化记录并落到错误页', async () => {
+  it('redacts sensitive keys in non-error rejection values', async () => {
+    const output = createConsoleOutput()
+    setLogSink(createConsoleSink(output))
+    await mountShell()
+
+    window.dispatchEvent(
+      Object.assign(new Event('unhandledrejection'), {
+        reason: { password: 'p@ss', code: 'E_FAIL' },
+      }),
+    )
+
+    const record = output.error.mock.calls[0]?.[0] as LogRecord | undefined
+    expect(record?.event).toBe('app.error.unhandled-rejection')
+    expect(record?.attributes).toMatchObject({
+      error: {
+        name: 'Object',
+        message: '抛出的值不是 Error',
+        details: { code: 'E_FAIL' },
+      },
+    })
+    expect(JSON.stringify(record?.attributes)).not.toContain('p@ss')
+  })
+
+  it('logs router failures and lands on the error page', async () => {
     const records = captureRecords()
     const router = createAppRouter(createMemoryHistory())
     await mountShell(router)
@@ -80,16 +112,19 @@ describe('全局错误处理', () => {
     router.beforeEach((to) => {
       if (to.name === 'system-status') throw new Error('navigation failed')
     })
-    await router.push('/system-status').catch(() => undefined)
+    await router
+      .push({ path: '/system-status', query: { token: 'secret' } })
+      .catch(() => undefined)
     await nextTick()
 
-    const record = records.find((item) => item.event === 'router.error.navigation')
+    const record = records.find((item) => item.event === 'router.navigation.failed')
     expect(record?.severity).toBe('ERROR')
     expect(record?.attributes).toMatchObject({
       error: { name: 'Error', message: 'navigation failed' },
       from: '/',
       to: '/system-status',
     })
+    expect(JSON.stringify(record?.attributes)).not.toContain('secret')
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('route-error')
     })

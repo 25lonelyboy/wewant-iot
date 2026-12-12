@@ -24,10 +24,10 @@ export function createAppRouter(
   })
 
   router.onError((error, to, from) => {
-    logger.error('router.error.navigation', {
+    logger.error('router.navigation.failed', {
       error: serializeError(error),
-      from: from.fullPath,
-      to: to.fullPath,
+      from: from.path,
+      to: to.path,
     })
     if (router.currentRoute.value.name === 'route-error') return
     void router.replace({ name: 'route-error' })
