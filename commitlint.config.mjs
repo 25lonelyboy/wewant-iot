@@ -28,6 +28,8 @@ export default {
     'type-case': [2, 'always', 'lower-case'],
     'scope-enum': [2, 'always', SCOPES],
     'scope-case': [2, 'always', 'lower-case'],
+    // 中文描述没有大小写，机器人生成的英文标题（dependabot 的 Bump …）也不该被拦；type 与 scope 仍强制小写。
+    'subject-case': [0],
     'subject-min-length': [2, 'always', 4],
     'subject-max-length': [2, 'always', 72],
     'subject-no-trailing-punctuation': [2, 'always'],
