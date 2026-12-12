@@ -19,7 +19,7 @@ describe('http.get', () => {
     setTraceHeaderInjector(undefined)
   })
 
-  it('成功响应直接返回资源本身', async () => {
+  it('returns the resource directly for successful responses', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ id: 'device-1' }))
     vi.stubGlobal('fetch', fetchMock)
 
@@ -30,7 +30,7 @@ describe('http.get', () => {
     )
   })
 
-  it('纯文本成功响应按原文返回', async () => {
+  it('returns plain-text success responses as-is', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -43,7 +43,7 @@ describe('http.get', () => {
     await expect(http.get<string>('/health/ready')).resolves.toBe('Healthy')
   })
 
-  it('ProblemDetails 映射为携带 HTTP 状态、稳定 code 与 traceId 的错误', async () => {
+  it('maps ProblemDetails to an error carrying the HTTP status, stable code and traceId', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -70,7 +70,7 @@ describe('http.get', () => {
     expect(problem.traceId).toBe('4bf92f3577b34da6a3ce929d0e0e4736')
   })
 
-  it('非 ProblemDetails 的失败响应保留 HTTP 状态', async () => {
+  it('keeps the HTTP status for non-ProblemDetails failure responses', async () => {
     vi.stubGlobal(
       'fetch',
       vi
@@ -86,13 +86,13 @@ describe('http.get', () => {
     expect((error as UnexpectedResponseError).status).toBe(503)
   })
 
-  it('网络失败是独立错误类型', async () => {
+  it('reports network failures as a distinct error type', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
     await expect(http.get('/health/ready')).rejects.toBeInstanceOf(NetworkError)
   })
 
-  it('超时是独立错误类型', async () => {
+  it('reports timeouts as a distinct error type', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -153,7 +153,7 @@ describe('http.get', () => {
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toBeUndefined()
   })
 
-  it('取消信号原样传播 AbortError', async () => {
+  it('propagates AbortError unchanged for cancellation signals', async () => {
     const controller = new AbortController()
     controller.abort()
     vi.stubGlobal(

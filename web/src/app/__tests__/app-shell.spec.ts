@@ -12,7 +12,7 @@ function problemResponse(status: number, body: Record<string, unknown>): Respons
   })
 }
 
-describe('应用壳与系统状态页', () => {
+describe('app shell and system status page', () => {
   let dispose: (() => void) | undefined
 
   afterEach(() => {
@@ -37,25 +37,25 @@ describe('应用壳与系统状态页', () => {
     return root
   }
 
-  it('首页展示空态', async () => {
+  it('renders the empty state on the home page', async () => {
     const root = await mountAt('/')
 
     expect(root.textContent).toContain('暂无业务页面')
   })
 
-  it('未知地址展示 404 页面', async () => {
+  it('renders the 404 page for unknown paths', async () => {
     const root = await mountAt('/no-such-page')
 
     expect(root.textContent).toContain('页面不存在')
   })
 
-  it('系统状态页不在导航中', async () => {
+  it('keeps the system status page out of navigation', async () => {
     const root = await mountAt('/')
 
     expect(root.querySelector('nav')?.textContent ?? '').not.toContain('系统状态')
   })
 
-  it('系统状态页展示真实就绪端点的成功态', async () => {
+  it('renders the success state from the real readiness endpoint', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValue(
@@ -76,7 +76,7 @@ describe('应用壳与系统状态页', () => {
     expect(root.textContent).toContain('Healthy')
   })
 
-  it('系统状态页展示 ProblemDetails 失败态', async () => {
+  it('renders the ProblemDetails failure state', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -104,7 +104,7 @@ describe('应用壳与系统状态页', () => {
     ).toContain('4bf92f3577b34da6a3ce929d0e0e4736')
   })
 
-  it('系统状态页展示非契约失败响应的 HTTP 状态', async () => {
+  it('renders the HTTP status for a non-contract failure response', async () => {
     vi.stubGlobal(
       'fetch',
       vi
