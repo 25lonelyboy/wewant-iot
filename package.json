@@ -10,7 +10,7 @@
   "scripts": {
     "prepare": "husky",
     "check:env": "node tools/check-env.mjs",
-    "check:content": "node tools/check-content.mjs",
+    "check:content": "node tools/check-content.mjs && node tools/check-doc-parity.mjs",
     "check:backend": "node tools/check-doc-summary.mjs && node tools/check-backend.mjs",
     "check:web": "pnpm --filter @wewant/web run check"
   },

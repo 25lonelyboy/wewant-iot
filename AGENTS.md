@@ -19,7 +19,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 ```bash
 pnpm install        # 安装依赖并自动装好本地钩子
 pnpm check:env      # 环境自检：Node / pnpm / .NET 版本，Go 只警告
-pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据
+pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据、机器事实对码
 pnpm check:backend  # 后端门：文档摘要格式、还原、构建与测试后端解决方案（含架构测试与禁用 API），零警告
 pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 ```
@@ -39,11 +39,11 @@ pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 
 ## 专题文档索引
 
-- [docs/agents/collaboration.md](docs/agents/collaboration.md) — 协作流：远端 `25lonelyboy/wewant-iot`、分支命名、PR 流程、合并策略、禁止事项
+- [docs/agents/collaboration.md](docs/agents/collaboration.md) — 协作流：远端 `25lonelyboy/wewant-iot`、分支命名、PR 流程与模板、合并策略、禁止事项
 - [docs/agents/definition-of-done.md](docs/agents/definition-of-done.md) — DoD 七条：每个 PR 的最低门槛
-- [docs/agents/doc-discipline.md](docs/agents/doc-discipline.md) — 文档纪律：三类文档、薄壳、引用、语言策略、内容红线
+- [docs/agents/doc-discipline.md](docs/agents/doc-discipline.md) — 文档纪律：三类文档、归属、薄壳、引用、语言策略、内容红线
 - [docs/agents/toolchain.md](docs/agents/toolchain.md) — 工具链：版本钉住、命令、钩子、CI、提交规范
-- [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) — issue 与 spec 的跟踪方式
+- [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) — issue、spec 与 backlog 口径
 - [docs/agents/triage-labels.md](docs/agents/triage-labels.md) — triage 标签词汇
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
 - [docs/agents/backend.md](docs/agents/backend.md) — 后端规约：模块映射、分层、契约、配置与强制约束

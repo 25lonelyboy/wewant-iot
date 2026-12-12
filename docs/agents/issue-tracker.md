@@ -14,6 +14,17 @@
 - **打标签 / 删标签**：`gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **关闭**：先 `gh issue comment <number> --body "..."` 发布说明，再 `gh issue close <number>`。对已关闭的 issue 用 `gh issue close --comment`，评论会丢失但退出码仍为 0。
 
+## Backlog 口径
+
+Backlog 的唯一载体是 GitHub issue；不建仓库内的待办表或占位文档（见 [doc-discipline.md](doc-discipline.md)）。
+
+- **记问题，不记方案**：标题与正文写现象、影响、触发条件与期望结果；方案留给 spec 或后续切片。已有方向写在“可选方向”并注明未拍板。
+- **准入**：范围外发现先记录并提议，经人确认后建 issue；Agent 不自行登记。新 issue 默认 `needs-triage`，用户明确要求立即执行的切片可直接标 `ready-for-agent`；其余由 triage 决定进入 `ready-for-agent`、`ready-for-human`、`needs-info` 或 `wontfix`（见 [triage-labels.md](triage-labels.md)）。
+- **状态与日期**：状态只用现有 triage 标签；阻塞用原生 issue 依赖；创建与关闭日期由 GitHub 记录，评估结论在评论中注明日期（`YYYY-MM-DD`），不另建状态表。
+- **三个视图**：待评估 = `needs-triage`；待执行 = `ready-for-agent` 或 `ready-for-human`；阻塞 = 存在未关闭的阻塞方。三个视图是查询口径，不是三份文档。
+- **收口回扫**：每个 spec 合并后回扫相关 issue；已解决项在评论中写明解决 PR、ADR 或符号名，再关闭；GitHub 的 closed 状态即关闭表，不复制到文档。
+- **引用代码**：以符号名为主（类型、函数、配置键、ADR 编号、错误码）；文件路径可附，但不能只写路径或行号。
+
 在 clone 内运行时 `gh` 会自动从 `git remote -v` 推断仓库，无需手动指定。
 
 issue 只能建到用户自己的仓库。绝不建到 `mattpocock/skills`（这些 skill 的来源仓库），除非用户拥有它。在 fork 中 `gh` 可能默认指向上游父仓库，因此会话内第一次 `gh issue create` 之前，用 `gh repo view --json nameWithOwner` 核对目标；不是用户的仓库时先向用户确认。
