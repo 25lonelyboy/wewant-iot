@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { setTraceContext, setTraceHeaderInjector } from '@/shared/logging/trace-context'
+import type { TraceHeaderInjector } from '@/shared/logging/trace-context'
 
 import { http } from '../client'
 import { ApiProblemError, NetworkError, TimeoutError, UnexpectedResponseError } from '../errors'
@@ -107,17 +108,19 @@ describe('http.get', () => {
     await expect(http.get('/health/ready', { timeoutMs: 10 })).rejects.toBeInstanceOf(TimeoutError)
   })
 
-  it('无 trace 上下文时请求不携带 traceparent', async () => {
+  it('does not attach traceparent without a trace context', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
     vi.stubGlobal('fetch', fetchMock)
-    setTraceHeaderInjector(() => ({ traceparent: 'from-propagator' }))
+    const injector = vi.fn<TraceHeaderInjector>(() => ({ traceparent: 'from-propagator' }))
+    setTraceHeaderInjector(injector)
 
     await http.get('/health/ready')
 
+    expect(injector).not.toHaveBeenCalled()
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toBeUndefined()
   })
 
-  it('存在 trace 上下文时合并注入点产出的请求头', async () => {
+  it('merges headers produced by the injector when a trace context exists', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
     vi.stubGlobal('fetch', fetchMock)
     setTraceContext({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
@@ -129,7 +132,7 @@ describe('http.get', () => {
     expect(new Headers(init?.headers).get('traceparent')).toBe('from-propagator')
   })
 
-  it('注入点无输出时省略 trace 头', async () => {
+  it('omits trace headers when the injector produces nothing', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
     vi.stubGlobal('fetch', fetchMock)
     setTraceContext({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
@@ -140,7 +143,7 @@ describe('http.get', () => {
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toBeUndefined()
   })
 
-  it('存在 trace 上下文但无注入点时请求不带头', async () => {
+  it('sends no headers when only a trace context exists', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ ok: true }))
     vi.stubGlobal('fetch', fetchMock)
     setTraceContext({ traceId: '4bf92f3577b34da6a3ce929d0e0e4736' })
