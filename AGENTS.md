@@ -20,7 +20,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 pnpm install        # 安装依赖并自动装好本地钩子
 pnpm check:env      # 环境自检：Node / pnpm / .NET 版本，Go 只警告
 pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据
-pnpm check:backend  # 后端门：还原、构建与测试后端解决方案（含架构测试与禁用 API），零警告
+pnpm check:backend  # 后端门：文档摘要格式、还原、构建与测试后端解决方案（含架构测试与禁用 API），零警告
 ```
 
 细节与版本钉住见 [docs/agents/toolchain.md](docs/agents/toolchain.md)。
