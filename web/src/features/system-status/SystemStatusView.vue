@@ -13,6 +13,12 @@ const { data, error, isPending, isError, isFetching, refetch } = useQuery({
 
 const problem = computed(() => (error.value instanceof ApiProblemError ? error.value : null))
 
+const httpStatus = computed(() => {
+  if (error.value instanceof ApiProblemError) return error.value.status
+  if (error.value instanceof UnexpectedResponseError) return error.value.status
+  return null
+})
+
 const failureKind = computed(() => {
   if (error.value instanceof TimeoutError) return '请求超时'
   if (error.value instanceof NetworkError) return '网络不可达'
@@ -36,14 +42,14 @@ const failureKind = computed(() => {
       data-testid="system-status-error"
     >
       <template #extra>
-        <el-descriptions v-if="problem" :column="1" border>
+        <el-descriptions v-if="httpStatus !== null" :column="1" border>
           <el-descriptions-item label="HTTP 状态">
-            {{ problem.status }}
+            {{ httpStatus }}
           </el-descriptions-item>
-          <el-descriptions-item label="错误码">
+          <el-descriptions-item v-if="problem" label="错误码">
             <code data-testid="system-status-error-code">{{ problem.code }}</code>
           </el-descriptions-item>
-          <el-descriptions-item label="traceId">
+          <el-descriptions-item v-if="problem" label="traceId">
             <code data-testid="system-status-error-trace-id">{{ problem.traceId }}</code>
           </el-descriptions-item>
         </el-descriptions>

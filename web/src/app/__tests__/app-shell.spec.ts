@@ -103,4 +103,23 @@ describe('应用壳与系统状态页', () => {
       root.querySelector('[data-testid="system-status-error-trace-id"]')?.textContent,
     ).toContain('4bf92f3577b34da6a3ce929d0e0e4736')
   })
+
+  it('系统状态页展示非契约失败响应的 HTTP 状态', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          new Response('Unhealthy', { status: 503, headers: { 'content-type': 'text/plain' } }),
+        ),
+    )
+
+    const root = await mountAt('/system-status')
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="system-status-error"]')).not.toBeNull()
+    })
+
+    expect(root.textContent).toContain('响应不符合契约')
+    expect(root.textContent).toContain('503')
+  })
 })
