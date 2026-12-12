@@ -19,4 +19,8 @@ export default defineConfig({
       '/health': devApiProxyTarget,
     },
   },
+  build: {
+    // 骨架期全量引入 Element Plus，包体预算后置；仅在超出该基线时报警。
+    chunkSizeWarningLimit: 1200,
+  },
 })

@@ -6,6 +6,9 @@
     // Extra safety for array and object lookups, but may have false positives.
     "noUncheckedIndexedAccess": true,
 
+    // 覆写父类成员必须显式标注 override；仅类型导入由 verbatimModuleSyntax 校验。
+    "noImplicitOverride": true,
+
     // Path mapping for cleaner imports.
     "paths": {
       "@/*": ["./src/*"]

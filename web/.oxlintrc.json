@@ -6,5 +6,16 @@
   },
   "categories": {
     "correctness": "error"
-  }
+  },
+  "rules": {
+    "no-console": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/shared/logging/sink.ts"],
+      "rules": {
+        "no-console": "off"
+      }
+    }
+  ]
 }
