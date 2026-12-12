@@ -1,0 +1,29 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import type { RouterHistory } from 'vue-router'
+
+import SystemStatusView from '@/features/system-status/SystemStatusView.vue'
+
+import HomeView from '../pages/HomeView.vue'
+import NotFoundView from '../pages/NotFoundView.vue'
+import RouteErrorView from '../pages/RouteErrorView.vue'
+
+export function createAppRouter(
+  history: RouterHistory = createWebHistory(import.meta.env.BASE_URL),
+) {
+  const router = createRouter({
+    history,
+    routes: [
+      { path: '/', name: 'home', component: HomeView },
+      { path: '/system-status', name: 'system-status', component: SystemStatusView },
+      { path: '/route-error', name: 'route-error', component: RouteErrorView },
+      { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },
+    ],
+  })
+
+  router.onError(() => {
+    if (router.currentRoute.value.name === 'route-error') return
+    void router.replace({ name: 'route-error' })
+  })
+
+  return router
+}
