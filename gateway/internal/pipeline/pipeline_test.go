@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -110,7 +111,8 @@ func TestEmitWithoutTransportsReportsError(t *testing.T) {
 func TestEmitRecoversTransportPanicAsDeliveryError(t *testing.T) {
 	t.Parallel()
 
-	p := New(testLogger(), []port.Transport{
+	var logs bytes.Buffer
+	p := New(slog.New(slog.NewJSONHandler(&logs, nil)), []port.Transport{
 		&testkit.FakeTransport{
 			Desc: testkit.Descriptor("panicky"),
 			SendFunc: func(context.Context, model.Batch) error {
@@ -125,5 +127,8 @@ func TestEmitRecoversTransportPanicAsDeliveryError(t *testing.T) {
 	}
 	if counters := p.Counters(); counters.DeliveryErrors != 1 {
 		t.Fatalf("投递错误数 = %d，期望 1", counters.DeliveryErrors)
+	}
+	if !strings.Contains(logs.String(), `"category":"panic"`) {
+		t.Fatalf("panic 日志未携带 panic 类别：%s", logs.String())
 	}
 }

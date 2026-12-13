@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"wewant-iot/gateway/internal/model"
+	"wewant-iot/gateway/internal/platform/logging"
 	"wewant-iot/gateway/internal/port"
 )
 
@@ -88,6 +89,7 @@ func (p *Pipeline) send(ctx context.Context, transport port.Transport, batch mod
 			p.logger.Error("北向传输 panic",
 				"component", desc.Name,
 				"version", desc.Version,
+				"category", logging.CategoryPanic,
 				"panic", recovered,
 				"stack", string(debug.Stack()),
 			)

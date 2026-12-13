@@ -124,7 +124,7 @@ func TestBatchesReachTransportInOrder(t *testing.T) {
 func TestAdapterErrorRestartsAndShowsInHealth(t *testing.T) {
 	t.Parallel()
 
-	logger, _ := testLogger()
+	logger, logs := testLogger()
 	boom := errors.New("采集失败")
 	var runs atomic.Uint64
 	adapter := &testkit.FakeAdapter{
@@ -159,6 +159,9 @@ func TestAdapterErrorRestartsAndShowsInHealth(t *testing.T) {
 	if runs.Load() < 2 {
 		t.Fatalf("适配器运行次数 = %d，期望至少 2 次（发生重启）", runs.Load())
 	}
+	if !strings.Contains(logs.String(), `"category":"component"`) {
+		t.Fatalf("组件失败日志未携带 component 类别：%s", logs.String())
+	}
 }
 
 func TestAdapterPanicIsRecoveredAndStackLogged(t *testing.T) {
@@ -190,6 +193,9 @@ func TestAdapterPanicIsRecoveredAndStackLogged(t *testing.T) {
 	output := logs.String()
 	if !strings.Contains(output, `"stack"`) {
 		t.Fatalf("日志未记录堆栈：%s", output)
+	}
+	if !strings.Contains(output, `"category":"panic"`) {
+		t.Fatalf("panic 日志未携带 panic 类别：%s", output)
 	}
 }
 
