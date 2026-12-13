@@ -17,6 +17,9 @@ public static class PlatformHttpExtensions
     public static WebApplicationBuilder AddPlatformHttp(this WebApplicationBuilder builder)
     {
         builder.Services.ConfigureHttpJsonOptions(options => PlatformJson.Configure(options.SerializerOptions));
+
+        // 契约文档与端点共用同一套约定：transformer 一次表达错误、枚举、分页、状态码与 traceparent（ADR-0024）。
+        builder.Services.AddOpenApi(PlatformOpenApi.DocumentName, PlatformOpenApi.Configure);
         builder.Services.AddSingleton(TimeProvider.System);
 
         // 站点身份在宿主启动时构造并校验，配置缺失或非法让宿主起不来，而不是静默跑在错误站点。

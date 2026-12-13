@@ -23,8 +23,11 @@ public sealed class EnumWireNameConverterFactory : JsonConverterFactory
     private sealed class EnumWireNameConverter<TEnum> : JsonConverter<TEnum>
         where TEnum : struct, Enum
     {
-        private static readonly Dictionary<TEnum, string> WireNames = BuildWireNames();
-        private static readonly Dictionary<string, TEnum> Values = BuildValues();
+        private static readonly Dictionary<TEnum, string> WireNames =
+            EnumWireNames.Resolve(typeof(TEnum)).ToDictionary(member => (TEnum)member.Value, member => member.WireName);
+
+        private static readonly Dictionary<string, TEnum> Values =
+            WireNames.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
 
         public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
@@ -47,42 +50,6 @@ public sealed class EnumWireNameConverterFactory : JsonConverterFactory
             }
 
             writer.WriteStringValue(wireName);
-        }
-
-        private static Dictionary<TEnum, string> BuildWireNames()
-        {
-            var wireNames = new Dictionary<TEnum, string>();
-            foreach (var member in typeof(TEnum).GetFields(BindingFlags.Public | BindingFlags.Static))
-            {
-                var value = (TEnum)member.GetValue(null)!;
-                var wireName = member.GetCustomAttribute<EnumWireNameAttribute>()?.Name ?? member.Name;
-                if (wireNames.TryGetValue(value, out var existing) && !string.Equals(existing, wireName, StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException(
-                        $"{typeof(TEnum).Name} 的同一取值登记了多个 wire 名：{existing} 与 {wireName}。");
-                }
-
-                wireNames[value] = wireName;
-            }
-
-            return wireNames;
-        }
-
-        private static Dictionary<string, TEnum> BuildValues()
-        {
-            var values = new Dictionary<string, TEnum>(StringComparer.Ordinal);
-            foreach (var (value, wireName) in WireNames)
-            {
-                if (values.TryGetValue(wireName, out var existing) && !existing.Equals(value))
-                {
-                    throw new InvalidOperationException(
-                        $"{typeof(TEnum).Name} 的 wire 名 {wireName} 被多个取值使用，接口无法反向解析。");
-                }
-
-                values[wireName] = value;
-            }
-
-            return values;
         }
     }
 }

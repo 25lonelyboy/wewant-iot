@@ -1,0 +1,290 @@
+using System.Net.Http;
+using System.Text;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
+
+namespace WeWant.Iot.Framework.Http;
+
+/// <summary>
+/// OpenAPI 共享约定（ADR-0024）：文档名、operationId、可选 traceparent 头、健康检查路径，以及
+/// ProblemDetails、分页信封与 201/202/204 组件都由这里一次表达，端点与模块不重复声明。
+/// </summary>
+internal static class PlatformOpenApi
+{
+    internal const string DocumentName = "v1";
+    internal const string HealthTag = "health";
+    internal const string ProblemContentType = "application/problem+json";
+
+    internal static void Configure(OpenApiOptions options)
+    {
+        options.AddDocumentTransformer<PlatformOpenApiDocumentTransformer>();
+        options.AddOperationTransformer<PlatformOpenApiOperationTransformer>();
+        options.AddSchemaTransformer<PlatformOpenApiSchemaTransformer>();
+    }
+
+    /// <summary>
+    /// 由 HTTP 方法与路由模板生成稳定 operationId；路由约束、分隔符与非字母数字字符不参与命名，
+    /// 因此控制器或处理方法重命名不会改变调用面。
+    /// </summary>
+    internal static string BuildOperationId(string method, string route)
+    {
+        var operationId = new StringBuilder(method.ToLowerInvariant());
+        foreach (var segment in route.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var name = segment.Trim('{', '}');
+            var constraint = name.IndexOf(':');
+            if (constraint >= 0)
+            {
+                name = name[..constraint];
+            }
+
+            foreach (var part in name.Split(['-', '.', '_'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var identifier = new string(part.Where(char.IsLetterOrDigit).ToArray());
+                if (identifier.Length == 0)
+                {
+                    continue;
+                }
+
+                operationId.Append(char.ToUpperInvariant(identifier[0])).Append(identifier.AsSpan(1));
+            }
+        }
+
+        return operationId.ToString();
+    }
+
+    /// <summary>
+    /// 每个操作共用的约定：稳定 operationId 与可选入站 traceparent 头。
+    /// </summary>
+    internal static void ApplyOperationConventions(OpenApiOperation operation, string method, string route)
+    {
+        operation.OperationId = BuildOperationId(method, route);
+        operation.Parameters ??= new List<IOpenApiParameter>();
+        operation.Parameters.Add(new OpenApiParameter
+        {
+            Name = RequestTrace.TraceParentHeader,
+            In = ParameterLocation.Header,
+            Required = false,
+            Description = "W3C Trace Context of the caller. Invalid values are ignored; server-side tracing supplies the trace id when absent.",
+            Schema = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Pattern = "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+            },
+        });
+    }
+
+    internal static bool AddHealthPath(
+        OpenApiDocument document,
+        IReadOnlySet<string> mappedPaths,
+        string path,
+        string summary,
+        string description,
+        bool reportsUnhealthy)
+    {
+        document.Paths ??= new OpenApiPaths();
+        if (!mappedPaths.Contains(path) || document.Paths.ContainsKey(path))
+        {
+            return false;
+        }
+
+        var responses = new OpenApiResponses
+        {
+            ["200"] = TextResponse("Healthy", "The probe reports healthy."),
+        };
+        if (reportsUnhealthy)
+        {
+            responses["503"] = TextResponse("Unhealthy", "The probe reports unhealthy.");
+        }
+
+        var operation = new OpenApiOperation
+        {
+            Tags = new HashSet<OpenApiTagReference> { new(HealthTag, document) },
+            Summary = summary,
+            Description = description,
+            Responses = responses,
+        };
+        ApplyOperationConventions(operation, HttpMethod.Get.Method, path);
+        document.Paths[path] = new OpenApiPathItem
+        {
+            Operations = new Dictionary<HttpMethod, OpenApiOperation> { [HttpMethod.Get] = operation },
+        };
+        return true;
+    }
+
+    /// <summary>
+    /// operationId 必须是文档内唯一的字符串；冲突时构建期导出直接失败，而不是产出下游无法消费的文档。
+    /// </summary>
+    internal static void EnsureUniqueOperationIds(OpenApiDocument document)
+    {
+        var duplicates = (document.Paths ?? new OpenApiPaths())
+            .SelectMany(path => path.Value.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>())
+            .Select(operation => operation.OperationId)
+            .OfType<string>()
+            .GroupBy(operationId => operationId, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToArray();
+
+        if (duplicates.Length > 0)
+        {
+            throw new InvalidOperationException(
+                $"OpenAPI operationId 冲突：{string.Join(", ", duplicates)}。调整路由命名或扩展 operationId 生成约定。");
+        }
+    }
+
+    /// <summary>
+    /// 一次声明所有端点共用的形状组件：ProblemDetails 扩展成员、分页信封与成功状态码。
+    /// 端点不重复声明，客户端生成只需消费这些组件。
+    /// </summary>
+    internal static void AddSharedComponents(OpenApiDocument document)
+    {
+        document.Components ??= new OpenApiComponents();
+        var components = document.Components;
+        components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
+        components.Responses ??= new Dictionary<string, IOpenApiResponse>();
+
+        components.Schemas.TryAdd("ProblemDetails", ProblemDetailsSchema());
+        foreach (var (status, description) in FailureResponses)
+        {
+            var response = ProblemResponse(document, description);
+            if (status == "429")
+            {
+                response.Headers = new Dictionary<string, IOpenApiHeader>
+                {
+                    ["Retry-After"] = new OpenApiHeader
+                    {
+                        Description = "Seconds to wait before retrying, or an HTTP-date.",
+                        Required = true,
+                        Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                    },
+                };
+            }
+
+            components.Responses.TryAdd(status, response);
+        }
+
+        components.Schemas.TryAdd("Page", PageSchema());
+        components.Responses.TryAdd("201", CreatedResponse());
+        components.Responses.TryAdd("202", new OpenApiResponse
+        {
+            Description = "Request accepted for asynchronous processing; the result is not in the response body.",
+        });
+        components.Responses.TryAdd("204", new OpenApiResponse
+        {
+            Description = "Operation completed without a response body.",
+        });
+    }
+
+    private static readonly (string Status, string Description)[] FailureResponses =
+    [
+        ("400", "Bad Request: validation failure; field-level messages are listed in errors."),
+        ("401", "Unauthorized: the caller could not be authenticated."),
+        ("403", "Forbidden: the caller is authenticated but not allowed to perform the operation."),
+        ("404", "Not Found: the addressed resource does not exist."),
+        ("409", "Conflict: the request conflicts with the current state of the resource."),
+        ("429", "Too Many Requests: the caller exceeded the rate limit; Retry-After says when to retry."),
+        ("500", "Internal Server Error: an unexpected failure occurred; internals are never exposed."),
+        ("503", "Service Unavailable: a required dependency is temporarily unavailable."),
+    ];
+
+    private static OpenApiResponse TextResponse(string example, string description) => new()
+    {
+        Description = description,
+        Content = new Dictionary<string, OpenApiMediaType>
+        {
+            ["text/plain"] = new()
+            {
+                Schema = new OpenApiSchema { Type = JsonSchemaType.String },
+                Example = JsonValue.Create(example),
+            },
+        },
+    };
+
+    private static OpenApiResponse ProblemResponse(OpenApiDocument document, string description) => new()
+    {
+        Description = description,
+        Content = new Dictionary<string, OpenApiMediaType>
+        {
+            [ProblemContentType] = new()
+            {
+                Schema = new OpenApiSchemaReference("ProblemDetails", document),
+            },
+        },
+    };
+
+    private static OpenApiResponse CreatedResponse() => new()
+    {
+        Description = "Resource created; the Location header identifies the new resource.",
+        Headers = new Dictionary<string, IOpenApiHeader>
+        {
+            ["Location"] = new OpenApiHeader
+            {
+                Description = "Absolute or relative URI of the created resource.",
+                Required = true,
+                Schema = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uri" },
+            },
+        },
+        Content = new Dictionary<string, OpenApiMediaType>
+        {
+            ["application/json"] = new() { Schema = new OpenApiSchema() },
+        },
+    };
+
+    private static OpenApiSchema ProblemDetailsSchema() => new()
+    {
+        Type = JsonSchemaType.Object,
+        Description = "RFC 9457 problem response shared by every platform endpoint.",
+        Properties = new Dictionary<string, IOpenApiSchema>
+        {
+            ["type"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uri" },
+            ["title"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+            ["detail"] = new OpenApiSchema { Type = JsonSchemaType.String },
+            ["instance"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uri" },
+            ["code"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Description = "Stable <module>.<scenario> code; never reused and never localized.",
+            },
+            ["traceId"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.String,
+                Pattern = "^[0-9a-f]{32}$",
+                Description = "W3C trace id of the request; use it to correlate server logs.",
+            },
+            ["errors"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Object,
+                Description = "Field name to messages; present on validation failures.",
+                AdditionalProperties = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    Items = new OpenApiSchema { Type = JsonSchemaType.String },
+                },
+            },
+        },
+        Required = new HashSet<string> { "status", "title", "code", "traceId" },
+    };
+
+    private static OpenApiSchema PageSchema() => new()
+    {
+        Type = JsonSchemaType.Object,
+        Description = "Offset pagination envelope: page starts at 1, pageSize defaults to 50 and is capped at 200, "
+            + "and every sort has a stable id tiebreaker.",
+        Properties = new Dictionary<string, IOpenApiSchema>
+        {
+            ["items"] = new OpenApiSchema
+            {
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema(),
+                Description = "Page items; the item shape is defined by the endpoint.",
+            },
+            ["page"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32", Minimum = "1", Default = JsonValue.Create(1) },
+            ["pageSize"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32", Maximum = "200", Default = JsonValue.Create(50) },
+            ["total"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int64", Description = "Total number of matching items." },
+        },
+        Required = new HashSet<string> { "items", "page", "pageSize", "total" },
+    };
+}

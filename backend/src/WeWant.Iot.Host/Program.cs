@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Routing;
 using WeWant.Iot.Framework.Http;
 using WeWant.Iot.Framework.Modules;
 using WeWant.Iot.Host;
@@ -32,8 +33,11 @@ foreach (var module in modules)
 }
 
 // 存活检查不跑依赖检查，避免依赖抖动触发进程重启；就绪检查默认运行全部已注册检查。
-app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready");
+// 健康检查显式限定 GET，使契约文档声明的操作与宿主真实可达方法一致。
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
+    .WithMetadata(new HttpMethodMetadata([HttpMethods.Get]));
+app.MapHealthChecks("/health/ready")
+    .WithMetadata(new HttpMethodMetadata([HttpMethods.Get]));
 
 app.Run();
 
