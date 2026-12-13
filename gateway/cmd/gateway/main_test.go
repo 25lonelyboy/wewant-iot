@@ -321,7 +321,7 @@ func TestSignalsExitZeroWithinTenSeconds(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			s := startGateway(t, "-config", writeConfig(t, `{}`))
+			s := startGateway(t, "-config", writeConfig(t, `{"admin": {"listen": "127.0.0.1:0"}}`))
 			startupRecord(t, s)
 
 			started := time.Now()

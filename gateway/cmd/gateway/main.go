@@ -101,20 +101,43 @@ func serve(
 	runDone := make(chan error, 1)
 	go func() { runDone <- run(runCtx) }()
 
+	adminDone := make(chan error, 1)
+	if adminServer == nil {
+		adminDone = nil
+	} else {
+		go func() { adminDone <- adminServer.Run(runCtx) }()
+	}
+
 	exit := 0
-	if adminServer != nil {
-		if err := adminServer.Run(runCtx); err != nil {
+	select {
+	case err := <-runDone:
+		if err != nil {
+			exit = 1
+		}
+		cancel()
+		if adminDone != nil {
+			if err := <-adminDone; err != nil {
+				logger.Error("admin 面异常退出",
+					"component", componentAdmin,
+					"category", logging.CategoryComponent,
+					"error", err,
+				)
+				exit = 1
+			}
+		}
+	case err := <-adminDone:
+		if err != nil {
 			logger.Error("admin 面异常退出",
 				"component", componentAdmin,
 				"category", logging.CategoryComponent,
 				"error", err,
 			)
-			cancel()
 			exit = 1
 		}
-	}
-	if err := <-runDone; err != nil {
-		exit = 1
+		cancel()
+		if err := <-runDone; err != nil {
+			exit = 1
+		}
 	}
 	return exit
 }

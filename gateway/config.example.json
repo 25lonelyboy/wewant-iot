@@ -3,7 +3,7 @@
     "level": "info"
   },
   "admin": {
-    "listen": "127.0.0.1:9090",
+    "listen": "",
     "pprof": true
   }
 }
