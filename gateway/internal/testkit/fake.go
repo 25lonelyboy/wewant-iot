@@ -14,6 +14,20 @@ var (
 	_ port.Transport = (*FakeTransport)(nil)
 )
 
+// Descriptor 构造测试用组件标识，版本固定为 test。
+func Descriptor(name string) port.Descriptor {
+	return port.Descriptor{Name: name, Version: "test"}
+}
+
+// BatchOf 构造只含一个数值点位的批次，点位标识即批次标记。
+func BatchOf(pointID string) model.Batch {
+	return model.Batch{{
+		DeviceCode: "dev-1",
+		PointID:    pointID,
+		Value:      model.NumberValue(1),
+	}}
+}
+
 // FakeAdapter 以函数字段实现适配器端口，供测试注入采集行为。
 type FakeAdapter struct {
 	// Desc 是组件标识。

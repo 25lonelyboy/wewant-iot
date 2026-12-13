@@ -27,18 +27,6 @@ func testLogger() (*slog.Logger, *bytes.Buffer) {
 	return slog.New(slog.NewJSONHandler(&buf, nil)), &buf
 }
 
-func descriptor(name string) port.Descriptor {
-	return port.Descriptor{Name: name, Version: "test"}
-}
-
-func batchOf(id string) model.Batch {
-	return model.Batch{{
-		DeviceCode: "dev-1",
-		PointID:    id,
-		Value:      model.NumberValue(1),
-	}}
-}
-
 func waitFor(t *testing.T, timeout time.Duration, condition func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(timeout)
@@ -81,10 +69,10 @@ func TestBatchesReachTransportInOrder(t *testing.T) {
 	logger, _ := testLogger()
 	var delivered []string
 	adapter := &testkit.FakeAdapter{
-		Desc: descriptor("sim"),
+		Desc: testkit.Descriptor("sim"),
 		RunFunc: func(ctx context.Context, emit port.Emit) error {
 			for _, id := range []string{"x", "y", "z"} {
-				if err := emit(ctx, batchOf(id)); err != nil {
+				if err := emit(ctx, testkit.BatchOf(id)); err != nil {
 					return err
 				}
 			}
@@ -93,7 +81,7 @@ func TestBatchesReachTransportInOrder(t *testing.T) {
 		},
 	}
 	transport := &testkit.FakeTransport{
-		Desc: descriptor("sink"),
+		Desc: testkit.Descriptor("sink"),
 		SendFunc: func(_ context.Context, batch model.Batch) error {
 			delivered = append(delivered, batch[0].PointID)
 			return nil
@@ -127,7 +115,7 @@ func TestAdapterErrorRestartsAndShowsInHealth(t *testing.T) {
 	boom := errors.New("采集失败")
 	var runs atomic.Uint64
 	adapter := &testkit.FakeAdapter{
-		Desc: descriptor("flaky"),
+		Desc: testkit.Descriptor("flaky"),
 		RunFunc: func(ctx context.Context, _ port.Emit) error {
 			if runs.Add(1) == 1 {
 				return boom
@@ -165,7 +153,7 @@ func TestAdapterPanicIsRecoveredAndStackLogged(t *testing.T) {
 
 	logger, logs := testLogger()
 	adapter := &testkit.FakeAdapter{
-		Desc: descriptor("panicky"),
+		Desc: testkit.Descriptor("panicky"),
 		RunFunc: func(context.Context, port.Emit) error {
 			panic("适配器内部崩溃")
 		},
@@ -200,10 +188,10 @@ func TestDeliveryErrorReachesEmitterAndIsCounted(t *testing.T) {
 	emitted := make(chan error, 1)
 	var first atomic.Bool
 	adapter := &testkit.FakeAdapter{
-		Desc: descriptor("emitter"),
+		Desc: testkit.Descriptor("emitter"),
 		RunFunc: func(ctx context.Context, emit port.Emit) error {
 			if first.CompareAndSwap(false, true) {
-				err := emit(ctx, batchOf("a"))
+				err := emit(ctx, testkit.BatchOf("a"))
 				emitted <- err
 				return err
 			}
@@ -212,7 +200,7 @@ func TestDeliveryErrorReachesEmitterAndIsCounted(t *testing.T) {
 		},
 	}
 	transport := &testkit.FakeTransport{
-		Desc: descriptor("down"),
+		Desc: testkit.Descriptor("down"),
 		SendFunc: func(context.Context, model.Batch) error {
 			return unreachable
 		},
@@ -247,7 +235,7 @@ func TestRunReportsStopTimeoutWithUnstoppedComponents(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{})
 	adapter := &testkit.FakeAdapter{
-		Desc: descriptor("stuck"),
+		Desc: testkit.Descriptor("stuck"),
 		RunFunc: func(context.Context, port.Emit) error {
 			close(started)
 			<-release

@@ -67,15 +67,7 @@ type Supervisor struct {
 	backoffMax  time.Duration
 
 	mu         sync.Mutex
-	components []componentStatus
-}
-
-type componentStatus struct {
-	name      string
-	version   string
-	state     State
-	restarts  uint64
-	lastError string
+	components []ComponentHealth
 }
 
 // options 是运行时行为参数；零值取 ADR 固定的默认值，测试可缩短。
@@ -106,10 +98,10 @@ func newSupervisor(
 		opts.backoffMax = defaultBackoffMax
 	}
 
-	components := make([]componentStatus, len(adapters))
+	components := make([]ComponentHealth, len(adapters))
 	for i, adapter := range adapters {
 		desc := adapter.Descriptor()
-		components[i] = componentStatus{name: desc.Name, version: desc.Version, state: StateRunning}
+		components[i] = ComponentHealth{Name: desc.Name, Version: desc.Version, State: StateRunning}
 	}
 
 	return &Supervisor{
@@ -170,16 +162,7 @@ func (s *Supervisor) Health() Health {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	snapshot := Health{Components: make([]ComponentHealth, len(s.components))}
-	for index, component := range s.components {
-		snapshot.Components[index] = ComponentHealth{
-			Name:      component.name,
-			Version:   component.version,
-			State:     component.state,
-			Restarts:  component.restarts,
-			LastError: component.lastError,
-		}
-	}
+	snapshot := Health{Components: append([]ComponentHealth(nil), s.components...)}
 	return snapshot
 }
 
@@ -250,16 +233,16 @@ func (s *Supervisor) setRunning(index int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.components[index].state = StateRunning
+	s.components[index].State = StateRunning
 }
 
 func (s *Supervisor) recordFailure(index int, err error, attempts uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	s.components[index].state = StateBackoff
-	s.components[index].restarts = attempts
-	s.components[index].lastError = err.Error()
+	s.components[index].State = StateBackoff
+	s.components[index].Restarts = attempts
+	s.components[index].LastError = err.Error()
 }
 
 // backoffDelay 返回第 attempts 次连续失败后的退避时长：从 base 起翻倍，

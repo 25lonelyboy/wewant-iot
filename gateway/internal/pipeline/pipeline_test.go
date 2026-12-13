@@ -16,21 +16,9 @@ func testLogger() *slog.Logger {
 	return slog.New(slog.NewJSONHandler(io.Discard, nil))
 }
 
-func descriptor(name string) port.Descriptor {
-	return port.Descriptor{Name: name, Version: "test"}
-}
-
-func batchOf(id string) model.Batch {
-	return model.Batch{{
-		DeviceCode: "dev-1",
-		PointID:    id,
-		Value:      model.NumberValue(1),
-	}}
-}
-
 func recordingTransport(name string, calls *[]string) *testkit.FakeTransport {
 	return &testkit.FakeTransport{
-		Desc: descriptor(name),
+		Desc: testkit.Descriptor(name),
 		SendFunc: func(_ context.Context, batch model.Batch) error {
 			*calls = append(*calls, name+":"+batch[0].PointID)
 			return nil
@@ -47,10 +35,10 @@ func TestEmitDeliversBatchesToTransportsInOrder(t *testing.T) {
 		recordingTransport("t2", &calls),
 	})
 
-	if err := p.Emit(context.Background(), batchOf("a")); err != nil {
+	if err := p.Emit(context.Background(), testkit.BatchOf("a")); err != nil {
 		t.Fatalf("Emit(a) 返回错误：%v", err)
 	}
-	if err := p.Emit(context.Background(), batchOf("b")); err != nil {
+	if err := p.Emit(context.Background(), testkit.BatchOf("b")); err != nil {
 		t.Fatalf("Emit(b) 返回错误：%v", err)
 	}
 
@@ -79,14 +67,14 @@ func TestEmitReturnsDeliveryErrorAndCountsIt(t *testing.T) {
 	p := New(testLogger(), []port.Transport{
 		recordingTransport("ok", &calls),
 		&testkit.FakeTransport{
-			Desc: descriptor("broken"),
+			Desc: testkit.Descriptor("broken"),
 			SendFunc: func(context.Context, model.Batch) error {
 				return deliveryErr
 			},
 		},
 	})
 
-	err := p.Emit(context.Background(), batchOf("a"))
+	err := p.Emit(context.Background(), testkit.BatchOf("a"))
 	if !errors.Is(err, deliveryErr) {
 		t.Fatalf("Emit 返回错误 = %v，期望包含投递错误", err)
 	}
@@ -111,7 +99,7 @@ func TestEmitWithoutTransportsReportsError(t *testing.T) {
 
 	p := New(testLogger(), nil)
 
-	if err := p.Emit(context.Background(), batchOf("a")); !errors.Is(err, ErrNoTransport) {
+	if err := p.Emit(context.Background(), testkit.BatchOf("a")); !errors.Is(err, ErrNoTransport) {
 		t.Fatalf("Emit 返回错误 = %v，期望 %v", err, ErrNoTransport)
 	}
 	if counters := p.Counters(); counters.DeliveryErrors != 1 {
@@ -124,14 +112,14 @@ func TestEmitRecoversTransportPanicAsDeliveryError(t *testing.T) {
 
 	p := New(testLogger(), []port.Transport{
 		&testkit.FakeTransport{
-			Desc: descriptor("panicky"),
+			Desc: testkit.Descriptor("panicky"),
 			SendFunc: func(context.Context, model.Batch) error {
 				panic("传输内部崩溃")
 			},
 		},
 	})
 
-	err := p.Emit(context.Background(), batchOf("a"))
+	err := p.Emit(context.Background(), testkit.BatchOf("a"))
 	if err == nil || !strings.Contains(err.Error(), "panic") {
 		t.Fatalf("Emit 返回错误 = %v，期望包含 panic", err)
 	}
