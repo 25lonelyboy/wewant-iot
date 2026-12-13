@@ -49,4 +49,4 @@ pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
 - [docs/agents/backend.md](docs/agents/backend.md) — 后端规约：模块映射、分层、契约、配置与强制约束
 - [docs/agents/web.md](docs/agents/web.md) — 前端规约：三层目录与放置决策树、数据获取、实时信封、契约类型、日志与测试门槛
-- [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约（模板）
+- [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约：目录职责、依赖方向、装配、配置键、可观测面与测试门槛
