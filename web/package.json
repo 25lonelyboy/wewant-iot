@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@tanstack/vue-query": "^5.108.7",
+    "@wewant/api-client": "workspace:*",
     "element-plus": "^2.14.9",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",

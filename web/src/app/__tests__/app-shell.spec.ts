@@ -12,6 +12,10 @@ function problemResponse(status: number, body: Record<string, unknown>): Respons
   })
 }
 
+function requestOf(fetchMock: ReturnType<typeof vi.fn<typeof fetch>>, index = 0): Request {
+  return fetchMock.mock.calls[index]?.[0] as Request
+}
+
 describe('app shell and system status page', () => {
   let dispose: (() => void) | undefined
 
@@ -68,10 +72,9 @@ describe('app shell and system status page', () => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/health/ready',
-      expect.objectContaining({ method: 'GET' }),
-    )
+    const request = requestOf(fetchMock)
+    expect(new URL(request.url).pathname).toBe('/health/ready')
+    expect(request.method).toBe('GET')
     expect(root.textContent).toContain('后端已就绪')
     expect(root.textContent).toContain('Healthy')
   })

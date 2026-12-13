@@ -57,6 +57,9 @@ importers:
       '@tanstack/vue-query':
         specifier: ^5.108.7
         version: 5.108.7(vue@3.5.47(typescript@6.0.3))
+      '@wewant/api-client':
+        specifier: workspace:*
+        version: link:../packages/api-client
       element-plus:
         specifier: ^2.14.9
         version: 2.14.9(vue@3.5.47(typescript@6.0.3))
