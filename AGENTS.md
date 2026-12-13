@@ -8,7 +8,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 
 - `backend/` — .NET 后端宿主：解决方案、内核、公共技术层、模块与宿主；骨架已落地，放置规则与强制约束见 [docs/agents/backend.md](docs/agents/backend.md)（业务未开始）
 - `web/` — Vue 3 + TypeScript Web 管理端：装配层、功能层、共享层与前端门已落地，规约见 [docs/agents/web.md](docs/agents/web.md)
-- `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型（骨架未落地）
+- `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型（模块与门禁已落地，运行时代码在后续切片）
 - `docs/` — ADR 与 Agent 规约专题文档
 - `tools/` — 环境自检与内容门脚本
 
@@ -18,9 +18,10 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 
 ```bash
 pnpm install        # 安装依赖并自动装好本地钩子
-pnpm check:env      # 环境自检：Node / pnpm / .NET 版本，Go 只警告
+pnpm check:env      # 环境自检：Node / pnpm / .NET / Go 版本与钉住值一致
 pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据、机器事实对码
 pnpm check:backend  # 后端门：文档摘要格式、还原、构建与测试后端解决方案（含架构测试与禁用 API），零警告
+pnpm check:gateway  # 网关门：lint、构建、竞态与禁缓存的测试、漏洞扫描
 pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 ```
 

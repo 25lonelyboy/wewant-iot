@@ -70,6 +70,24 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check:backend
 
+  gateway-gate:
+    # 固定名，供分支保护规则引用；与本地 pnpm check:gateway 同一条命令
+    name: 网关门
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: gateway/go.mod
+          cache-dependency-path: gateway/go.sum
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:gateway
+
   frontend-gate:
     # 固定名，供分支保护规则引用；与本地 pnpm check:web 同一条命令
     name: 前端门

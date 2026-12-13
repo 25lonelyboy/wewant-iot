@@ -1,4 +1,4 @@
-// 环境自检：核对 Node、pnpm 与 .NET SDK 是否满足仓库钉住的版本；Go 缺失只警告。
+// 环境自检：核对 Node、pnpm、.NET SDK 与 Go 是否满足仓库钉住的版本。
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -22,7 +22,6 @@ const lines = [];
 let failures = 0;
 const note = (label, message) => lines.push(`[${label}] ${message}`);
 const pass = (message) => note('通过', message);
-const warn = (message) => note('警告', message);
 const fail = (message) => {
   note('失败', message);
   failures += 1;
@@ -116,11 +115,41 @@ if (dotnet.ok) {
   fail(`.NET SDK 不满足 global.json 钉住的 ${sdkPin}：${dotnet.detail}`);
 }
 
+const goModule = (() => {
+  try {
+    return readFileSync(join(repoRoot, 'gateway', 'go.mod'), 'utf8');
+  } catch (error) {
+    fail(`无法读取 gateway/go.mod：${error.message}`);
+    return '';
+  }
+})();
+const goLanguage = /^go\s+(\d+\.\d+(?:\.\d+)?)$/m.exec(goModule)?.[1];
+const goToolchain = /^toolchain\s+go(\d+\.\d+\.\d+)$/m.exec(goModule)?.[1];
+
+if (!goLanguage) {
+  fail('gateway/go.mod 缺少 go 语言版本声明');
+}
+if (!goToolchain) {
+  fail('gateway/go.mod 缺少精确 toolchain 声明');
+} else if (goLanguage) {
+  const languageSeries = `${goLanguage.split('.').slice(0, 2).join('.')}.`;
+  if (!goToolchain.startsWith(languageSeries)) {
+    fail(`gateway/go.mod 的 toolchain go${goToolchain} 与 go ${goLanguage} 不属于同一系列`);
+  }
+}
+
 const go = run('go', ['version']);
-if (go.ok) {
-  note('提示', `${go.output}，版本尚未钉住`);
-} else {
-  warn('未检测到 Go，本期不阻塞');
+const installedGo = /go(\d+\.\d+\.\d+)/.exec(go.ok ? go.output : '')?.[1];
+if (!go.ok) {
+  fail(
+    go.code === 'ENOENT'
+      ? '未安装 Go，找不到 go 命令'
+      : `Go 不可用：${go.detail || 'go version 执行失败'}`,
+  );
+} else if (goToolchain && installedGo !== goToolchain) {
+  fail(`Go ${installedGo ?? '未知'} 与 gateway/go.mod 的 toolchain go${goToolchain} 不一致`);
+} else if (goToolchain) {
+  pass(`Go ${installedGo}，与 gateway/go.mod 的 toolchain 一致`);
 }
 
 lines.forEach((line) => console.log(line));
