@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\openapi\v1.json" Link="openapi\v1.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\WeWant.Iot.Host\WeWant.Iot.Host.csproj" />
   </ItemGroup>
 

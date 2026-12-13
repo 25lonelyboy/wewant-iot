@@ -63,6 +63,9 @@ internal sealed class ContractTestHost : IAsyncDisposable
         app.UsePlatformHttp();
         app.MapProbeEndpoints();
 
+        // 仅测试宿主暴露契约文档，供共享 OpenAPI 约定的行为测试读取；生产宿主不发布文档路由。
+        app.MapOpenApi();
+
         await app.StartAsync();
         return new ContractTestHost(app, capture);
     }

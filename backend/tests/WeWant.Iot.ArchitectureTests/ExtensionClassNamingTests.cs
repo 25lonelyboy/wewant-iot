@@ -45,6 +45,8 @@ public sealed class ExtensionClassNamingTests
         foreach (var assembly in ProductionAssemblies())
         {
             var methodsByType = assembly.GetTypes()
+                // 源码生成器注入的类型使用不可手写的标识符，命名规则只约束手写代码。
+                .Where(type => !type.Name.StartsWith('<'))
                 .SelectMany(type => type.GetMethods(
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 .Where(method => method.IsDefined(typeof(ExtensionAttribute), false))

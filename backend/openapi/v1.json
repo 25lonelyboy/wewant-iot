@@ -1,0 +1,297 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "WeWant IoT API",
+    "description": "HTTP contract of the WeWant IIoT platform. Successful responses return the resource itself; failures are RFC 9457 problem responses with a stable code and traceId.",
+    "version": "v1"
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness probe",
+        "description": "Returns Healthy while the process is alive. It does not check downstream dependencies.",
+        "operationId": "getHealthLive",
+        "parameters": [
+          {
+            "name": "traceparent",
+            "in": "header",
+            "description": "W3C Trace Context of the caller. Invalid values are ignored; server-side tracing supplies the trace id when absent.",
+            "schema": {
+              "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The probe reports healthy.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Healthy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness probe",
+        "description": "Returns Healthy when the process can serve traffic; registered dependency checks decide readiness.",
+        "operationId": "getHealthReady",
+        "parameters": [
+          {
+            "name": "traceparent",
+            "in": "header",
+            "description": "W3C Trace Context of the caller. Invalid values are ignored; server-side tracing supplies the trace id when absent.",
+            "schema": {
+              "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The probe reports healthy.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Healthy"
+              }
+            }
+          },
+          "503": {
+            "description": "The probe reports unhealthy.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "Unhealthy"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Page": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { },
+            "description": "Page items; the item shape is defined by the endpoint."
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
+            "default": 1
+          },
+          "pageSize": {
+            "maximum": 200,
+            "type": "integer",
+            "format": "int32",
+            "default": 50
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of matching items.",
+            "format": "int64"
+          }
+        },
+        "description": "Offset pagination envelope: page starts at 1, pageSize defaults to 50 and is capped at 200, and every sort has a stable id tiebreaker."
+      },
+      "ProblemDetails": {
+        "required": [
+          "status",
+          "title",
+          "code",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string",
+            "format": "uri"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable <module>.<scenario> code; never reused and never localized."
+          },
+          "traceId": {
+            "pattern": "^[0-9a-f]{32}$",
+            "type": "string",
+            "description": "W3C trace id of the request; use it to correlate server logs."
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Field name to messages; present on validation failures."
+          }
+        },
+        "description": "RFC 9457 problem response shared by every platform endpoint."
+      }
+    },
+    "responses": {
+      "400": {
+        "description": "Bad Request: validation failure; field-level messages are listed in errors.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "401": {
+        "description": "Unauthorized: the caller could not be authenticated.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "403": {
+        "description": "Forbidden: the caller is authenticated but not allowed to perform the operation.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Not Found: the addressed resource does not exist.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "409": {
+        "description": "Conflict: the request conflicts with the current state of the resource.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "429": {
+        "description": "Too Many Requests: the caller exceeded the rate limit; Retry-After says when to retry.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before retrying, or an HTTP-date.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "500": {
+        "description": "Internal Server Error: an unexpected failure occurred; internals are never exposed.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "503": {
+        "description": "Service Unavailable: a required dependency is temporarily unavailable.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "201": {
+        "description": "Resource created; the Location header identifies the new resource.",
+        "headers": {
+          "Location": {
+            "description": "Absolute or relative URI of the created resource.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": { }
+          }
+        }
+      },
+      "202": {
+        "description": "Request accepted for asynchronous processing; the result is not in the response body."
+      },
+      "204": {
+        "description": "Operation completed without a response body."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "health",
+      "description": "Anonymous liveness and readiness probes."
+    }
+  ]
+}
