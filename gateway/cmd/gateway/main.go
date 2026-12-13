@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"wewant-iot/gateway/internal/admin"
 	"wewant-iot/gateway/internal/platform/buildinfo"
 	"wewant-iot/gateway/internal/platform/config"
 	"wewant-iot/gateway/internal/platform/logging"
@@ -17,7 +18,10 @@ import (
 	"wewant-iot/gateway/internal/supervisor"
 )
 
-const componentProcess = "gateway"
+const (
+	componentProcess = "gateway"
+	componentAdmin   = "admin"
+)
 
 func main() {
 	os.Exit(run(os.Args[1:]))
@@ -59,12 +63,60 @@ func run(args []string) int {
 	transports := []port.Transport{}
 	sup := supervisor.New(logger, adapters, transports)
 
-	if err := sup.Run(ctx); err != nil {
-		// 停机超时等错误已由监督边界记录一次，这里只决定退出码。
+	adminServer, err := startAdmin(cfg.Admin, sup, build)
+	if err != nil {
+		logger.Error("admin 面启动失败",
+			"component", componentProcess,
+			"category", logging.CategoryStartup,
+			"error", err,
+		)
 		return 1
 	}
-	logger.Info("网关已退出", "component", componentProcess)
-	return 0
+
+	code := serve(ctx, logger, sup.Run, adminServer)
+	if code == 0 {
+		logger.Info("网关已退出", "component", componentProcess)
+	}
+	return code
+}
+
+func startAdmin(cfg config.Admin, source admin.Source, build buildinfo.Info) (*admin.Server, error) {
+	if cfg.Listen == "" {
+		return nil, nil
+	}
+	return admin.New(admin.Config{Listen: cfg.Listen, Pprof: cfg.Pprof}, source, build)
+}
+
+// serve 并行运行运行时与 admin 面：ctx 取消后两者限时收尾；任一异常退出都
+// 映射为退出码 1。
+func serve(
+	ctx context.Context,
+	logger *slog.Logger,
+	run func(context.Context) error,
+	adminServer *admin.Server,
+) int {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	runDone := make(chan error, 1)
+	go func() { runDone <- run(runCtx) }()
+
+	exit := 0
+	if adminServer != nil {
+		if err := adminServer.Run(runCtx); err != nil {
+			logger.Error("admin 面异常退出",
+				"component", componentAdmin,
+				"category", logging.CategoryComponent,
+				"error", err,
+			)
+			cancel()
+			exit = 1
+		}
+	}
+	if err := <-runDone; err != nil {
+		exit = 1
+	}
+	return exit
 }
 
 func reportConfigError(logger *slog.Logger, err error) int {

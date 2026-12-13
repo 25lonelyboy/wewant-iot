@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -69,9 +72,11 @@ func writeConfig(t *testing.T, content string) string {
 
 func runGateway(t *testing.T, args ...string) (int, string) {
 	t.Helper()
+	// 先完成构建，避免一次性编译耗时吞掉进程自身的运行时限。
+	bin := gatewayBinary(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, gatewayBinary(t), args...) // #nosec G204 -- 测试运行自己构建的网关二进制
+	cmd := exec.CommandContext(ctx, bin, args...) // #nosec G204 -- 测试运行自己构建的网关二进制
 	cmd.Env = os.Environ()
 	output, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
@@ -331,4 +336,129 @@ func TestSignalsExitZeroWithinTenSeconds(t *testing.T) {
 			}
 		})
 	}
+}
+
+func freeLoopbackAddr(t *testing.T) string {
+	t.Helper()
+
+	listener, err := new(net.ListenConfig).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("预留回环端口失败：%v", err)
+	}
+	address := listener.Addr().String()
+	if err := listener.Close(); err != nil {
+		t.Fatalf("释放回环端口失败：%v", err)
+	}
+	return address
+}
+
+func get(t *testing.T, url string) (int, string) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("构造请求失败：%v", err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatalf("请求 %s 失败：%v", url, err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatalf("读取响应失败：%v", err)
+	}
+	return response.StatusCode, string(body)
+}
+
+func waitForHealth(t *testing.T, base string) string {
+	t.Helper()
+
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/healthz", nil)
+		if err != nil {
+			cancel()
+			t.Fatalf("构造健康请求失败：%v", err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err == nil {
+			body, readErr := io.ReadAll(response.Body)
+			_ = response.Body.Close()
+			cancel()
+			if readErr != nil {
+				t.Fatalf("读取健康响应失败：%v", readErr)
+			}
+			if response.StatusCode == http.StatusOK {
+				return string(body)
+			}
+		} else {
+			cancel()
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("等待 admin 健康端点超时")
+	return ""
+}
+
+func TestAdminServesHealthMetricsAndPprof(t *testing.T) {
+	address := freeLoopbackAddr(t)
+	s := startGateway(t, "-config", writeConfig(t, fmt.Sprintf(`{"admin": {"listen": %q}}`, address)))
+	startupRecord(t, s)
+	base := "http://" + address
+
+	var snapshot struct {
+		Status     string `json:"status"`
+		Components []any  `json:"components"`
+	}
+	if err := json.Unmarshal([]byte(waitForHealth(t, base)), &snapshot); err != nil {
+		t.Fatalf("健康快照不是合法 JSON：%v", err)
+	}
+	if snapshot.Status != "ok" || len(snapshot.Components) != 0 {
+		t.Fatalf("健康快照 = %+v，期望空装配的 ok", snapshot)
+	}
+
+	status, metrics := get(t, base+"/metrics")
+	if status != http.StatusOK {
+		t.Fatalf("指标状态码 = %d，期望 200：%s", status, metrics)
+	}
+	// 空装配没有组件序列；组件指标由 admin 单测在存在组件时覆盖。
+	for _, name := range []string{
+		"wewant_gateway_build_info",
+		"wewant_gateway_points_received_total",
+		"wewant_gateway_points_delivered_total",
+		"wewant_gateway_delivery_errors_total",
+	} {
+		if !strings.Contains(metrics, name) {
+			t.Fatalf("指标缺失 %s：\n%s", name, metrics)
+		}
+	}
+
+	if status, body := get(t, base+"/debug/pprof/"); status != http.StatusOK {
+		t.Fatalf("pprof 状态码 = %d，期望 200：%s", status, body)
+	}
+
+	_ = s.cmd.Process.Kill()
+	_ = s.wait(t, 5*time.Second)
+}
+
+func TestAdminPprofCanBeDisabled(t *testing.T) {
+	address := freeLoopbackAddr(t)
+	s := startGateway(t, "-config", writeConfig(
+		t,
+		fmt.Sprintf(`{"admin": {"listen": %q, "pprof": false}}`, address),
+	))
+	startupRecord(t, s)
+	base := "http://" + address
+	waitForHealth(t, base)
+
+	if status, body := get(t, base+"/debug/pprof/"); status != http.StatusNotFound {
+		t.Fatalf("pprof 状态码 = %d，期望 404：%s", status, body)
+	}
+
+	_ = s.cmd.Process.Kill()
+	_ = s.wait(t, 5*time.Second)
 }
