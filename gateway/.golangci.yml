@@ -1,0 +1,92 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - errorlint
+    - nilerr
+    - exhaustive
+    - gocritic
+    - contextcheck
+    - containedctx
+    - noctx
+    - fatcontext
+    - gosec
+    - gocyclo
+    - nestif
+    - interfacebloat
+    - depguard
+  settings:
+    gocyclo:
+      min-complexity: 15
+    nestif:
+      min-complexity: 4
+    interfacebloat:
+      max: 5
+    depguard:
+      rules:
+        platform-leaf:
+          list-mode: strict
+          files:
+            - "**/internal/platform/**"
+          allow:
+            - $gostd
+            - wewant-iot/gateway/internal/platform
+        model-leaf:
+          list-mode: strict
+          files:
+            - "**/internal/model/**"
+          allow:
+            - $gostd
+            - wewant-iot/gateway/internal/model
+        port-leaf:
+          list-mode: strict
+          files:
+            - "**/internal/port/**"
+          allow:
+            - $gostd
+            - wewant-iot/gateway/internal/port
+            - wewant-iot/gateway/internal/model
+        core-no-extensions:
+          files:
+            - "**/internal/**"
+            - "!**/internal/adapters/**"
+            - "!**/internal/transports/**"
+          deny:
+            - pkg: wewant-iot/gateway/internal/adapters
+              desc: core must not depend on southbound adapter implementations (ADR-0023)
+            - pkg: wewant-iot/gateway/internal/transports
+              desc: core must not depend on northbound transport implementations (ADR-0023)
+        adapter-boundary:
+          list-mode: strict
+          files:
+            - "**/internal/adapters/**"
+          allow:
+            - $gostd
+            - wewant-iot/gateway/internal/adapters
+            - wewant-iot/gateway/internal/port
+            - wewant-iot/gateway/internal/model
+            - wewant-iot/gateway/internal/platform
+        transport-boundary:
+          list-mode: strict
+          files:
+            - "**/internal/transports/**"
+          allow:
+            - $gostd
+            - wewant-iot/gateway/internal/transports
+            - wewant-iot/gateway/internal/port
+            - wewant-iot/gateway/internal/model
+            - wewant-iot/gateway/internal/platform
+  exclusions:
+    # 关闭默认豁免，所有问题都必须显式处理。
+    presets: []
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+
+issues:
+  # 0 表示不限制条数：每个问题都报告，门禁照常失败。
+  max-issues-per-linter: 0
+  max-same-issues: 0

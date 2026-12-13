@@ -9,15 +9,16 @@
 | Node | `package.json` 的 `engines.node`（精确版本），CI 与本地同源 |
 | pnpm | `package.json` 的 `packageManager` 与 `engines.pnpm` |
 | .NET SDK | 根级 `global.json`（`latestPatch` 滚动） |
-| Go | 暂未钉住，安装与锁定推迟到网关骨架阶段 |
+| Go | `gateway/go.mod` 的 `go` 语言版本与 `toolchain` 精确补丁 |
 
 ## 命令入口
 
-统一入口只有四条 pnpm 脚本，不引入 make 或 Taskfile：
+统一入口只有五条 pnpm 脚本，不引入 make 或 Taskfile：
 
-- `pnpm check:env`：环境自检，核对 Node、pnpm、.NET 是否满足钉住版本；Go 缺失只警告不失败。
+- `pnpm check:env`：环境自检，核对 Node、pnpm、.NET 与 Go 是否满足钉住版本；Go 版本以 `gateway/go.mod` 的 `toolchain` 为准，缺失或不一致即失败。
 - `pnpm check:content`：内容门，一次性输出全部违规（文件与行号），退出码非零即未通过。
 - `pnpm check:backend`：后端门，先检查文档摘要格式，再依次还原（锁定模式）、构建与测试 `backend/WeWant.Iot.slnx`；架构测试与禁用 API 分析在同一构建/测试中执行，警告即错误由 `backend/Directory.Build.props` 强制。
+- `pnpm check:gateway`：网关门，对 `gateway/` 依次运行 golangci-lint（规则、阈值与依赖边界在 `gateway/.golangci.yml`）、构建、带 race、shuffle 与禁用缓存的测试，以及 govulncheck；工具版本钉在 `gateway/go.mod` 的 tool 依赖，漏洞库首次使用需联网。Windows 本地另需可用的 C 编译器（cgo）才能执行 race 测试，CI 的 Ubuntu 运行器已自带。
 - `pnpm check:web`：前端门，对 `web/` 依次运行类型检查、lint（Oxlint 与 type-aware ESLint，零警告）、单测与构建；规则与豁免见 [web.md](web.md)。
 
 安装依赖即装好钩子（`pnpm install` 的 `prepare` 脚本），无需单独的环境初始化命令。
@@ -43,7 +44,7 @@
 ## 钩子与 CI
 
 - 本地 husky 钩子：`commit-msg` 跑 commitlint；`pre-push` 跑内容门。钩子可被绕过，CI 是唯一权威。
-- CI（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）、**前端门**（PR 与主干跑 `pnpm check:web`）。新增作业需同时改工作流与本行；哪些作业设为必需由主干保护配置决定，不在文档里复述。
+- CI（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）、**网关门**（PR 与主干跑 `pnpm check:gateway`）、**前端门**（PR 与主干跑 `pnpm check:web`）。新增作业需同时改工作流与本行；哪些作业设为必需由主干保护配置决定，不在文档里复述。
 
 ## 依赖与锁文件
 
