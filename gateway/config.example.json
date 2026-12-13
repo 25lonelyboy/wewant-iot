@@ -1,0 +1,9 @@
+{
+  "log": {
+    "level": "info"
+  },
+  "admin": {
+    "listen": "",
+    "pprof": true
+  }
+}

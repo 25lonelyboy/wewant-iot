@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 	"wewant-iot/gateway/internal/pipeline"
+	"wewant-iot/gateway/internal/platform/logging"
 	"wewant-iot/gateway/internal/port"
 )
 
@@ -21,6 +22,9 @@ const (
 	defaultStopTimeout = 10 * time.Second
 	defaultBackoffBase = 500 * time.Millisecond
 	defaultBackoffMax  = 30 * time.Second
+
+	// componentSupervisor 是监督边界自身在日志中的组件标识。
+	componentSupervisor = "supervisor"
 )
 
 // ErrStopTimeout 表示取消上下文后仍有组件未在限时内返回。
@@ -152,7 +156,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 				stuck = append(stuck, adapter.Descriptor().Name)
 			}
 		}
-		s.logger.Error("停机超时", "components", stuck)
+		s.logger.Error("停机超时", "component", componentSupervisor, "category", logging.CategoryComponent, "components", stuck)
 		return fmt.Errorf("%w：%s", ErrStopTimeout, strings.Join(stuck, ", "))
 	}
 }
@@ -193,6 +197,7 @@ func (s *Supervisor) supervise(ctx context.Context, index int, adapter port.Adap
 		s.logger.Warn("组件异常，退避后重启",
 			"component", desc.Name,
 			"version", desc.Version,
+			"category", logging.CategoryComponent,
 			"error", err,
 			"restarts", attempts,
 			"backoff", delay.String(),
@@ -220,6 +225,7 @@ func (s *Supervisor) runAdapter(
 			s.logger.Error("适配器 panic",
 				"component", desc.Name,
 				"version", desc.Version,
+				"category", logging.CategoryPanic,
 				"panic", recovered,
 				"stack", string(debug.Stack()),
 			)
