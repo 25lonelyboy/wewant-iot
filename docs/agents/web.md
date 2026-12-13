@@ -37,10 +37,10 @@
 
 - 客户端态（筛选、布局偏好等）用 Pinia，放在使用它的功能；服务端态（缓存、轮询、加载与错误态）用 TanStack Query。Query 客户端在装配层注册，默认值集中在 `src/app/query-client.ts`。
 - 当前态与历史查询分开：当前态用于看板与操作，按查询缓存加实时事件更新；历史查询必须带明确时间区间，不并入当前态缓存，实时事件也不替代历史查询。
-- 请求只经 `src/shared/http`。成功体直出资源本身，文本响应原样返回；失败映射为 `ApiProblemError`（HTTP 状态、稳定 `code`、`traceId`）、`NetworkError`、`TimeoutError` 或 `UnexpectedResponseError`。页面按 `code` 分支，不解析人类可读消息。
-- 后端 API 路径（以 `/api` 或 `/health` 开头的完整路径）只写在功能自己的 API 层（当前为 `src/features/<能力>/api.ts`）；组件与其他层不得出现这类字面量，也不得直接 `fetch`。源站配置 `VITE_API_BASE_URL` 只承载源站或部署前缀，不含 `/api/v1`；调用方传完整路径，业务接口的版本段由路径本身给出。开发态 `/api` 与 `/health` 的代理目标由 `WEB_DEV_API_PROXY_TARGET` 指定。
-- 请求可传 `AbortSignal` 与超时；调用方主动取消原样抛出，超时映射为 `TimeoutError`，两者与网络失败、后端问题响应相互区分。
-- traceparent 注入点与日志共用 `src/shared/logging/trace-context` 的上下文；适配层（将来接 OTEL）同时维护上下文与头注入函数，唯一 HTTP 客户端负责取头，调用点不感知头格式。骨架期注入点为空。
+- 请求只经 `src/shared/http` 共享装配模块；它用 `@wewant/api-client` 的生成客户端并注入环境源站与 trace 头。功能层只从装配模块导入客户端、错误类型与契约类型，不直接导入 `@wewant/api-client`。成功体直出资源本身，文本响应原样返回；失败映射为 `ApiProblemError`（HTTP 状态、稳定 `code`、`traceId`）、`NetworkError`、`TimeoutError` 或 `UnexpectedResponseError`。页面按 `code` 分支，不解析人类可读消息。
+- 后端 API 路径（以 `/api` 或 `/health` 开头的完整路径）只写在功能自己的 API 层（当前为 `src/features/<能力>/api.ts`）；组件与其他层不得出现这类字面量，也不得直接 `fetch`。平台 `fetch` 只由装配模块转交给共享客户端，其他位置不得引用。源站配置 `VITE_API_BASE_URL` 只承载源站或部署前缀，不含 `/api/v1`；调用方传完整路径，业务接口的版本段由路径本身给出；源站为空时装配模块以当前源为 baseUrl，请求目标不变。开发态 `/api` 与 `/health` 的代理目标由 `WEB_DEV_API_PROXY_TARGET` 指定。
+- 请求可传 `AbortSignal` 与超时；调用方主动取消原样抛出，超时映射为 `TimeoutError`，两者与网络失败、后端问题响应相互区分。默认超时、取消传递与错误分类只在共享客户端包内实现，Web 不再承载传输逻辑。
+- traceparent 注入点与日志共用 `src/shared/logging/trace-context` 的上下文；装配模块把 `getTraceHeaders` 注入客户端，适配层（将来接 OTEL）同时维护上下文与头注入函数，调用点不感知头格式。骨架期注入点为空。
 - 时间显示必须用 `src/shared/time` 的 `formatInstant`，工厂时区用 `asFactoryTimeZone` 校验后传入；时间工具之外禁止 `toLocale` 系列方法。工厂时区的运行时来源（后端配置端点）尚未落地，见 issue #55。
 
 ## 实时事件接入
@@ -51,9 +51,9 @@
 
 ## 契约与类型
 
-- 骨架期手写请求/响应与错误类型，与 ADR-0019 对齐；`ProblemDetails` 中 `code` 与 `traceId` 是稳定依赖，业务分支只依赖这两项。
+- 请求/响应与错误类型来自 `packages/api-client` 由 `backend/openapi/v1.json` 生成的契约，不手写第二套 DTO；`ProblemDetails` 中 `code` 与 `traceId` 是稳定依赖，业务分支只依赖这两项。
 - 时刻用 UTC、毫秒精度、`Z` 结尾的 ISO 8601 字符串；显示经共享时间工具按工厂时区格式化。标识与时间口径见 ADR-0020。
-- Web 与 UniApp 不共享 UI 组件，共享的是契约类型与将来生成的客户端（ADR-0015）。OpenAPI 导出与共享 TypeScript 客户端后置为独立 issue #56，落地前不为同一后端契约手写第二套客户端。
+- Web 与 UniApp 不共享 UI 组件，共享的是契约类型与生成客户端（ADR-0015、ADR-0024）；两端各自装配 `@wewant/api-client`，不复制传输与错误模型。
 - 后端契约变更时，在同一个 PR 内更新功能 API 层、类型与回归用例；跨功能复用类型时上移到共享层，不在功能之间互相导入。
 
 ## 日志与全局错误处理
@@ -66,10 +66,10 @@
 
 ## 测试与红绿门槛
 
-- 在最高可用接缝上测：路由级集成用真实路由与布局挂载应用，只桩全局 `fetch`，覆盖系统状态页成功与 ProblemDetails 失败；纯函数单测覆盖错误映射、时间格式化与日志脱敏；不新增请求层抽象。
+- 在最高可用接缝上测：路由级集成用真实路由与布局挂载应用，只桩全局 `fetch`，覆盖系统状态页成功与 ProblemDetails 失败；传输与错误映射由 `packages/api-client` 单测覆盖，Web 装配测试覆盖源站与 trace 注入；纯函数单测覆盖时间格式化与日志脱敏。
 - 模块测试与被测代码同目录 `__tests__`；路由级集成测试在 `src/app/__tests__`。
-- 必须有回归用例的行为：首页空态、404、路由错误页、系统状态页的成功/契约失败/非契约失败、HTTP 错误映射、时间格式化、日志脱敏与 sink 行为。
-- 静态约束用故意违规证明能变红（组件直连 `fetch`、跨功能导入、`console`、无时区时间格式化），撤销后全绿；证明过程写进 PR，不作为提交的测试用例。
+- 必须有回归用例的行为：首页空态、404、路由错误页、系统状态页的成功/契约失败/非契约失败、装配的源站与 trace 注入、时间格式化、日志脱敏与 sink 行为。
+- 静态约束用故意违规证明能变红（组件直连 `fetch`、功能层直接导入 `@wewant/api-client`、跨功能导入、`console`、无时区时间格式化），撤销后全绿；证明过程写进 PR，不作为提交的测试用例。
 - 质量门 `pnpm check:web` 与 CI 作业名「前端门」的定义见 [toolchain.md](toolchain.md#钩子与-ci)；本文件只规定门槛内容。
 - 当前不引入浏览器端到端测试，等首个真实交互流程再引入。
 
@@ -81,3 +81,4 @@
 - [ADR-0015：前端与实时通道](../adr/0015-frontend-and-realtime.md)
 - [ADR-0007：时间与班次](../adr/0007-time-and-shift.md)
 - [ADR-0020：标识与时间](../adr/0020-identity-and-time.md)
+- [ADR-0024：契约生成与共享客户端归属](../adr/0024-contract-generation-and-client-ownership.md)

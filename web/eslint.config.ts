@@ -30,7 +30,16 @@ const browserTimeRule = {
 
 const httpClientRule = {
   selector: 'MemberExpression[object.name=/^(window|globalThis)$/][property.name="fetch"]',
-  message: 'HTTP 请求只能经共享 HTTP 客户端（src/shared/http）。',
+  message: 'HTTP 请求只能经共享装配模块（src/shared/http）。',
+}
+
+const apiClientImportRule = {
+  paths: [
+    {
+      name: '@wewant/api-client',
+      message: '客户端、错误类型与契约类型只能从共享装配模块（src/shared/http）导入。',
+    },
+  ],
 }
 
 const consoleRule = {
@@ -129,8 +138,9 @@ export default defineConfigWithVueTs(
     rules: {
       'no-restricted-globals': [
         'error',
-        { name: 'fetch', message: 'HTTP 请求只能经共享 HTTP 客户端（src/shared/http）。' },
+        { name: 'fetch', message: 'HTTP 请求只能经共享装配模块（src/shared/http）。' },
       ],
+      'no-restricted-imports': ['error', apiClientImportRule],
       'no-restricted-syntax': [
         'error',
         browserTimeRule,
@@ -142,10 +152,11 @@ export default defineConfigWithVueTs(
   },
 
   {
-    name: 'app/fetch-exceptions',
-    files: ['src/shared/http/client.ts', 'src/**/__tests__/**/*.ts'],
+    name: 'app/api-client-assembly',
+    files: ['src/shared/http/index.ts'],
     rules: {
-      'no-restricted-globals': 'off',
+      'no-restricted-imports': 'off',
+      'no-restricted-syntax': ['error', browserTimeRule, ...apiPathRules, consoleRule],
     },
   },
 
