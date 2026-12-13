@@ -4,11 +4,12 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 
 ## 目录布局
 
-顶层按端扁平划分，不引入额外的源码外层目录：
+顶层按端扁平划分，跨端共享包集中在 `packages/`：
 
 - `backend/` — .NET 后端宿主：解决方案、内核、公共技术层、模块与宿主；规约见 [docs/agents/backend.md](docs/agents/backend.md)
 - `web/` — Vue 3 + TypeScript Web 管理端：装配层、功能层、共享层；规约见 [docs/agents/web.md](docs/agents/web.md)
 - `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型
+- `packages/` — 跨端工作区包：`api-client` 提供契约类型与共享 HTTP 客户端，源码直引、不依赖 Vue
 - `docs/` — ADR 与 Agent 规约专题文档
 - `tools/` — 环境自检与内容门脚本
 

@@ -1,0 +1,36 @@
+{
+  "name": "@wewant/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "generate:schema": "openapi-typescript ../../backend/openapi/v1.json --output src/schema.d.ts",
+    "type-check": "tsc --noEmit -p tsconfig.json",
+    "test:unit": "vitest",
+    "lint": "oxlint . --fix && eslint . --fix",
+    "lint:check": "oxlint . --deny-warnings && eslint . --max-warnings=0",
+    "check": "pnpm run type-check && pnpm run lint:check && pnpm run test:unit --run"
+  },
+  "dependencies": {
+    "openapi-fetch": "0.17.0",
+    "openapi-typescript-helpers": "0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "eslint": "^10.16.0",
+    "eslint-plugin-oxlint": "~1.97.0",
+    "openapi-typescript": "7.13.0",
+    "oxlint": "~1.97.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

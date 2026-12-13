@@ -1,5 +1,6 @@
 packages:
   - web
+  - packages/api-client
 allowBuilds:
   vue-demi: true
 engineStrict: true
