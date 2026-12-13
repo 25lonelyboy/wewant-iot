@@ -6,9 +6,9 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 
 顶层按端扁平划分，不引入额外的源码外层目录：
 
-- `backend/` — .NET 后端宿主：解决方案、内核、公共技术层、模块与宿主；骨架已落地，放置规则与强制约束见 [docs/agents/backend.md](docs/agents/backend.md)（业务未开始）
-- `web/` — Vue 3 + TypeScript Web 管理端：装配层、功能层、共享层与前端门已落地，规约见 [docs/agents/web.md](docs/agents/web.md)
-- `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型（模块与门禁已落地，运行时代码在后续切片）
+- `backend/` — .NET 后端宿主：解决方案、内核、公共技术层、模块与宿主；规约见 [docs/agents/backend.md](docs/agents/backend.md)
+- `web/` — Vue 3 + TypeScript Web 管理端：装配层、功能层、共享层；规约见 [docs/agents/web.md](docs/agents/web.md)
+- `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型
 - `docs/` — ADR 与 Agent 规约专题文档
 - `tools/` — 环境自检与内容门脚本
 
@@ -49,4 +49,4 @@ pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
 - [docs/agents/backend.md](docs/agents/backend.md) — 后端规约：模块映射、分层、契约、配置与强制约束
 - [docs/agents/web.md](docs/agents/web.md) — 前端规约：三层目录与放置决策树、数据获取、实时信封、契约类型、日志与测试门槛
-- [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约模板：骨架落地时实例化
+- [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约（模板）
