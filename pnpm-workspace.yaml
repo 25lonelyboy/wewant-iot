@@ -1,5 +1,6 @@
 packages:
   - web
+  - packages/*
 allowBuilds:
   vue-demi: true
 engineStrict: true

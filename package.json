@@ -13,7 +13,7 @@
     "check:content": "node tools/check-content.mjs && node tools/check-doc-parity.mjs",
     "check:backend": "node tools/check-doc-summary.mjs && node tools/check-backend.mjs",
     "check:gateway": "node tools/check-gateway.mjs",
-    "check:web": "pnpm --filter @wewant/web run check"
+    "check:web": "pnpm --filter @wewant/web --filter @wewant/api-client run check"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
