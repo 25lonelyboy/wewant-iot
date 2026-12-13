@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -67,7 +68,10 @@ func TestBatchesReachTransportInOrder(t *testing.T) {
 	t.Parallel()
 
 	logger, _ := testLogger()
-	var delivered []string
+	var (
+		mu        sync.Mutex
+		delivered []string
+	)
 	adapter := &testkit.FakeAdapter{
 		Desc: testkit.Descriptor("sim"),
 		RunFunc: func(ctx context.Context, emit port.Emit) error {
@@ -83,6 +87,8 @@ func TestBatchesReachTransportInOrder(t *testing.T) {
 	transport := &testkit.FakeTransport{
 		Desc: testkit.Descriptor("sink"),
 		SendFunc: func(_ context.Context, batch model.Batch) error {
+			mu.Lock()
+			defer mu.Unlock()
 			delivered = append(delivered, batch[0].PointID)
 			return nil
 		},
@@ -93,14 +99,21 @@ func TestBatchesReachTransportInOrder(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- sup.Run(ctx) }()
 
-	waitFor(t, time.Second, func() bool { return len(delivered) == 3 })
+	waitFor(t, time.Second, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(delivered) == 3
+	})
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatalf("取消后退出错误 = %v，期望 nil", err)
 	}
 
-	if strings.Join(delivered, ",") != "x,y,z" {
-		t.Fatalf("送达顺序 = %v，期望 x,y,z", delivered)
+	mu.Lock()
+	order := strings.Join(delivered, ",")
+	mu.Unlock()
+	if order != "x,y,z" {
+		t.Fatalf("送达顺序 = %v，期望 x,y,z", order)
 	}
 	components := sup.Health().Components
 	if len(components) != 1 || components[0].Name != "sim" || components[0].Version != "test" {
