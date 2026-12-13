@@ -15,6 +15,15 @@ function readJson(file) {
   }
 }
 
+function readText(file) {
+  try {
+    return readFileSync(join(repoRoot, file), 'utf8');
+  } catch (error) {
+    fail(`无法读取 ${file}：${error.message}`);
+    return null;
+  }
+}
+
 const pkg = readJson('package.json');
 const sdk = readJson('global.json').sdk;
 
@@ -115,26 +124,21 @@ if (dotnet.ok) {
   fail(`.NET SDK 不满足 global.json 钉住的 ${sdkPin}：${dotnet.detail}`);
 }
 
-const goModule = (() => {
-  try {
-    return readFileSync(join(repoRoot, 'gateway', 'go.mod'), 'utf8');
-  } catch (error) {
-    fail(`无法读取 gateway/go.mod：${error.message}`);
-    return '';
-  }
-})();
-const goLanguage = /^go\s+(\d+\.\d+(?:\.\d+)?)$/m.exec(goModule)?.[1];
-const goToolchain = /^toolchain\s+go(\d+\.\d+\.\d+)$/m.exec(goModule)?.[1];
+const goModule = readText('gateway/go.mod');
+const goLanguage = goModule ? /^go\s+(\d+\.\d+(?:\.\d+)?)$/m.exec(goModule)?.[1] : undefined;
+const goToolchain = goModule ? /^toolchain\s+go(\d+\.\d+\.\d+)$/m.exec(goModule)?.[1] : undefined;
 
-if (!goLanguage) {
-  fail('gateway/go.mod 缺少 go 语言版本声明');
-}
-if (!goToolchain) {
-  fail('gateway/go.mod 缺少精确 toolchain 声明');
-} else if (goLanguage) {
-  const languageSeries = `${goLanguage.split('.').slice(0, 2).join('.')}.`;
-  if (!goToolchain.startsWith(languageSeries)) {
-    fail(`gateway/go.mod 的 toolchain go${goToolchain} 与 go ${goLanguage} 不属于同一系列`);
+if (goModule) {
+  if (!goLanguage) {
+    fail('gateway/go.mod 缺少 go 语言版本声明');
+  }
+  if (!goToolchain) {
+    fail('gateway/go.mod 缺少精确 toolchain 声明');
+  } else if (goLanguage) {
+    const languageSeries = `${goLanguage.split('.').slice(0, 2).join('.')}.`;
+    if (!goToolchain.startsWith(languageSeries)) {
+      fail(`gateway/go.mod 的 toolchain go${goToolchain} 与 go ${goLanguage} 不属于同一系列`);
+    }
   }
 }
 

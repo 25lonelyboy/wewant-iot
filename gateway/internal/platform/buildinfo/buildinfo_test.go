@@ -7,9 +7,12 @@ func TestCurrentProvidesIdentity(t *testing.T) {
 
 	info := Current()
 	if info.Version == "" {
-		t.Fatal("version must not be empty")
+		t.Fatal("版本不能为空")
 	}
 	if info.Commit == "" {
-		t.Fatal("commit must not be empty")
+		t.Fatal("提交不能为空")
+	}
+	if info.GoVersion == "" {
+		t.Fatal("Go 版本不能为空")
 	}
 }

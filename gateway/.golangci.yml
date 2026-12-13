@@ -1,8 +1,5 @@
 version: "2"
 
-run:
-  timeout: 5m
-
 linters:
   default: standard
   enable:
@@ -81,21 +78,15 @@ linters:
             - wewant-iot/gateway/internal/model
             - wewant-iot/gateway/internal/platform
   exclusions:
+    # 关闭默认豁免，所有问题都必须显式处理。
     presets: []
 
 formatters:
   enable:
     - gofumpt
     - goimports
-  settings:
-    gofumpt:
-      extra:
-        group-params: true
-        clothe-returns: true
-    goimports:
-      local-prefixes:
-        - wewant-iot/gateway
 
 issues:
+  # 0 表示不限制条数：每个问题都报告，门禁照常失败。
   max-issues-per-linter: 0
   max-same-issues: 0

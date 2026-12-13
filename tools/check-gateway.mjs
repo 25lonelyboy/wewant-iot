@@ -7,13 +7,13 @@ const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const gatewayDir = resolve(repoRoot, 'gateway');
 
 const steps = [
-  ['lint', ['tool', 'golangci-lint', 'run', '--config', '.golangci.yml']],
-  ['build', ['build', './...']],
-  ['test', ['test', '-race', '-shuffle=on', '-count=1', './...']],
-  ['vuln', ['tool', 'govulncheck', './...']],
+  { name: 'lint', args: ['tool', 'golangci-lint', 'run', '--config', '.golangci.yml'] },
+  { name: 'build', args: ['build', './...'] },
+  { name: 'test', args: ['test', '-race', '-shuffle=on', '-count=1', './...'] },
+  { name: 'vuln', args: ['tool', 'govulncheck', './...'] },
 ];
 
-for (const [name, args] of steps) {
+for (const { name, args } of steps) {
   console.log(`\n[网关门] ${name}`);
   const result = spawnSync('go', args, { cwd: gatewayDir, stdio: 'inherit' });
   if (result.error?.code === 'ENOENT') {
