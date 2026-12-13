@@ -63,7 +63,7 @@ type ApiRequestMethod = <
 
 /**
  * 抛错语义的调用门面：成功直出资源本身，文本响应原样返回，失败抛四类错误之一。
- * 中间件按注册顺序执行 onRequest；内置头注入最先，调用方中间件随后，响应归一最后解析。
+ * 中间件按注册顺序执行 onRequest：内置头注入最先，调用方中间件随后；成功体由门面按 content-type 解析。
  */
 export interface ApiClient {
   request: ApiRequestMethod
@@ -77,7 +77,6 @@ export interface ApiClient {
   TRACE: ApiMethod<'trace'>
   /** 注册中间件；后续鉴权刷新、离线队列、幂等与重试按调用顺序排在头注入之后。 */
   use: (...middleware: ApiMiddleware[]) => void
-  eject: (...middleware: ApiMiddleware[]) => void
 }
 
 type RawResult = { data?: unknown; error?: unknown; response: Response }
@@ -89,7 +88,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     ...(baseUrl ? { baseUrl } : {}),
     ...(fetch ? { fetch } : {}),
   })
-  raw.use(createHeaderMiddleware(getHeaders), createTextResponseMiddleware())
+  raw.use(createHeaderMiddleware(getHeaders))
 
   const call = (method: HttpMethod, path: string, init?: Record<string, unknown>): Promise<unknown> => {
     const { timeoutMs: callTimeoutMs, signal, ...requestInit } = init ?? {}
@@ -97,6 +96,8 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       (composedSignal) =>
         raw.request(method as never, path as never, {
           ...requestInit,
+          // 成功体交给门面解析，畸形 JSON 才能归类为契约失败而不是网络失败。
+          parseAs: 'text',
           signal: composedSignal,
         } as never),
       {
@@ -119,9 +120,6 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     TRACE: (path: string, init?: Record<string, unknown>) => call('trace', path, init),
     use: (...middleware: ApiMiddleware[]): void => {
       raw.use(...middleware)
-    },
-    eject: (...middleware: ApiMiddleware[]): void => {
-      raw.eject(...middleware)
     },
   }
 
@@ -146,26 +144,17 @@ async function execute<T>(
 
   try {
     const { data, error, response } = await invoke(controller.signal)
-    if (timedOut) throw new TimeoutError()
-    if (signal?.aborted) throw abortReason(signal)
+    assertActive(signal, timedOut)
     if (!response.ok) {
       const problem = readProblem(response, error)
       throw problem
         ? new ApiProblemError(response.status, problem)
         : new UnexpectedResponseError(response.status)
     }
-    return data as T
+    return parseSuccessBody(response, data) as T
   } catch (thrown) {
-    if (
-      thrown instanceof ApiProblemError ||
-      thrown instanceof NetworkError ||
-      thrown instanceof TimeoutError ||
-      thrown instanceof UnexpectedResponseError
-    ) {
-      throw thrown
-    }
-    if (timedOut) throw new TimeoutError()
-    if (signal?.aborted) throw abortReason(signal)
+    if (isKnownApiError(thrown)) throw thrown
+    assertActive(signal, timedOut)
     throw new NetworkError(thrown)
   } finally {
     clearTimeout(timer)
@@ -173,8 +162,35 @@ async function execute<T>(
   }
 }
 
+function assertActive(signal: AbortSignal | undefined, timedOut: boolean): void {
+  if (signal?.aborted) throw abortReason(signal)
+  if (timedOut) throw new TimeoutError()
+}
+
+function isKnownApiError(value: unknown): boolean {
+  return (
+    value instanceof ApiProblemError ||
+    value instanceof NetworkError ||
+    value instanceof TimeoutError ||
+    value instanceof UnexpectedResponseError
+  )
+}
+
 function abortReason(signal: AbortSignal): unknown {
   return (signal.reason as unknown) ?? new DOMException('This operation was aborted', 'AbortError')
+}
+
+function parseSuccessBody(response: Response, body: unknown): unknown {
+  if (body === undefined || body === '') return undefined
+  if (typeof body !== 'string') return body
+
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.includes('json')) return body
+  try {
+    return JSON.parse(body) as unknown
+  } catch {
+    throw new UnexpectedResponseError(response.status)
+  }
 }
 
 function readProblem(response: Response, error: unknown): ProblemDetails | null {
@@ -203,34 +219,6 @@ function createHeaderMiddleware(getHeaders: ApiHeaderProvider | undefined): Midd
         changed = true
       })
       return changed ? new Request(request, { headers }) : undefined
-    },
-  }
-}
-
-function createTextResponseMiddleware(): Middleware {
-  return {
-    async onResponse({ request, response }) {
-      if (!response.ok || request.method === 'HEAD' || response.status === 204) return
-      const contentType = response.headers.get('content-type') ?? ''
-      if (contentType.includes('json')) return
-
-      const text = await response.text()
-      const headers = new Headers(response.headers)
-      headers.delete('content-length')
-      headers.delete('content-encoding')
-      if (text === '') {
-        return new Response(null, {
-          status: response.status,
-          statusText: response.statusText,
-          headers,
-        })
-      }
-      headers.set('content-type', 'application/json')
-      return new Response(JSON.stringify(text), {
-        status: response.status,
-        statusText: response.statusText,
-        headers,
-      })
     },
   }
 }

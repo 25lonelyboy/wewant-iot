@@ -50,6 +50,7 @@ describe('createApiClient', () => {
   })
 
   it('returns the resource directly for JSON success responses', async () => {
+    // 当前契约只有文本健康检查；这里用 JSON 响应验证成功体解析路径。
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ id: 'device-1' }))
     const client = createApiClient({ baseUrl, fetch: fetchMock })
 
@@ -57,6 +58,30 @@ describe('createApiClient', () => {
 
     expect(data).toEqual({ id: 'device-1' })
     expect(requestOf(fetchMock).url).toBe(`${baseUrl}/health/live`)
+  })
+
+  it('maps a malformed JSON success body to UnexpectedResponseError', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response('{not-json', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    const client = createApiClient({ baseUrl, fetch: fetchMock })
+
+    const error = await client.GET('/health/live').catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(UnexpectedResponseError)
+    expect((error as UnexpectedResponseError).status).toBe(200)
+  })
+
+  it('returns undefined for empty success bodies', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
+    const client = createApiClient({ baseUrl, fetch: fetchMock })
+
+    await expect(client.GET('/health/ready')).resolves.toBeUndefined()
   })
 
   it('returns plain-text success responses as-is', async () => {
