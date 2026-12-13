@@ -51,6 +51,7 @@
 - NuGet 包版本集中在 `backend/Directory.Packages.props`，锁文件是各项目的 `packages.lock.json`；`pnpm check:backend` 以锁定模式还原，锁文件与实际依赖不一致会直接失败。
 - 增删或升级依赖后，先在 `backend/` 运行一次不带锁定模式的 `dotnet restore WeWant.Iot.slnx` 更新锁文件，再提交。
 - npm 依赖只保留根目录一份 `pnpm-lock.yaml`，`web/` 是工作区成员、依赖写在自己的清单；增删后在根目录安装并一并提交锁文件。
+- Go 依赖升级后在 `gateway/` 运行 `go mod tidy`，`go.sum` 随之裁剪不再需要的旧校验行属预期，不手工恢复。
 - Dependabot 每周检查 NuGet、npm 与 GitHub Actions 依赖（`.github/dependabot.yml`）；依赖更新的 PR 需要同时带上刷新后的锁文件。提交标题前缀按生态配置在同一文件，squash 后符合下面的提交规范：NuGet 用 `build(backend)`，npm（含 Web 工作区）统一用 `build(deps)`，机器人无法按子包拆分前缀。
 
 ## 提交与 PR 标题规范
