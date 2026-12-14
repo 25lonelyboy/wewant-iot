@@ -1,6 +1,6 @@
-// 文档与机器事实对码：命令清单、CI 作业名、commitlint scope。
+// 文档与机器事实对码：命令清单、CI 作业名、commitlint scope、工作区包与工具脚本登记。
 // 只比对标识符，不检查文档正文措辞。
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,9 +11,8 @@ const violations = [];
 const report = (message) => violations.push(message);
 const captureAll = (text, pattern) => [...text.matchAll(pattern)].map((match) => match[1]);
 
-const scripts = Object.keys(JSON.parse(read('package.json')).scripts ?? {}).filter((name) =>
-  name.startsWith('check:'),
-);
+const packageJson = JSON.parse(read('package.json'));
+const scripts = Object.keys(packageJson.scripts ?? {}).filter((name) => name.startsWith('check:'));
 
 for (const doc of ['README.md', 'AGENTS.md', 'docs/agents/toolchain.md']) {
   const documented = new Set(captureAll(read(doc), /pnpm (check:[a-z0-9-]+)/g));
@@ -54,6 +53,42 @@ for (const scope of documentedScopes) {
   if (!scopes.includes(scope)) report(`toolchain.md 的 scope 清单包含不存在的 ${scope}`);
 }
 
+const packagesDir = join(repoRoot, 'packages');
+const packageNames = existsSync(packagesDir)
+  ? readdirSync(packagesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
+      .map((entry) => entry.name)
+      .sort()
+  : [];
+
+for (const packageName of packageNames) {
+  if (!scopes.includes(packageName)) {
+    report(`packages/${packageName} 缺少对应的提交 scope：commitlint.config.mjs 的 SCOPES`);
+  }
+  if (!documentedScopes.includes(packageName)) {
+    report(`toolchain.md 的 scope 清单缺少 packages/${packageName} 对应的 ${packageName}`);
+  }
+}
+
+const toolsDir = join(repoRoot, 'tools');
+const toolFiles = readdirSync(toolsDir)
+  .filter((name) => name.endsWith('.mjs'))
+  .sort();
+const rootScripts = Object.values(packageJson.scripts ?? {}).join('\n');
+const toolContents = new Map(
+  toolFiles.map((name) => [name, readFileSync(join(toolsDir, name), 'utf8')]),
+);
+
+for (const toolFile of toolFiles) {
+  const referenced =
+    rootScripts.includes(toolFile) ||
+    toolchain.includes(toolFile) ||
+    toolFiles.some((other) => other !== toolFile && toolContents.get(other).includes(toolFile));
+  if (!referenced) {
+    report(`tools/${toolFile} 未被 package.json、docs/agents/toolchain.md 或其他工具脚本引用`);
+  }
+}
+
 if (violations.length > 0) {
   for (const violation of violations) console.error(`- ${violation}`);
   console.error(`文档对码未通过：${violations.length} 项`);
@@ -61,5 +96,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `文档对码通过：${scripts.length} 条命令、${jobNames.length} 个 CI 作业、${scopes.length} 个 scope。`,
+  `文档对码通过：${scripts.length} 条命令、${jobNames.length} 个 CI 作业、${scopes.length} 个 scope、${packageNames.length} 个工作区包、${toolFiles.length} 个工具脚本。`,
 );
