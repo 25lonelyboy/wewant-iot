@@ -6,7 +6,7 @@
 
 1. 领取 issue：一个切片对应一个 issue，范围以 issue 的验收标准为准；开始前确认上一个 ticket 已合并、工作区干净。
 2. 拉主题分支：分支名格式 `<type>/<issue 编号>-<简短英文描述>`，`type` 与提交类型白名单一致（见 [toolchain.md](toolchain.md)）。以主干为基线：`git fetch --prune && git switch -c <type>/<issue 编号>-<简短英文描述> origin/main`。例如 `docs/6-agent-protocol-docs`、`chore/3-env-and-content-gate`。
-3. 开发与自检：每片改动有红绿证明——先证明检查能变红（故意违规被拦下），再撤销使其变绿。提交前本地跑内容门。
+3. 开发与自检：每片改动有红绿证明——先证明检查能变红（故意违规被拦下），再撤销使其变绿。提交前本地跑内容门，并满足 [definition-of-done.md](definition-of-done.md) 要求的质量门。
 4. 提交与推送：提交信息遵循 Conventional Commits（见 [toolchain.md](toolchain.md)），钩子与 CI 都会校验。
 5. 开 PR：标题同样必须通过提交信息校验（squash 后即主干提交）；正文以仓库 [`.github/pull_request_template.md`](../../.github/pull_request_template.md) 为骨架，工具自带模板只补充 Summary/Evidence/Merge Danger，不替代仓库小节；正文写明验证方式与结果，DoD 七条由评审者按 diff 核对（见 [definition-of-done.md](definition-of-done.md)）；关联 issue 用 `Closes #<编号>`，合并即自动关单。
 6. 评审与合并：必需状态检查由主干保护配置决定，全部通过后由**人**评审并 squash 合并；合并后自动删除远端分支。

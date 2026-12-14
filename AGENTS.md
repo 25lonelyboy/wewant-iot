@@ -11,7 +11,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 - `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型
 - `packages/` — 跨端工作区包：`api-client` 提供契约类型与共享 HTTP 客户端，源码直引、不依赖 Vue
 - `docs/` — ADR 与 Agent 规约专题文档
-- `tools/` — 环境自检与内容门脚本
+- `tools/` — 环境自检与质量门脚本
 
 技术栈与模块边界见 [ADR-0011](docs/adr/0011-tech-stack.md)、[ADR-0012](docs/adr/0012-module-boundaries-and-split.md)。
 
@@ -22,6 +22,7 @@ pnpm install        # 安装依赖并自动装好本地钩子
 pnpm check:env      # 环境自检：Node / pnpm / .NET / Go 版本与钉住值一致
 pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据、机器事实对码
 pnpm check:backend  # 后端门：文档摘要格式、还原、构建与测试后端解决方案（含架构测试与禁用 API），零警告
+pnpm check:contract # 契约门：重新生成 OpenAPI 文档与契约类型并与提交物对码，漂移即失败
 pnpm check:gateway  # 网关门：lint、构建、竞态与禁缓存的测试、漏洞扫描
 pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 ```
