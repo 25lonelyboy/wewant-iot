@@ -1,4 +1,4 @@
-// 构建期从生产宿主导出 OpenAPI 文档，归一化后复制到目标路径；普通构建不触发。
+// 构建期从生产宿主导出 OpenAPI 文档，归一化后复制到源码树；普通构建不触发。
 // 生成过程会启动宿主入口，平台身份校验需要哨兵值；真实站点身份不进仓库。
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -11,13 +11,7 @@ const project = join('src', 'WeWant.Iot.Host', 'WeWant.Iot.Host.csproj');
 const hostObj = join(backendDir, 'src', 'WeWant.Iot.Host', 'obj');
 const generated = join(hostObj, 'openapi', 'v1.json');
 const cache = join(hostObj, 'WeWant.Iot.Host.OpenApiFiles.cache');
-const outputFlag = process.argv.indexOf('--output');
-const targetArg = outputFlag >= 0 ? process.argv[outputFlag + 1] : undefined;
-if (outputFlag >= 0 && !targetArg) {
-  console.error('--output 缺少目标路径');
-  process.exit(1);
-}
-const target = targetArg ? resolve(targetArg) : join(backendDir, 'openapi', 'v1.json');
+const target = join(backendDir, 'openapi', 'v1.json');
 
 // 删除产物与增量缓存，保证每次导出都真正重新生成而不是跳过目标。
 rmSync(generated, { force: true });
