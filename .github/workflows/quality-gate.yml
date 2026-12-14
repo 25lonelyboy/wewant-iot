@@ -70,6 +70,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check:backend
 
+  contract-gate:
+    # 固定名，供分支保护规则引用；与本地 pnpm check:contract 同一条命令
+    name: 契约门
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check:contract
+
   gateway-gate:
     # 固定名，供分支保护规则引用；与本地 pnpm check:gateway 同一条命令
     name: 网关门

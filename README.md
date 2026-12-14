@@ -15,6 +15,7 @@ pnpm install
 pnpm check:env
 pnpm check:content
 pnpm check:backend
+pnpm check:contract
 pnpm check:gateway
 pnpm check:web
 ```
