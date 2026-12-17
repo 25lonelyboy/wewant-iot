@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Testcontainers.PostgreSql;
 using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.Host.Tests;
@@ -10,21 +11,16 @@ namespace WeWant.Iot.Host.Tests;
 /// <summary>
 /// 生产宿主边界：只发布健康检查，站点身份由部署配置提供，任何契约测试端点都不在生产宿主出现。
 /// </summary>
+[Collection(PostgresDatabaseCollection.Name)]
 public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
 {
-    private static readonly Dictionary<string, string?> PlatformSettings = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Platform:TenantId"] = "6f1c4d2a-9b3e-4a7f-8c5d-2e1f0a9b8c7d",
-        ["Platform:FactoryId"] = "a7d3b9c1-5e2f-4c8a-9b1d-6f0e3a4c5d7b",
-        ["Platform:FactoryTimeZone"] = "Asia/Shanghai",
-    };
-
     private readonly WebApplicationFactory<Program> factory;
 
-    public HealthEndpointTests(WebApplicationFactory<Program> factory)
+    public HealthEndpointTests(WebApplicationFactory<Program> factory, PostgresDatabaseFixture database)
     {
         this.factory = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(PlatformSettings)));
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(PlatformTestSettings.Create(database.ConnectionString))));
     }
 
     [Theory]
@@ -77,5 +73,44 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
         Assert.Contains(PlatformConfiguration.TenantIdKey, failure.Message, StringComparison.Ordinal);
         Assert.Contains(PlatformConfiguration.FactoryIdKey, failure.Message, StringComparison.Ordinal);
         Assert.Contains(PlatformConfiguration.FactoryTimeZoneKey, failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MissingBootstrapAdminConfigurationFailsStartupOnEmptyDatabase()
+    {
+        await using var container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await container.StartAsync();
+        var settings = PlatformTestSettings.Create(container.GetConnectionString(), includeBootstrap: false);
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(settings)));
+
+        var failure = Assert.Throws<PlatformConfigurationException>(() => factory.CreateClient());
+
+        Assert.Contains("username-missing", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReadinessTurnsUnhealthyWhenDatabaseIsStopped()
+    {
+        await using var container = new PostgreSqlBuilder("postgres:17-alpine").Build();
+        await container.StartAsync();
+        var settings = PlatformTestSettings.Create(container.GetConnectionString());
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(settings)));
+        using var client = factory.CreateClient();
+
+        using (var response = await client.GetAsync("/health/ready"))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        await container.StopAsync();
+
+        using (var response = await client.GetAsync("/health/ready"))
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        }
     }
 }

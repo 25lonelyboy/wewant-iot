@@ -79,8 +79,13 @@
 | `Platform:FactoryTimeZone` | 是 | IANA 工厂时区，必须可解析 |
 | `Platform:Cors:AllowedOrigins` | 否 | 跨域来源白名单，空集合不放行任何来源 |
 | `Platform:MaxRequestBodySizeBytes` | 否 | 请求体上限（字节） |
+| `ConnectionStrings:Platform` | 是 | PostgreSQL 连接串，经环境变量或部署密钥注入 |
+| `Platform:Persistence:ApplyMigrationsOnStartup` | 否 | 启动时在 advisory lock 下应用迁移，默认 `true`；关闭后由部署外部执行 |
+| `Platform:Auth:BootstrapAdmin:Username` | 空库首次启动时是 | 引导管理员登录名 |
+| `Platform:Auth:BootstrapAdmin:Password` | 空库首次启动时是 | 引导管理员初始口令，不进入日志 |
+| `Platform:Auth:BootstrapAdmin:DisplayName` | 否 | 引导管理员显示名，缺省用登录名 |
 
-默认值、格式校验与启动失败行为以 `WeWant.Iot.Framework.Platform` 的实现为准。站点级真实值由部署配置或密钥管理承载，仓库内不留占位值、不提交密钥。
+站点身份默认值与校验以 `WeWant.Iot.Framework.Platform` 为准；持久化配置见 [database.md](database.md)，认证配置见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。站点级真实值由部署配置或密钥管理承载，仓库内不留占位值、不提交密钥。
 
 ## 安全
 
@@ -95,7 +100,7 @@
 - 文档摘要统一三行：`<summary>`、正文与 `</summary>` 各占一行，单行写法由后端门拦截。
 - 扩展类命名：生产程序集中含扩展方法的静态类以 `Extensions` 结尾，文件名与类型名一致，由架构测试强制。
 - 映射类不混扩展语法：扩展方法只用于把已有类型接入平台管道；纯映射与转换用静态方法。
-- 注释描述真实因果：不复述签名，不写与实现不符的断言。启动失败发生在 DI 解析配置时，`StartAsync` 只记日志。
+- 注释描述真实因果：不复述签名，不写与实现不符的断言。站点身份与持久化静态配置在 DI 解析时失败；依赖运行时状态的引导管理员配置在启动任务中校验并让宿主启动失败。
 - 测试失败信息与谓词一一对应：声称白名单就枚举白名单，谓词收紧或放宽时同步修改消息。
 
 ## 测试与强制约束

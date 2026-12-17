@@ -10,6 +10,10 @@
 - 首次落库选 PostgreSQL + EF Core/Npgsql；连接串用 `ConnectionStrings:Platform`。连接串与密钥类配置经环境变量或部署密钥注入，不在仓库提交值、不进入日志。迁移随代码提交并在启动时于 PostgreSQL advisory lock 保护下应用，失败即启动失败；`Platform:Persistence:ApplyMigrationsOnStartup` 允许部署改为外部执行迁移。
 - 不预建通用存储抽象；出现第二个消费者时按 [backend.md](backend.md) 的公共技术层准入上移，并在 PR 说明两个消费者。
 
+### 首套 schema：PlatformGovernance
+
+PlatformGovernance 独占 `platform_governance` schema，一个 `PlatformGovernanceDbContext` 与一套迁移；表为 `accounts`、`local_credentials`、`auth_sessions`、`refresh_tokens`、`change_audits`、`security_events`。账号、本地凭据、会话与 refresh 令牌为租户级表，不带 `factory_id`；`change_audits` 与 `security_events` 为只追加审计表。
+
 ## 命名
 
 - 表名用复数 snake_case；列名单数 snake_case。
