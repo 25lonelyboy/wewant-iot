@@ -6,7 +6,7 @@ namespace WeWant.Iot.Framework.Http;
 
 /// <summary>
 /// schema 级约定：枚举在文档中是 wire 名字符串（显式标注优先，未标注退化为成员名），
-/// 与运行时 JSON 序列化使用同一份解析结果。
+/// 与运行时 JSON 序列化使用同一份解析结果；瞬时时间声明为带 date-time 格式的字符串。
 /// </summary>
 internal sealed class PlatformOpenApiSchemaTransformer : IOpenApiSchemaTransformer
 {
@@ -16,6 +16,13 @@ internal sealed class PlatformOpenApiSchemaTransformer : IOpenApiSchemaTransform
         CancellationToken cancellationToken)
     {
         var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
+        if (type == typeof(DateTimeOffset))
+        {
+            schema.Type = JsonSchemaType.String;
+            schema.Format = "date-time";
+            return Task.CompletedTask;
+        }
+
         if (!type.IsEnum)
         {
             return Task.CompletedTask;

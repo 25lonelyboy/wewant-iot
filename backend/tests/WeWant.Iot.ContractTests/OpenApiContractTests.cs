@@ -4,7 +4,7 @@ namespace WeWant.Iot.ContractTests;
 
 /// <summary>
 /// OpenAPI 共享约定在真实端点上的行为：枚举以 wire 名字符串声明，operationId 由方法与路由稳定生成，
-/// 可选 traceparent 头出现，且认证落地前不声明 security scheme。
+/// 可选 traceparent 头出现，文档声明 bearerAuth 并按端点元数据标注受保护与显式匿名。
 /// </summary>
 public sealed class OpenApiContractTests
 {
@@ -42,17 +42,36 @@ public sealed class OpenApiContractTests
     }
 
     [Fact]
-    public async Task DocumentDeclaresNoSecuritySchemeBeforeAuthenticationLands()
+    public async Task DocumentDeclaresBearerSchemeAndAnnotatesProtectedAndAnonymousOperations()
     {
         await using var host = await ContractTestHost.StartAsync();
         using var document = JsonDocument.Parse(await host.Client.GetStringAsync("/openapi/v1.json"));
         var root = document.RootElement;
 
-        Assert.False(root.TryGetProperty("security", out _));
-        if (root.TryGetProperty("components", out var components) && components.TryGetProperty("securitySchemes", out var schemes))
-        {
-            Assert.Empty(schemes.EnumerateObject());
-        }
+        var scheme = root.GetProperty("components").GetProperty("securitySchemes").GetProperty("bearerAuth");
+        Assert.Equal("http", scheme.GetProperty("type").GetString());
+        Assert.Equal("bearer", scheme.GetProperty("scheme").GetString());
+        Assert.Equal("JWT", scheme.GetProperty("bearerFormat").GetString());
+
+        var protectedOperation = root.GetProperty("paths")
+            .GetProperty(ProbeEndpoints.ProtectedRoute)
+            .GetProperty("get");
+        Assert.Contains(
+            protectedOperation.GetProperty("security").EnumerateArray(),
+            requirement => requirement.TryGetProperty("bearerAuth", out _));
+        Assert.Equal(
+            "#/components/responses/401",
+            protectedOperation.GetProperty("responses").GetProperty("401").GetProperty("$ref").GetString());
+
+        var anonymousOperation = root.GetProperty("paths")
+            .GetProperty(ProbeEndpoints.AnonymousRoute)
+            .GetProperty("get");
+        Assert.Empty(anonymousOperation.GetProperty("security").EnumerateArray());
+
+        var sampledAt = root.GetProperty("components").GetProperty("schemas").GetProperty("ProbeRequest")
+            .GetProperty("properties").GetProperty("sampledAt");
+        Assert.Equal("string", sampledAt.GetProperty("type").GetString());
+        Assert.Equal("date-time", sampledAt.GetProperty("format").GetString());
     }
 
     private static void AssertOptionalTraceParent(JsonElement operation)

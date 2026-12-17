@@ -67,4 +67,17 @@ public sealed class LocalCredential
             backoffUntil: null,
             disabledAt: null);
     }
+
+    /// <summary>
+    /// 成功登录发现哈希参数需要升级时替换为当前参数的哈希；口令本身未变，不改改密时刻。
+    /// </summary>
+    public void UpdatePasswordHash(string passwordHash)
+    {
+        if (string.IsNullOrWhiteSpace(passwordHash))
+        {
+            throw new ArgumentException("本地凭据必须携带口令哈希。", nameof(passwordHash));
+        }
+
+        this.PasswordHash = passwordHash;
+    }
 }

@@ -1,19 +1,22 @@
 using System.Net.Http;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
 namespace WeWant.Iot.Framework.Http;
 
 /// <summary>
-/// OpenAPI 共享约定（ADR-0024）：文档名、operationId、可选 traceparent 头、健康检查路径，以及
-/// ProblemDetails、分页信封与 201/202/204 组件都由这里一次表达，端点与模块不重复声明。
+/// OpenAPI 共享约定（ADR-0024、ADR-0025）：文档名、operationId、可选 traceparent 头、健康检查路径、
+/// bearerAuth 安全方案、默认 Bearer 要求与显式匿名，以及 ProblemDetails、分页信封与 201/202/204 组件
+/// 都由这里一次表达，端点与模块不重复声明。
 /// </summary>
 internal static class PlatformOpenApi
 {
     internal const string DocumentName = "v1";
     internal const string HealthTag = "health";
+    internal const string BearerSchemeName = "bearerAuth";
     internal const string ProblemContentType = "application/problem+json";
 
     internal static void Configure(OpenApiOptions options)
@@ -104,6 +107,7 @@ internal static class PlatformOpenApi
             Summary = summary,
             Description = description,
             Responses = responses,
+            Security = [],
         };
         ApplyOperationConventions(operation, HttpMethod.Get.Method, path);
         document.Paths[path] = new OpenApiPathItem
@@ -135,8 +139,40 @@ internal static class PlatformOpenApi
     }
 
     /// <summary>
-    /// 一次声明所有端点共用的形状组件：ProblemDetails 扩展成员、分页信封与成功状态码。
-    /// 端点不重复声明，客户端生成只需消费这些组件。
+    /// 受保护与匿名端点的文档标注：显式匿名写空 security 列表，其余按默认策略要求 bearerAuth。
+    /// </summary>
+    internal static void ApplyOperationSecurity(OpenApiOperation operation, IList<object> endpointMetadata, OpenApiDocument document)
+    {
+        if (endpointMetadata.OfType<IAllowAnonymous>().Any())
+        {
+            operation.Security = [];
+            return;
+        }
+
+        operation.Security =
+        [
+            new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(BearerSchemeName, document)] = [],
+            },
+        ];
+    }
+
+    /// <summary>
+    /// 每个操作共用全部失败状态码的 ProblemDetails 响应引用，端点不重复声明。
+    /// </summary>
+    internal static void ApplySharedFailureResponses(OpenApiOperation operation, OpenApiDocument document)
+    {
+        operation.Responses ??= new OpenApiResponses();
+        foreach (var (status, _) in FailureResponses)
+        {
+            operation.Responses.TryAdd(status, new OpenApiResponseReference(status, document));
+        }
+    }
+
+    /// <summary>
+    /// 一次声明所有端点共用的形状组件：ProblemDetails 扩展成员、bearerAuth 安全方案、
+    /// 分页信封与成功状态码；端点不重复声明，客户端生成只需消费这些组件。
     /// </summary>
     internal static void AddSharedComponents(OpenApiDocument document)
     {
@@ -144,8 +180,16 @@ internal static class PlatformOpenApi
         var components = document.Components;
         components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
         components.Responses ??= new Dictionary<string, IOpenApiResponse>();
+        components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
 
         components.Schemas.TryAdd("ProblemDetails", ProblemDetailsSchema());
+        components.SecuritySchemes.TryAdd(BearerSchemeName, new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "Short-lived ES256 access token sent as Authorization: Bearer <token>.",
+        });
         foreach (var (status, description) in FailureResponses)
         {
             var response = ProblemResponse(document, description);

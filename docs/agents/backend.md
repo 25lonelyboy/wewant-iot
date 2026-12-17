@@ -54,6 +54,9 @@
 | code | 语义 | HTTP |
 |------|------|------|
 | `platform.unexpected` | 未预期异常，响应不含内部细节 | 500 |
+| `platform.unauthenticated` | 认证缺失、请求来源校验失败，或 access/refresh 令牌无效、过期、吊销、重放 | 401 |
+| `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、口令错误或账号停用 | 401 |
+| `platform.validation-failed` | 请求字段校验失败，带字段级 `errors` | 400 |
 
 ## 标识
 
@@ -81,6 +84,13 @@
 | `Platform:MaxRequestBodySizeBytes` | 否 | 请求体上限（字节） |
 | `ConnectionStrings:Platform` | 是 | PostgreSQL 连接串，经环境变量或部署密钥注入 |
 | `Platform:Persistence:ApplyMigrationsOnStartup` | 否 | 启动时在 advisory lock 下应用迁移，默认 `true`；关闭后由部署外部执行 |
+| `Platform:Auth:AccessTokenLifetime` | 否 | access 令牌有效期，默认 `00:15:00`，必须为正且不超过 refresh 空闲有效期 |
+| `Platform:Auth:RefreshTokenIdleLifetime` | 否 | refresh 空闲有效期，默认 `08:00:00`，必须为正且不超过绝对有效期 |
+| `Platform:Auth:RefreshTokenAbsoluteLifetime` | 否 | 会话与 refresh 令牌链绝对有效期，默认 `7.00:00:00`，必须为正 |
+| `Platform:Auth:RefreshReuseGrace` | 否 | refresh 轮换宽限期，默认 `00:00:30`，必须为正 |
+| `Platform:Auth:SigningKeyId` | 是 | 当前 ES256 签名密钥标识 |
+| `Platform:Auth:SigningKey` | 是 | 当前 ES256（P-256）私钥，PEM 或 Base64 PKCS#8，经环境变量或部署密钥注入 |
+| `Platform:Auth:RetiredSigningKeys` | 否 | 已轮换旧密钥公钥映射，子键为密钥标识 |
 | `Platform:Auth:BootstrapAdmin:Username` | 空库首次启动时是 | 引导管理员登录名 |
 | `Platform:Auth:BootstrapAdmin:Password` | 空库首次启动时是 | 引导管理员初始口令，不进入日志 |
 | `Platform:Auth:BootstrapAdmin:DisplayName` | 否 | 引导管理员显示名，缺省用登录名 |
