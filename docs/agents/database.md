@@ -5,10 +5,10 @@
 ## Schema 与迁移归属
 
 - 每个业务模块独占一个 snake_case schema，由模块名转写（如 PlatformGovernance 独占 `platform_governance`）；schema 与 DbContext 名称随模块首个持久化切片登记，不预建空壳。
-- 一个模块一个 DbContext、一套迁移，迁移只放在该模块 Infrastructure 项目内；Core 只定义领域与仓储端口，禁止引用 EF Core、Npgsql 与 ASP.NET Core，Infrastructure 实现。
+- 一个模块一个 DbContext、一套迁移，迁移只放在该模块 Infrastructure 项目内；Core 只定义领域与仓储端口，Infrastructure 实现（分层与依赖方向见 [backend.md](backend.md)）。
 - 跨模块不共享表、不建跨 schema 外键、不做跨 schema join，只传 ID 或经公开查询接口读取。
 - 首次落库选 PostgreSQL + EF Core/Npgsql；连接串用 `ConnectionStrings:Platform`。连接串与密钥类配置经环境变量或部署密钥注入，不在仓库提交值、不进入日志。迁移随代码提交并在启动时于 PostgreSQL advisory lock 保护下应用，失败即启动失败；`Platform:Persistence:ApplyMigrationsOnStartup` 允许部署改为外部执行迁移。
-- 共享存储抽象只在出现第二个消费者时上移公共技术层，并在 PR 说明两个消费者；单一消费者留在模块内。
+- 不预建通用存储抽象；出现第二个消费者时按 [backend.md](backend.md) 的公共技术层准入上移，并在 PR 说明两个消费者。
 
 ## 命名
 
@@ -39,7 +39,7 @@
 
 ## 迁移与数据库边界
 
-- 迁移只追加，不改写已合入的迁移文件；迁移与模型变更同 PR 提交，模型与迁移的漂移由 `pnpm check:backend` 拦截。
+- 迁移只追加，不改写已合入的迁移文件；迁移与模型变更同 PR 提交，模型与迁移的漂移必须由后端门 `pnpm check:backend` 拦截，模型变更未生成对应迁移即失败。
 - 破坏性变更走扩展—回填—收缩：先加新结构并回填，再切换读写，最后在后续迁移移除旧结构；不在同一迁移中一步破坏旧数据。
 - 禁止业务逻辑进入触发器、存储过程与视图；数据库只承担存储与完整性约束（主键、唯一约束、外键、检查约束、索引），业务规则留在应用层。
 - 原始 SQL 只在 Infrastructure 的持久化适配器内出现，且必须参数化，禁止拼接与插值；Core、Application 与端点不写 SQL；每处原始 SQL 在 PR 说明原因与参数化方式。
@@ -48,6 +48,7 @@
 
 - 每个模块的变更审计与安全事件各自使用只追加表，与业务写入同事务；审计行只插入，不提供更新或删除路径；确需纠错时追加更正记录并保留原记录，不修改原行；审计表不设通用软删标记。
 - 账号创建、显示名修改、账号停用与启用、凭据设置与修改、会话吊销等主数据与凭据写入必须产生变更审计并与业务写入同事务；登录成功与失败、限流退避、凭据停用、改密、登出、令牌重放检测等认证安全动作写安全事件。
+- 引导管理员创建时，同一事务写账号与本地凭据创建的变更审计（创建事件全量初始字段，口令只记脱敏标记）以及 `source` 为 `bootstrap` 的安全事件。
 - 主数据表不默认带操作人列（如 `created_by`、`updated_by`）；操作者由变更审计记录。业务语义上确属事实的操作人字段（如**执行事件**的操作人）按领域定义保留。
 - 变更审计以字段级前后差异为主：`changes` 为按稳定领域字段名索引的 `jsonb`，只记变更字段，字段值为 `{ "before": <值或 null>, "after": <值或 null> }`；创建事件记录全量初始字段（`before` 为 `null`）；复杂字段按整列记前后值；不存整行快照。需要“任意时点完整快照”的对象走领域版本化，不放大审计表。
 - 敏感字段（口令、口令哈希、令牌、密钥、凭据）在 `changes` 中不存值，只记脱敏标记或语义动作，例如 `{ "<field>": { "masked": true } }` 或 `{ "<field>": { "action": "password-changed" } }`；审计、日志与响应中都不出现敏感值。
@@ -57,7 +58,7 @@
 
 ## 机器约束与真库测试
 
-- EF 模型约定测试随每个持久化模块交付（首套在 `WeWant.Iot.PlatformGovernance.Tests`），断言：表都在本模块 schema；表、列、约束与索引命名符合本规范；主键为 `uuid`；租户列与工厂域工厂列非空；时刻列为 `timestamptz`；枚举列为字符串类型；无跨 schema 外键；审计表列齐全。
-- 架构测试同时约束：模块 Core 不引用 EF Core 与 ASP.NET Core；迁移只存在于模块 Infrastructure；公共技术层不引用业务模块；宿主不引用模块持久化命名空间。
-- 持久化与迁移测试使用 Testcontainers 真实 PostgreSQL，不用内存数据库或 SQLite 替代；覆盖迁移应用、引导幂等、失败分支与真实约束行为。测试固定输入用常量与可控 `TimeProvider`，不等待真实时间，不为测试降低生产安全默认参数；Testcontainers 随 `pnpm check:backend` 在本机与 CI 运行，需要 Docker 可用。
+- 每个持久化模块必须交付 EF 模型约定测试（首套在 `WeWant.Iot.PlatformGovernance.Tests`），断言：表都在本模块 schema；表、列、约束与索引命名符合本规范；主键为 `uuid`；租户列与工厂域工厂列非空；时刻列为 `timestamptz`；枚举列为字符串类型；无跨 schema 外键；审计表列齐全。
+- 架构测试必须覆盖：模块 Core 不引用 EF Core 与 ASP.NET Core；迁移只存在于模块 Infrastructure；公共技术层不引用业务模块；宿主不引用模块持久化命名空间。
+- 持久化与迁移测试必须使用 Testcontainers 真实 PostgreSQL，不用内存数据库或 SQLite 替代；覆盖迁移应用、引导幂等、失败分支与真实约束行为。测试固定输入用常量与可控 `TimeProvider`，不等待真实时间，不为测试降低生产安全默认参数；Testcontainers 真库测试纳入 `pnpm check:backend`，本机与 CI 须提供 Docker。
 - 新模块首个持久化切片必须同时交付：schema 与 DbContext、迁移、EF 模型约定测试、真库测试，并保持架构边界测试绿色。

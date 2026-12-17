@@ -55,7 +55,7 @@
 - 时刻用 UTC、毫秒精度、`Z` 结尾的 ISO 8601 字符串；显示经共享时间工具按工厂时区格式化。标识与时间口径见 ADR-0020。
 - Web 与 UniApp 不共享 UI 组件，共享的是契约类型与生成客户端（ADR-0015、ADR-0024）；两端各自装配 `@wewant/api-client`，不复制传输与错误模型。
 - 后端契约变更时，在同一个 PR 内更新功能 API 层、类型与回归用例；跨功能复用类型时上移到共享层，不在功能之间互相导入。
-- 认证与会话的客户端承载、路由守卫与鉴权中间件装配见 [ADR-0025](../adr/0025-authentication-and-sessions.md)：access 令牌只存内存、refresh 经 HttpOnly Cookie、401 单飞刷新并重试一次，`/api/v1/auth` 为协议命名空间例外。
+- 认证与会话的客户端承载、路由守卫与鉴权中间件装配见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 
 ## 日志与全局错误处理
 

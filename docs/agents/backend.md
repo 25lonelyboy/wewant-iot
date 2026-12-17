@@ -18,7 +18,7 @@
 
 内核 `WeWant.Iot.Kernel`、公共技术层 `WeWant.Iot.Framework` 与宿主 `WeWant.Iot.Host` 不是业务模块，不进入模块目录、不声明 `IModule`。
 
-每个模块自有表/schema 与 DbContext，跨模块不共享表、不做跨 schema 外键或 join，只传 ID 或经公开查询接口读取（ADR-0012）。schema 与 DbContext 名称随模块首个持久化切片登记，不预建空壳；持久化默认约定见 [database.md](database.md)。
+每个模块的持久化归属、schema、DbContext、迁移与跨模块数据边界见 [database.md](database.md)（模块边界见 [ADR-0012](../adr/0012-module-boundaries-and-split.md)）。
 
 ## 分层与依赖
 
@@ -41,7 +41,7 @@
 
 ## 持久化
 
-数据库为 PostgreSQL + EF Core/Npgsql，PlatformGovernance 首个落库并独占 `platform_governance` schema；连接串用 `ConnectionStrings:Platform`，迁移在启动时于 advisory lock 下应用，`Platform:Persistence:ApplyMigrationsOnStartup` 可改为外部执行。schema 与迁移归属、命名、主键、租户与工厂列、类型、外键与删除语义、并发、迁移、审计差异与真库测试约定统一以 [database.md](database.md) 为准，不在本文件复述；认证账号、凭据、会话与令牌模型见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
+持久化约定（数据库选型、schema 与迁移归属、命名、主键、租户与工厂列、类型、删除与并发、审计差异与真库测试）统一以 [database.md](database.md) 为准，不在本文件复述；认证账号、凭据、会话与令牌模型见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 
 ## 对外契约
 
