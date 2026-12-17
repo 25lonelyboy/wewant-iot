@@ -3,7 +3,7 @@ using WeWant.Iot.Kernel.Results;
 namespace WeWant.Iot.PlatformGovernance.Core.Application.Authentication;
 
 /// <summary>
-/// 认证错误码登记：本切片只在平台治理实现中使用的稳定码，同步登记在后端规约表。
+/// 认证错误码：平台级认证失败的稳定错误码，与后端规约的注册表保持一致。
 /// </summary>
 public static class AuthenticationErrors
 {
