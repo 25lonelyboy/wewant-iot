@@ -14,24 +14,19 @@ namespace WeWant.Iot.Host.Tests;
 /// 契约文档边界：提交的文档由生产宿主组合生成，必须如实描述宿主路由、健康检查、
 /// ProblemDetails 扩展成员、分页与成功状态码约定，并在认证落地前不声明 security scheme。
 /// </summary>
+[Collection(PostgresDatabaseCollection.Name)]
 public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<Program>>
 {
     private static readonly string[] FailureStatuses = ["400", "401", "403", "404", "409", "429", "500", "503"];
     private static readonly string[] HttpMethodNames = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 
-    private static readonly Dictionary<string, string?> PlatformSettings = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Platform:TenantId"] = "6f1c4d2a-9b3e-4a7f-8c5d-2e1f0a9b8c7d",
-        ["Platform:FactoryId"] = "a7d3b9c1-5e2f-4c8a-9b1d-6f0e3a4c5d7b",
-        ["Platform:FactoryTimeZone"] = "Asia/Shanghai",
-    };
-
     private readonly WebApplicationFactory<Program> factory;
 
-    public OpenApiDocumentTests(WebApplicationFactory<Program> factory)
+    public OpenApiDocumentTests(WebApplicationFactory<Program> factory, PostgresDatabaseFixture database)
     {
         this.factory = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(PlatformSettings)));
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(PlatformTestSettings.Create(database.ConnectionString))));
     }
 
     [Fact]

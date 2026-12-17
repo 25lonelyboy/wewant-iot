@@ -4,4 +4,8 @@
     <ProjectReference Include="..\..\..\WeWant.Iot.Kernel\WeWant.Iot.Kernel.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Domain\Passwords\common-passwords.txt" />
+  </ItemGroup>
+
 </Project>
