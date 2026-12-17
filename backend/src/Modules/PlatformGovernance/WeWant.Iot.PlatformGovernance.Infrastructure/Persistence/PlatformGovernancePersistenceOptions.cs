@@ -5,13 +5,24 @@ using WeWant.Iot.Framework.Platform;
 namespace WeWant.Iot.PlatformGovernance.Infrastructure.Persistence;
 
 /// <summary>
-/// 平台治理持久化配置：连接串与启动迁移开关；缺失或非法时启动失败，配置值不进入日志。
+/// 平台治理持久化配置：连接串与启动迁移开关；缺失或非法时启动失败。
+/// 不使用记录类型，避免连接串经隐式 ToString 进入日志。
 /// </summary>
-public sealed record PlatformGovernancePersistenceOptions(string ConnectionString, bool ApplyMigrationsOnStartup)
+public sealed class PlatformGovernancePersistenceOptions
 {
     public const string ConnectionStringName = "Platform";
     public const string ConnectionStringKey = "ConnectionStrings:Platform";
     public const string ApplyMigrationsOnStartupKey = "Platform:Persistence:ApplyMigrationsOnStartup";
+
+    public PlatformGovernancePersistenceOptions(string connectionString, bool applyMigrationsOnStartup)
+    {
+        this.ConnectionString = connectionString;
+        this.ApplyMigrationsOnStartup = applyMigrationsOnStartup;
+    }
+
+    public string ConnectionString { get; }
+
+    public bool ApplyMigrationsOnStartup { get; }
 
     public static PlatformGovernancePersistenceOptions Load(IConfiguration configuration)
     {

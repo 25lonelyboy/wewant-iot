@@ -97,6 +97,22 @@ public sealed class PlatformGovernanceModelConventionTests
     }
 
     [Fact]
+    public void LoginNameIsImmutableAfterInsert()
+    {
+        var username = Model.FindEntityType(typeof(Account))!.FindProperty(nameof(Account.Username))!;
+
+        Assert.Equal(PropertySaveBehavior.Throw, username.GetAfterSaveBehavior());
+    }
+
+    [Fact]
+    public void SchemaCreationSqlMatchesTheRegisteredSchemaName()
+    {
+        Assert.Equal(
+            $"CREATE SCHEMA IF NOT EXISTS {PlatformGovernanceSchema.Name}",
+            PlatformGovernanceSchema.CreateSql);
+    }
+
+    [Fact]
     public void TenantColumnsAreRequiredAndNoFactoryDimensionIsAdded()
     {
         foreach (var entity in Model.GetEntityTypes())

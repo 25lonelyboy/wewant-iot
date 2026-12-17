@@ -31,6 +31,9 @@ public sealed class PlatformGovernanceModule : IModule
             options.UsePlatformGovernanceNpgsql(connectionString);
         });
 
+        services.AddSingleton(provider =>
+            PlatformGovernancePersistenceOptions.Load(provider.GetRequiredService<IConfiguration>()));
+
         services.AddSingleton<UuidV7Generator>();
         services.AddSingleton<IIdentityGenerator>(provider =>
             provider.GetRequiredService<UuidV7Generator>());

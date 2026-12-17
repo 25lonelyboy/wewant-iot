@@ -131,6 +131,8 @@ public sealed class BootstrapAdminService(
             ["displayName"] = FieldChange(null, account.DisplayName),
             ["status"] = FieldChange(null, AccountStatusCodes.ToCode(account.Status)),
             ["disabledAt"] = FieldChange(null, account.DisabledAt),
+            ["createdAt"] = FieldChange(null, account.CreatedAt),
+            ["updatedAt"] = FieldChange(null, account.UpdatedAt),
         });
 
     private static string CredentialCreatedChanges(LocalCredential credential) =>

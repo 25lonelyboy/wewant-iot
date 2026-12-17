@@ -7,6 +7,7 @@ using WeWant.Iot.PlatformGovernance.Core.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Sessions;
+using WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Passwords;
 using WeWant.Iot.PlatformGovernance.Infrastructure.Persistence;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
@@ -134,6 +135,41 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
         Assert.Equal(1, await DatabaseTestSupport.CountAsync(this.ConnectionString, "local_credentials"));
         Assert.Equal(2, await DatabaseTestSupport.CountAsync(this.ConnectionString, "change_audits"));
         Assert.Equal(1, await DatabaseTestSupport.CountAsync(this.ConnectionString, "security_events"));
+    }
+
+    [Fact]
+    public async Task UuidV7IdentifiersKeepTimestampOrderAfterPostgresRoundTrip()
+    {
+        var configuration = TestConfiguration.Create(this.ConnectionString);
+        await using var provider = TestServices.Build(configuration, new FixedTimeProvider(Now));
+        await TestServices.RunInitializerAsync(provider);
+
+        var tenantId = Guid.Parse(TestConfiguration.TenantId);
+        var earlier = new UuidV7Generator(new FixedTimeProvider(Now.AddMinutes(-2))).NewId();
+        var later = new UuidV7Generator(new FixedTimeProvider(Now.AddMinutes(-1))).NewId();
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformGovernanceDbContext>();
+            db.Accounts.Add(Account.Create(earlier, tenantId, "uuidv7-earlier", "Earlier", Now));
+            db.Accounts.Add(Account.Create(later, tenantId, "uuidv7-later", "Later", Now));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var scope = provider.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PlatformGovernanceDbContext>();
+            var identifiers = await db.Accounts
+                .OrderBy(account => account.Id)
+                .Select(account => account.Id)
+                .ToListAsync();
+
+            Assert.Contains(earlier, identifiers);
+            Assert.Contains(later, identifiers);
+            Assert.True(
+                identifiers.IndexOf(earlier) < identifiers.IndexOf(later),
+                "UUIDv7 时间顺序应在 PostgreSQL 往返后保持。");
+        }
     }
 
     [Fact]

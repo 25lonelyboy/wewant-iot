@@ -100,9 +100,9 @@ public sealed class Argon2idPasswordHasher : IPasswordHasher
         $"$argon2id$v=19$m={memoryKib.ToString(CultureInfo.InvariantCulture)},"
         + $"t={iterations.ToString(CultureInfo.InvariantCulture)},"
         + $"p={parallelism.ToString(CultureInfo.InvariantCulture)}$"
-        + $"{Base64Url(salt)}${Base64Url(hash)}";
+        + $"{Base64NoPadding(salt)}${Base64NoPadding(hash)}";
 
-    private static string Base64Url(byte[] value) =>
+    private static string Base64NoPadding(byte[] value) =>
         Convert.ToBase64String(value).TrimEnd('=');
 
     private static bool TryParse(string encoded, out ParsedHash parsed)

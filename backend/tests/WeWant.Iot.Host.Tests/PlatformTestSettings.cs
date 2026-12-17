@@ -29,11 +29,4 @@ internal static class PlatformTestSettings
 
         return settings;
     }
-
-    internal static Dictionary<string, string?> IdentityOnly() => new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Platform:TenantId"] = TenantId,
-        ["Platform:FactoryId"] = FactoryId,
-        ["Platform:FactoryTimeZone"] = FactoryTimeZone,
-    };
 }

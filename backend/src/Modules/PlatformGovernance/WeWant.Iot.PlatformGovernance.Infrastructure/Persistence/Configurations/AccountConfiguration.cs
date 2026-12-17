@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Accounts;
 
@@ -27,6 +28,8 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             .HasColumnName("username")
             .HasMaxLength(AccountUsername.MaximumLength)
             .IsRequired();
+        builder.Property(account => account.Username)
+            .Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Throw);
         builder.Property(account => account.DisplayName)
             .HasColumnName("display_name")
             .IsRequired();

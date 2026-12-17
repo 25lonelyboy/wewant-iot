@@ -17,6 +17,7 @@ namespace WeWant.Iot.PlatformGovernance.Infrastructure.Persistence;
 public sealed class PlatformGovernanceDatabaseInitializer(
     IServiceScopeFactory scopeFactory,
     IConfiguration configuration,
+    PlatformGovernancePersistenceOptions persistence,
     PlatformOptions platform,
     ILogger<PlatformGovernanceDatabaseInitializer> logger) : IHostedService
 {
@@ -29,8 +30,6 @@ public sealed class PlatformGovernanceDatabaseInitializer(
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        var persistence = PlatformGovernancePersistenceOptions.Load(configuration);
-
         await using var scope = scopeFactory.CreateAsyncScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<PlatformGovernanceDbContext>();
 
@@ -56,9 +55,9 @@ public sealed class PlatformGovernanceDatabaseInitializer(
                 [MigrationLockName],
                 cancellationToken);
 
-            // 迁移历史表在模块 schema 内，必须先于 Migrate 创建 schema；DDL 只在持久化适配器内出现。
+            // 迁移历史表在模块 schema 内，必须先于 Migrate 创建 schema；标识符不能参数化，SQL 定义在 schema 常量旁。
             await dbContext.Database.ExecuteSqlRawAsync(
-                $"CREATE SCHEMA IF NOT EXISTS {PlatformGovernanceSchema.Name}",
+                PlatformGovernanceSchema.CreateSql,
                 cancellationToken);
 
             await dbContext.Database.MigrateAsync(cancellationToken);
