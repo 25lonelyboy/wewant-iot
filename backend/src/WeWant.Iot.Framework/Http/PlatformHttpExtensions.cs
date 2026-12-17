@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using WeWant.Iot.Framework.Platform;
@@ -25,6 +28,20 @@ public static class PlatformHttpExtensions
         // 站点身份在宿主启动时构造并校验，配置缺失或非法让宿主起不来，而不是静默跑在错误站点。
         builder.Services.AddSingleton(_ => PlatformConfiguration.Load(builder.Configuration));
         builder.Services.AddHostedService<PlatformStartupValidator>();
+
+        // 业务端点默认要求认证，健康检查与认证入口用 AllowAnonymous 显式放开（ADR-0025）。
+        builder.Services
+            .AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = PlatformAuthentication.Scheme;
+                options.DefaultChallengeScheme = PlatformAuthentication.Scheme;
+                options.DefaultForbidScheme = PlatformAuthentication.Scheme;
+            })
+            .AddScheme<AuthenticationSchemeOptions, PlatformBearerAuthenticationHandler>(
+                PlatformAuthentication.Scheme,
+                _ => { });
+        builder.Services.AddAuthorization(options =>
+            options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         // 框架自产的问题响应（路由拒绝、状态码错误等）同样带平台 traceId，而不是默认的请求标识。
         builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>
@@ -55,6 +72,19 @@ public static class PlatformHttpExtensions
         app.UseMiddleware<PlatformRequestLogScopeMiddleware>();
         app.UseExceptionHandler();
         app.UseCors();
+        // 未匹配任何端点的请求保持既有 404 行为，不被默认认证策略改写成 401。
+        app.Use(async (context, next) =>
+        {
+            if (context.GetEndpoint() is null)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+
+            await next(context);
+        });
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         // HSTS 只在生产生效：开发与非 HTTPS 场景不该被强跳转锁住。
         if (app.ApplicationServices.GetRequiredService<IWebHostEnvironment>().IsProduction())

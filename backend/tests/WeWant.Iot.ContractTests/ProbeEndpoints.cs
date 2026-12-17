@@ -6,7 +6,8 @@ using WeWant.Iot.Kernel.Results;
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// 仅测试端点：用假资源把成功形状与各类失败形状打到 HTTP 边界，不含任何业务语义。
+/// 仅测试端点：用假资源把成功形状与各类失败形状打到 HTTP 边界，不含任何业务语义；
+/// 普通探针显式匿名，另设默认受保护端点验证认证默认策略。
 /// </summary>
 internal static class ProbeEndpoints
 {
@@ -16,6 +17,8 @@ internal static class ProbeEndpoints
     internal const string ConflictRoute = Route + "/conflict";
     internal const string FailureRoute = Route + "/boom";
     internal const string AckRouteTemplate = Route + "/{id:guid}/ack";
+    internal const string ProtectedRoute = Route + "/protected";
+    internal const string AnonymousRoute = Route + "/anonymous";
 
     internal static string AckPath(Guid id) => $"{Route}/{id}/ack";
 
@@ -23,7 +26,7 @@ internal static class ProbeEndpoints
 
     public static WebApplication MapProbeEndpoints(this WebApplication app)
     {
-        app.MapGet($"{Route}/{{id:guid}}", (Guid id) => Results.Ok(Probe(id)));
+        app.MapGet($"{Route}/{{id:guid}}", (Guid id) => Results.Ok(Probe(id))).AllowAnonymous();
         app.MapPost(Route, (ProbeRequest request, HttpContext http) =>
             Result.Ok(new Probe(
                 CreatedProbeId,
@@ -32,25 +35,27 @@ internal static class ProbeEndpoints
                 null,
                 new DateOnly(2026, 3, 5),
                 new TimeOnly(8, 30, 15, 500),
-                request.SampledAt)).ToCreatedResponse(http, $"{Route}/{CreatedProbeId}"));
-        app.MapPost(AckRouteTemplate, (HttpContext http) => Result.Ok().ToResponse(http));
+                request.SampledAt)).ToCreatedResponse(http, $"{Route}/{CreatedProbeId}")).AllowAnonymous();
+        app.MapPost(AckRouteTemplate, (HttpContext http) => Result.Ok().ToResponse(http)).AllowAnonymous();
         app.MapGet(MissingRoute, (HttpContext http) =>
             Result.Fail<Probe>(new Error(
                 ErrorType.NotFound,
                 "device_assets.probe_not_found",
-                "Probe DEV-0001 does not exist.")).ToResponse(http));
+                "Probe DEV-0001 does not exist.")).ToResponse(http)).AllowAnonymous();
         app.MapGet(ConflictRoute, (HttpContext http) =>
             Result.Fail<Probe>(new Error(
                 ErrorType.Conflict,
                 "device_assets.probe_code_taken",
-                "Probe code DEV-0001 is already taken.")).ToResponse(http));
+                "Probe code DEV-0001 is already taken.")).ToResponse(http)).AllowAnonymous();
         app.MapPost(ValidationRoute, (ProbeRequest _, HttpContext http) =>
             Result.Fail(new Error(
                 ErrorType.Validation,
                 "device_assets.probe_code_required",
                 "Code is required.",
-                new Dictionary<string, string[]> { ["name"] = ["Code is required."] })).ToResponse(http));
-        app.MapGet(FailureRoute, (HttpContext _) => throw new InvalidOperationException("probe backend exploded"));
+                new Dictionary<string, string[]> { ["name"] = ["Code is required."] })).ToResponse(http)).AllowAnonymous();
+        app.MapGet(FailureRoute, (HttpContext _) => throw new InvalidOperationException("probe backend exploded")).AllowAnonymous();
+        app.MapGet(ProtectedRoute, () => Results.Ok(new ProtectedProbe("protected")));
+        app.MapGet(AnonymousRoute, () => Results.Ok(new ProtectedProbe("anonymous"))).AllowAnonymous();
         return app;
     }
 
@@ -63,6 +68,8 @@ internal static class ProbeEndpoints
         new TimeOnly(8, 30, 15, 500),
         new DateTimeOffset(2026, 3, 5, 8, 30, 15, 250, TimeSpan.FromHours(8)));
 }
+
+internal sealed record ProtectedProbe(string Scope);
 
 internal sealed record ProbeRequest(string Name, ProbeState State, DateTimeOffset SampledAt);
 

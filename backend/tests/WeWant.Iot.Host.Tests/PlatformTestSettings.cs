@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+
 namespace WeWant.Iot.Host.Tests;
 
 internal static class PlatformTestSettings
@@ -7,10 +9,16 @@ internal static class PlatformTestSettings
     internal const string FactoryTimeZone = "Asia/Shanghai";
     internal const string BootstrapUsername = "bootstrap-admin";
     internal const string BootstrapPassword = "Integration-Test-Passphrase-97-9f3a";
+    internal const string SigningKeyId = "test-signing-key";
+
+    private static readonly Lazy<string> GeneratedSigningKey = new(GenerateSigningKey);
+
+    internal static string SigningKey => GeneratedSigningKey.Value;
 
     internal static Dictionary<string, string?> Create(
         string connectionString,
-        bool includeBootstrap = true)
+        bool includeBootstrap = true,
+        bool includeSigningKey = true)
     {
         var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
@@ -27,6 +35,18 @@ internal static class PlatformTestSettings
             settings["Platform:Auth:BootstrapAdmin:Password"] = BootstrapPassword;
         }
 
+        if (includeSigningKey)
+        {
+            settings["Platform:Auth:SigningKeyId"] = SigningKeyId;
+            settings["Platform:Auth:SigningKey"] = SigningKey;
+        }
+
         return settings;
+    }
+
+    private static string GenerateSigningKey()
+    {
+        using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        return Convert.ToBase64String(ecdsa.ExportPkcs8PrivateKey());
     }
 }

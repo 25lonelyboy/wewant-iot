@@ -2,6 +2,7 @@ namespace WeWant.Iot.PlatformGovernance.Core.Domain.Sessions;
 
 /// <summary>
 /// 会话族：一次登录建立、可经 refresh 令牌轮换续期的登录关系；关系库是事实源。
+/// 空闲期从最近一次刷新起算，绝对过期时刻在建立时固定，已吊销会话不能再续期。
 /// </summary>
 public sealed class AuthSession
 {
@@ -44,4 +45,61 @@ public sealed class AuthSession
     public DateTimeOffset? RevokedAt { get; private set; }
 
     public string? RevocationReason { get; private set; }
+
+    public static AuthSession Create(
+        Guid id,
+        Guid tenantId,
+        Guid accountId,
+        DateTimeOffset now,
+        TimeSpan absoluteLifetime)
+    {
+        if (absoluteLifetime <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(absoluteLifetime), "会话绝对有效期必须为正。");
+        }
+
+        return new AuthSession(
+            id,
+            tenantId,
+            accountId,
+            now,
+            now,
+            now.Add(absoluteLifetime),
+            revokedAt: null,
+            revocationReason: null);
+    }
+
+    public bool CanRefreshAt(DateTimeOffset now, TimeSpan idleLifetime)
+    {
+        if (idleLifetime <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(idleLifetime), "会话空闲有效期必须为正。");
+        }
+
+        return this.RevokedAt is null
+            && now < this.AbsoluteExpiresAt
+            && now < this.LastRefreshedAt.Add(idleLifetime);
+    }
+
+    public void MarkRefreshed(DateTimeOffset now, TimeSpan idleLifetime)
+    {
+        if (!this.CanRefreshAt(now, idleLifetime))
+        {
+            throw new InvalidOperationException("已吊销或过期的会话不能续期。");
+        }
+
+        this.LastRefreshedAt = now;
+    }
+
+    public void Revoke(DateTimeOffset now, string reason)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        if (this.RevokedAt is not null)
+        {
+            return;
+        }
+
+        this.RevokedAt = now;
+        this.RevocationReason = reason;
+    }
 }

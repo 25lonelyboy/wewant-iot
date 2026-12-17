@@ -12,7 +12,7 @@ namespace WeWant.Iot.Host.Tests;
 
 /// <summary>
 /// 契约文档边界：提交的文档由生产宿主组合生成，必须如实描述宿主路由、健康检查、
-/// ProblemDetails 扩展成员、分页与成功状态码约定，并在认证落地前不声明 security scheme。
+/// ProblemDetails 扩展成员、分页与成功状态码约定，以及 bearerAuth 与受保护/匿名端点标注。
 /// </summary>
 [Collection(PostgresDatabaseCollection.Name)]
 public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<Program>>
@@ -68,6 +68,7 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
             }
 
             AssertOptionalTraceParent(operation);
+            Assert.Empty(operation.GetProperty("security").EnumerateArray());
         }
 
         var tags = root.GetProperty("tags").EnumerateArray().Select(tag => tag.GetProperty("name").GetString()).ToArray();
@@ -119,16 +120,47 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
     }
 
     [Fact]
-    public void DocumentDeclaresNoSecuritySchemeBeforeAuthenticationLands()
+    public void DocumentDeclaresBearerSchemeAndAnnotatesAuthOperations()
     {
         using var document = LoadDocument();
         var root = document.RootElement;
 
-        Assert.False(root.TryGetProperty("security", out _), "文档不应声明全局 security 要求。");
-        if (root.TryGetProperty("components", out var components) && components.TryGetProperty("securitySchemes", out var schemes))
+        var scheme = root.GetProperty("components").GetProperty("securitySchemes").GetProperty("bearerAuth");
+        Assert.Equal("http", scheme.GetProperty("type").GetString());
+        Assert.Equal("bearer", scheme.GetProperty("scheme").GetString());
+        Assert.Equal("JWT", scheme.GetProperty("bearerFormat").GetString());
+
+        foreach (var (path, method) in new[]
         {
-            Assert.Empty(schemes.EnumerateObject());
+            ("/api/v1/auth/login", "post"),
+            ("/api/v1/auth/refresh", "post"),
+            ("/api/v1/auth/logout", "post"),
+            ("/health/live", "get"),
+            ("/health/ready", "get"),
+        })
+        {
+            var operation = root.GetProperty("paths").GetProperty(path).GetProperty(method);
+            Assert.Empty(operation.GetProperty("security").EnumerateArray());
         }
+
+        var me = root.GetProperty("paths").GetProperty("/api/v1/auth/me").GetProperty("get");
+        Assert.Contains(
+            me.GetProperty("security").EnumerateArray(),
+            requirement => requirement.TryGetProperty("bearerAuth", out _));
+
+        var login = root.GetProperty("paths").GetProperty("/api/v1/auth/login").GetProperty("post");
+        Assert.Equal(
+            "#/components/schemas/SessionGrant",
+            login.GetProperty("responses").GetProperty("200").GetProperty("content")
+                .GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString());
+        Assert.Equal(
+            "#/components/schemas/CurrentAccount",
+            me.GetProperty("responses").GetProperty("200").GetProperty("content")
+                .GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString());
+        var expiresAt = root.GetProperty("components").GetProperty("schemas").GetProperty("SessionGrant")
+            .GetProperty("properties").GetProperty("accessTokenExpiresAt");
+        Assert.Equal("string", expiresAt.GetProperty("type").GetString());
+        Assert.Equal("date-time", expiresAt.GetProperty("format").GetString());
     }
 
     [Fact]

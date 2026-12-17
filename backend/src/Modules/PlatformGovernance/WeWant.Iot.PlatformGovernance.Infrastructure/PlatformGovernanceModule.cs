@@ -8,12 +8,14 @@ using WeWant.Iot.PlatformGovernance.Core.Application.Ports;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 using WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Passwords;
+using WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Tokens;
+using WeWant.Iot.PlatformGovernance.Infrastructure.Api;
 using WeWant.Iot.PlatformGovernance.Infrastructure.Persistence;
 
 namespace WeWant.Iot.PlatformGovernance.Infrastructure;
 
 /// <summary>
-/// 平台治理模块的组合入口。
+/// 平台治理模块的组合入口：持久化与认证各自装配，模块根只做基础服务与端点组合。
 /// </summary>
 public sealed class PlatformGovernanceModule : IModule
 {
@@ -21,18 +23,8 @@ public sealed class PlatformGovernanceModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddDbContext<PlatformGovernanceDbContext>((provider, options) =>
-        {
-            // 连接串在 DbContext 解析时读取，避免宿主后置配置尚未合并就被捕获为空。
-            var currentConfiguration = provider.GetRequiredService<IConfiguration>();
-            var connectionString = currentConfiguration
-                .GetConnectionString(PlatformGovernancePersistenceOptions.ConnectionStringName)
-                ?? string.Empty;
-            options.UsePlatformGovernanceNpgsql(connectionString);
-        });
-
-        services.AddSingleton(provider =>
-            PlatformGovernancePersistenceOptions.Load(provider.GetRequiredService<IConfiguration>()));
+        services.AddPlatformGovernancePersistence();
+        services.AddPlatformGovernanceAuthentication();
 
         services.AddSingleton<UuidV7Generator>();
         services.AddSingleton<IIdentityGenerator>(provider =>
@@ -43,21 +35,11 @@ public sealed class PlatformGovernanceModule : IModule
         services.AddSingleton<WeakPasswordBlocklist>();
         services.AddSingleton<PasswordPolicy>();
         services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
-
-        services.AddScoped<IAccountRepository, EfAccountRepository>();
-        services.AddScoped<ILocalCredentialRepository, EfLocalCredentialRepository>();
-        services.AddScoped<IChangeAuditRepository, EfChangeAuditRepository>();
-        services.AddScoped<ISecurityEventRepository, EfSecurityEventRepository>();
-        services.AddScoped<IUnitOfWork, PlatformGovernanceUnitOfWork>();
         services.AddScoped<BootstrapAdminService>();
-
-        services.AddHealthChecks()
-            .AddCheck<PlatformGovernanceDatabaseHealthCheck>("platform-governance");
-
-        services.AddHostedService<PlatformGovernanceDatabaseInitializer>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
+        AuthEndpoints.Map(endpoints);
     }
 }

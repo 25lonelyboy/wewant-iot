@@ -1,7 +1,7 @@
 // 构建期从生产宿主导出 OpenAPI 文档，归一化后复制到源码树；普通构建不触发。
 // 生成过程会启动宿主入口，平台身份、连接串与引导管理员配置都需要哨兵值；真实站点配置不进仓库。
 // 生产宿主启动即连接并迁移数据库，因此这里临时启动一个仅绑定回环、trust 认证的一次性 PostgreSQL。
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
@@ -80,12 +80,17 @@ rmSync(cache, { force: true });
 
 try {
   const connectionString = startPostgres();
+  const signingKey = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+    .privateKey.export({ type: 'pkcs8', format: 'der' })
+    .toString('base64');
   const env = {
     ...process.env,
     ConnectionStrings__Platform: connectionString,
     Platform__TenantId: '00000000-0000-0000-0000-000000000001',
     Platform__FactoryId: '00000000-0000-0000-0000-000000000002',
     Platform__FactoryTimeZone: 'Asia/Shanghai',
+    Platform__Auth__SigningKeyId: 'openapi-export',
+    Platform__Auth__SigningKey: signingKey,
     Platform__Auth__BootstrapAdmin__Username: 'bootstrap-admin',
     Platform__Auth__BootstrapAdmin__Password: `${randomBytes(24).toString('base64url')}Aa1!`,
   };

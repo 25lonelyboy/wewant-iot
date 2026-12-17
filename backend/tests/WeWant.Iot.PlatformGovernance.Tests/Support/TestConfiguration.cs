@@ -9,13 +9,21 @@ internal static class TestConfiguration
     internal const string FactoryTimeZone = "Asia/Shanghai";
     internal const string BootstrapUsername = "bootstrap-admin";
     internal const string BootstrapPassword = "Integration-Test-Passphrase-97-9f3a";
+    internal const string SigningKeyId = "test-signing-key";
+
+    private static readonly Lazy<string> GeneratedSigningKey = new(GenerateSigningKey);
+
+    internal static string SigningKey => GeneratedSigningKey.Value;
 
     internal static IConfiguration Create(
         string? connectionString,
         string? bootstrapUsername = BootstrapUsername,
         string? bootstrapPassword = BootstrapPassword,
         string? displayName = null,
-        string? applyMigrationsOnStartup = "true")
+        string? applyMigrationsOnStartup = "true",
+        bool includeSigningKey = true,
+        string? signingKeyId = SigningKeyId,
+        string? signingKey = null)
     {
         var values = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
         {
@@ -49,6 +57,32 @@ internal static class TestConfiguration
             values["Platform:Persistence:ApplyMigrationsOnStartup"] = applyMigrationsOnStartup;
         }
 
+        if (includeSigningKey)
+        {
+            if (signingKeyId is not null)
+            {
+                values["Platform:Auth:SigningKeyId"] = signingKeyId;
+            }
+
+            values["Platform:Auth:SigningKey"] = signingKey ?? SigningKey;
+        }
+
         return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+
+    internal static string GenerateSigningKey()
+    {
+        using var ecdsa = System.Security.Cryptography.ECDsa.Create(
+            System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        return Convert.ToBase64String(ecdsa.ExportPkcs8PrivateKey());
+    }
+
+    internal static (string PrivateKey, string PublicKey) GenerateSigningKeyPair()
+    {
+        using var ecdsa = System.Security.Cryptography.ECDsa.Create(
+            System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        return (
+            Convert.ToBase64String(ecdsa.ExportPkcs8PrivateKey()),
+            Convert.ToBase64String(ecdsa.ExportSubjectPublicKeyInfo()));
     }
 }
