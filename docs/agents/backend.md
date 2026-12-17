@@ -18,7 +18,7 @@
 
 内核 `WeWant.Iot.Kernel`、公共技术层 `WeWant.Iot.Framework` 与宿主 `WeWant.Iot.Host` 不是业务模块，不进入模块目录、不声明 `IModule`。
 
-每个模块自有表/schema 与 DbContext，跨模块不共享表、不做跨 schema 外键或 join，只传 ID 或经公开查询接口读取（ADR-0012）。schema 与 DbContext 名称随模块首个持久化切片登记，不预建空壳。
+每个模块自有表/schema 与 DbContext，跨模块不共享表、不做跨 schema 外键或 join，只传 ID 或经公开查询接口读取（ADR-0012）。schema 与 DbContext 名称随模块首个持久化切片登记，不预建空壳；持久化默认约定见 [database.md](database.md)。
 
 ## 分层与依赖
 
@@ -38,6 +38,10 @@
 - 宿主启用 `ValidateOnBuild` 与 `ValidateScopes`，装配错误在启动时暴露。
 - 新增模块必须同时补 Core、Infrastructure、解决方案、`ModuleCatalog` 与冒烟测试；漏注册、重复声明与跨模块引用由架构测试拦截。
 - 生产宿主只发布 `/health/live` 与 `/health/ready`，不发布业务端点。
+
+## 持久化
+
+数据库为 PostgreSQL + EF Core/Npgsql，PlatformGovernance 首个落库并独占 `platform_governance` schema；连接串用 `ConnectionStrings:Platform`，迁移在启动时于 advisory lock 下应用，`Platform:Persistence:ApplyMigrationsOnStartup` 可改为外部执行。schema 与迁移归属、命名、主键、租户与工厂列、类型、外键与删除语义、并发、迁移、审计差异与真库测试约定统一以 [database.md](database.md) 为准，不在本文件复述；认证账号、凭据、会话与令牌模型见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 
 ## 对外契约
 
@@ -80,7 +84,7 @@
 
 ## 安全
 
-- 业务端点默认要求认证、健康检查显式匿名是对外契约承诺；认证与鉴权由平台治理模块提供，管道不放占位策略。
+- 业务端点默认要求认证、健康检查显式匿名是对外契约承诺；认证与鉴权由平台治理模块提供，管道不放占位策略。认证账号模型、本地登录、令牌与 Cookie、强制改密与认证管道契约见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 - 跨域只认配置白名单；HSTS 只在生产启用；请求体上限走 Kestrel 配置。
 - 错误响应不含堆栈、内部异常消息或敏感字段；未预期异常统一映射为 500。
 - 限流的 429 与 `Retry-After` 先定契约，实现后置。
@@ -114,3 +118,4 @@
 - [ADR-0019：客户端 HTTP 契约与错误形状](../adr/0019-http-contract-and-error-shape.md)
 - [ADR-0020：标识与时间](../adr/0020-identity-and-time.md)
 - [ADR-0021：后端工程结构与装配](../adr/0021-backend-structure-and-assembly.md)
+- [ADR-0025：认证与会话](../adr/0025-authentication-and-sessions.md)
