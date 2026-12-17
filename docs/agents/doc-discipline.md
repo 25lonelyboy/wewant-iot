@@ -8,7 +8,7 @@
 
 1. **决策记录（ADR）**：`docs/adr/NNNN-小写短横线.md`，frontmatter 必含 `status` 与 `date`（枚举与格式由内容门校验，见 [toolchain.md](toolchain.md)）。只记难回退、反直觉、有真实取舍的决定。
 2. **术语表**：根级 `GLOSSARY.md`，一个上下文一份，收录领域术语及其「避免同义词」。
-3. **Agent 规约**：根级 `AGENTS.md`（薄索引）与 `docs/agents/` 专题文档，记录协作流、DoD、文档纪律与工具链。
+3. **Agent 规约**：根级 `AGENTS.md`（薄索引）与 `docs/agents/` 专题文档，记录协作流、DoD、文档纪律、工具链、数据库规范与各端规约。
 
 除此之外不新增文档；一次性分析、计划、讨论纪要不落仓，结论沉淀进上述三类。待定事项不写占位文档，记 issue。
 
@@ -20,6 +20,7 @@
 |------|----------|
 | ADR | 决定、理由、被否方案与影响；同一决定只在一份 ADR |
 | `docs/agents/<端>.md` | 该端可执行规则；只写操作口径，不重复 ADR 的理由 |
+| `docs/agents/database.md` | 数据库 schema、命名、类型、租户与工厂列、迁移、审计差异与真库测试约定 |
 | `docs/agents/toolchain.md` | 命令、版本、CI 作业与 scope 等机器事实 |
 | `AGENTS.md`、`README.md` | 入口指针与最小命令速查，不新增规则 |
 | `GLOSSARY.md` | 术语及其外延 |
