@@ -3,7 +3,7 @@ using System.Reflection;
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 
 /// <summary>
-/// 仓库内置的离线常见弱登录密码清单；资源缺失即失败，避免安全基线静默退化。
+/// 仓库内置的离线常见弱密码清单；资源缺失即失败，避免安全基线静默退化。
 /// </summary>
 public sealed class WeakPasswordBlocklist
 {
@@ -18,7 +18,7 @@ public sealed class WeakPasswordBlocklist
     private static HashSet<string> LoadEntries()
     {
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidOperationException($"缺少内置弱登录密码清单资源：{ResourceName}");
+            ?? throw new InvalidOperationException($"缺少内置弱密码清单资源：{ResourceName}");
 
         using var reader = new StreamReader(stream);
         var result = new HashSet<string>(StringComparer.Ordinal);

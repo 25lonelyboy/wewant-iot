@@ -8,7 +8,7 @@ using WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 namespace WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Passwords;
 
 /// <summary>
-/// Argon2id 登录密码哈希适配器：使用 OWASP 下限参数 m=19 MiB、t=2、p=1，输出含算法与参数的 PHC 自描述哈希；
+/// Argon2id 密码哈希适配器：使用 OWASP 下限参数 m=19 MiB、t=2、p=1，输出含算法与参数的 PHC 自描述哈希；
 /// 校验时按哈希内参数重算，参数升级后返回需要重新哈希。
 /// </summary>
 public sealed class Argon2idPasswordHasher : IPasswordHasher

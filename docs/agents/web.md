@@ -60,7 +60,7 @@
 
 - 认证功能放 `src/features/auth`：认证 API 调用、Pinia 状态与登录、改密页面。
 - `src/shared/http` 注册一次鉴权中间件并经 `configureAuthSession` 绑定当前应用：令牌读取、刷新与登出回调由应用注入，刷新串行与登出广播由 `auth-coordination` 的 Web Locks 或 BroadcastChannel 承担。
-- 会话恢复、路由守卫、强制改密重定向、401 刷新失败后的清理与登出清理集中在 `src/app/auth-session.ts`；账号菜单提供修改登录密码与退出登录入口；错误码中文文案集中在 `src/shared/http/problem-copy.ts`。
+- 会话恢复、路由守卫、强制改密重定向、401 刷新失败后的清理与登出清理集中在 `src/app/auth-session.ts`；账号菜单提供修改密码与退出登录入口；错误码中文文案集中在 `src/shared/http/problem-copy.ts`。
 - 路由、令牌承载与交互决定见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 
 ## 日志与全局错误处理

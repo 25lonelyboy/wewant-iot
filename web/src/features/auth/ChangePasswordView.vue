@@ -25,10 +25,10 @@ const submitting = ref(false)
 const errorMessage = ref('')
 
 function validateForm(): string {
-  if (!currentPassword.value) return '请输入当前登录密码'
-  if (!newPassword.value) return '请输入新登录密码'
-  if (!confirmPassword.value) return '请再次输入新登录密码'
-  if (newPassword.value !== confirmPassword.value) return '两次输入的新登录密码不一致'
+  if (!currentPassword.value) return '请输入当前密码'
+  if (!newPassword.value) return '请输入新密码'
+  if (!confirmPassword.value) return '请再次输入新密码'
+  if (newPassword.value !== confirmPassword.value) return '两次输入的新密码不一致'
   const length = [...newPassword.value].length
   if (length < minPasswordLength) return problemCopy('platform.password-too-short')
   if (length > maxPasswordLength) return problemCopy('platform.password-too-long')
@@ -63,47 +63,47 @@ async function handleSubmit(): Promise<void> {
 <template>
   <section class="change-password" data-testid="change-password-page">
     <el-card class="change-password-card">
-      <template #header>修改登录密码</template>
+      <template #header>修改密码</template>
       <form class="change-password-form" novalidate @submit.prevent="handleSubmit">
         <div class="change-password-field">
-          <label for="change-current-password">当前登录密码</label>
+          <label for="change-current-password">当前密码</label>
           <el-input
             id="change-current-password"
             v-model="currentPassword"
             name="currentPassword"
             :type="showPassword ? 'text' : 'password'"
             autocomplete="current-password"
-            placeholder="当前登录密码"
+            placeholder="当前密码"
           />
         </div>
         <div class="change-password-field">
-          <label for="change-new-password">新登录密码</label>
+          <label for="change-new-password">新密码</label>
           <el-input
             id="change-new-password"
             v-model="newPassword"
             name="newPassword"
             :type="showPassword ? 'text' : 'password'"
             autocomplete="new-password"
-            placeholder="新登录密码"
+            placeholder="新密码"
           />
         </div>
         <div class="change-password-field">
-          <label for="change-confirm-password">确认新登录密码</label>
+          <label for="change-confirm-password">确认新密码</label>
           <el-input
             id="change-confirm-password"
             v-model="confirmPassword"
             name="confirmPassword"
             :type="showPassword ? 'text' : 'password'"
             autocomplete="new-password"
-            placeholder="再次输入新登录密码"
+            placeholder="再次输入新密码"
           />
         </div>
         <label class="change-password-show">
           <input v-model="showPassword" type="checkbox" />
-          显示登录密码
+          显示密码
         </label>
         <p class="change-password-policy" data-testid="change-password-policy">
-          登录密码长度 {{ minPasswordLength }}–{{ maxPasswordLength }} 个 Unicode 码点；新登录密码不能与当前登录密码相同；不得是常见弱登录密码或包含登录名、产品名。
+          密码长度 {{ minPasswordLength }}–{{ maxPasswordLength }} 个 Unicode 码点；新密码不能与当前密码相同；不得是常见弱密码或包含登录名、产品名。
         </p>
         <div
           v-if="errorMessage"
@@ -120,7 +120,7 @@ async function handleSubmit(): Promise<void> {
           :loading="submitting"
           :disabled="submitting"
         >
-          修改登录密码
+          修改密码
         </el-button>
       </form>
     </el-card>

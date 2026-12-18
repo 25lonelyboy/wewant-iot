@@ -58,7 +58,7 @@ public sealed class BootstrapAdminService(
                 _ => throw new ArgumentOutOfRangeException(
                     nameof(policy),
                     policy.Violation,
-                    "登录密码策略返回了未知的拒绝原因。"),
+                    "密码策略返回了未知的拒绝原因。"),
             });
         }
 
