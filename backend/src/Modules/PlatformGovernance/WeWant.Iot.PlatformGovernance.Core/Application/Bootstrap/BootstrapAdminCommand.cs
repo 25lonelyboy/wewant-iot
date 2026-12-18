@@ -1,7 +1,7 @@
 namespace WeWant.Iot.PlatformGovernance.Core.Application.Bootstrap;
 
 /// <summary>
-/// 引导管理员命令：口令是部署配置里的初始秘密；类型本身不带记录式 ToString，避免误把口令写进日志。
+/// 引导管理员命令：密码是部署配置里的初始秘密；类型本身不带记录式 ToString，避免误把密码写进日志。
 /// </summary>
 public sealed class BootstrapAdminCommand(
     Guid tenantId,

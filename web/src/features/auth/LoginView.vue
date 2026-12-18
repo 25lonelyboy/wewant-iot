@@ -53,19 +53,19 @@ async function handleSubmit(): Promise<void> {
           />
         </div>
         <div class="login-field">
-          <label for="login-password">口令</label>
+          <label for="login-password">密码</label>
           <el-input
             id="login-password"
             v-model="password"
             name="password"
             :type="showPassword ? 'text' : 'password'"
             autocomplete="current-password"
-            placeholder="口令"
+            placeholder="密码"
           />
         </div>
         <label class="login-show-password">
           <input v-model="showPassword" type="checkbox" />
-          显示口令
+          显示密码
         </label>
         <div v-if="errorMessage" class="login-error" data-testid="login-error" role="alert">
           {{ errorMessage }}

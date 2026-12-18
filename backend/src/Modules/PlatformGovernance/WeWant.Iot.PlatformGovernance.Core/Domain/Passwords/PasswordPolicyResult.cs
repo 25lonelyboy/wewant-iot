@@ -1,8 +1,8 @@
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 
 /// <summary>
-/// 口令策略结果：通过时 <see cref="Violation"/> 为 null，并带回 NFC 规范化后的口令；
-/// 类型本身不带记录式 ToString，避免规范化口令被误写进日志。
+/// 密码策略结果：通过时 <see cref="Violation"/> 为 null，并带回 NFC 规范化后的密码；
+/// 类型本身不带记录式 ToString，避免规范化密码被误写进日志。
 /// </summary>
 public sealed class PasswordPolicyResult(PasswordPolicyViolation? violation, string normalizedPassword)
 {

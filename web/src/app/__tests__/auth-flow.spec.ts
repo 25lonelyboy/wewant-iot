@@ -226,7 +226,7 @@ describe('web authentication flow', () => {
   })
 
   it.each([
-    ['platform.invalid-credentials', 401, {}, '登录名或口令不正确'],
+    ['platform.invalid-credentials', 401, {}, '登录名或密码不正确'],
     ['platform.validation-failed', 400, {}, '填写内容有误，请检查后重试'],
     ['platform.too-many-attempts', 429, { 'retry-after': '45' }, '尝试太频繁，请在 45 秒后重试'],
   ])(

@@ -1,8 +1,8 @@
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 
 /// <summary>
-/// 固定假哈希：未知账号、停用账号或无需校验口令时执行一次完整 Argon2id 校验以削弱时序差异，
-/// 不对应任何真实口令。
+/// 固定假哈希：未知账号、停用账号或无需校验密码时执行一次完整 Argon2id 校验以削弱时序差异，
+/// 不对应任何真实密码。
 /// </summary>
 public static class PasswordDummyHash
 {

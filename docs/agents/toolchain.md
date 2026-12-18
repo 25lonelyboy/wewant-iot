@@ -17,8 +17,8 @@
 
 - `pnpm check:env`：环境自检，核对 Node、pnpm、.NET 与 Go 是否满足钉住版本；Go 版本以 `gateway/go.mod` 的 `toolchain` 为准，缺失或不一致即失败。
 - `pnpm check:content`：内容门，一次性输出全部违规（文件与行号），退出码非零即未通过。
-- `pnpm check:backend`：后端门，先检查文档摘要格式，再依次还原（锁定模式）、构建与测试 `backend/WeWant.Iot.slnx`；架构测试与禁用 API 分析在同一构建/测试中执行，警告即错误由 `backend/Directory.Build.props` 强制。
-- `pnpm check:contract`：契约门，从生产宿主重新生成 OpenAPI 文档与契约类型并与提交物比对，漂移时失败且含义单一（产物未重新生成）；使用仓库登记的导出与类型生成命令，哨兵平台配置由 `tools/export-openapi.mjs` 固化，不运行后端测试，与后端门分离。生产宿主启动即连接并迁移数据库，导出脚本会在本机 Docker 启动一个仅绑定回环、trust 认证的一次性 PostgreSQL 供构建期宿主启动，导出后清理。
+- `pnpm check:backend`：后端门，先检查文档摘要格式，再依次还原（锁定模式）、构建与测试 `backend/WeWant.Iot.slnx`；架构测试与禁用 API 分析在同一构建/测试中执行，警告即错误由 `backend/Directory.Build.props` 强制。持久化真库测试经 Testcontainers 启动 PostgreSQL，本机运行需要可用的 Docker；CI 运行器已带。
+- `pnpm check:contract`：契约门，从生产宿主重新生成 OpenAPI 文档与契约类型并与提交物比对，漂移时失败且含义单一（产物未重新生成）；重生成范围是 `backend/openapi/v1.json` 与 `packages/api-client/src/schema.d.ts`；使用仓库登记的导出与类型生成命令，哨兵平台配置由 `tools/export-openapi.mjs` 固化，不运行后端测试，与后端门分离。生产宿主启动即连接并迁移数据库，导出脚本会在本机 Docker 启动一个仅绑定回环、trust 认证的一次性 PostgreSQL 供构建期宿主启动，导出后清理。
 - `pnpm check:gateway`：网关门，对 `gateway/` 依次运行 golangci-lint（规则、阈值与依赖边界在 `gateway/.golangci.yml`）、构建、带 race、shuffle 与禁用缓存的测试，以及 govulncheck；工具版本钉在 `gateway/go.mod` 的 tool 依赖，漏洞库首次使用需联网。Windows 本地另需可用的 C 编译器（cgo）才能执行 race 测试，CI 的 Ubuntu 运行器已自带。
 - `pnpm check:web`：前端门，对 `web/` 依次运行类型检查、lint（Oxlint 与 type-aware ESLint，零警告）、单测与构建，对 `packages/api-client` 运行类型检查、lint 与单测；Web 规则见 [web.md](web.md)。
 

@@ -1,8 +1,8 @@
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Credentials;
 
 /// <summary>
-/// 本地凭据：与账号一对一的本地口令凭据；外部开通的账号可以没有本地凭据。
-/// 口令只以自描述 Argon2id 哈希保存，连续失败、退避与凭据停用状态也在这里持久化。
+/// 本地凭据：与账号一对一的密码凭据；外部开通的账号可以没有本地凭据。
+/// 密码只以自描述 Argon2id 哈希保存，连续失败、退避与凭据停用状态也在这里持久化。
 /// </summary>
 public sealed class LocalCredential
 {
@@ -59,7 +59,7 @@ public sealed class LocalCredential
     {
         if (string.IsNullOrWhiteSpace(passwordHash))
         {
-            throw new ArgumentException("本地凭据必须携带口令哈希。", nameof(passwordHash));
+            throw new ArgumentException("本地凭据必须携带密码哈希。", nameof(passwordHash));
         }
 
         return new LocalCredential(
@@ -74,20 +74,20 @@ public sealed class LocalCredential
     }
 
     /// <summary>
-    /// 成功登录发现哈希参数需要升级时替换为当前参数的哈希；口令本身未变，不改改密时刻。
+    /// 成功登录发现哈希参数需要升级时替换为当前参数的哈希；密码本身未变，不改改密时刻。
     /// </summary>
     public void UpdatePasswordHash(string passwordHash)
     {
         if (string.IsNullOrWhiteSpace(passwordHash))
         {
-            throw new ArgumentException("本地凭据必须携带口令哈希。", nameof(passwordHash));
+            throw new ArgumentException("本地凭据必须携带密码哈希。", nameof(passwordHash));
         }
 
         this.PasswordHash = passwordHash;
     }
 
     /// <summary>
-    /// 改密成功：替换口令哈希、记录改密时刻并清除强制改密标记。
+    /// 改密成功：替换密码哈希、记录改密时刻并清除强制改密标记。
     /// </summary>
     public void ChangePassword(string passwordHash, DateTimeOffset now)
     {
@@ -100,7 +100,7 @@ public sealed class LocalCredential
         this.DisabledAt is null && this.BackoffUntil is { } until && now < until;
 
     /// <summary>
-    /// 记录一次口令校验失败：从第 5 次起按 30 秒翻倍退避并封顶 1 小时，连续 100 次失败停用本地凭据。
+    /// 记录一次密码校验失败：从第 5 次起按 30 秒翻倍退避并封顶 1 小时，连续 100 次失败停用本地凭据。
     /// </summary>
     public void RecordFailedAttempt(DateTimeOffset now)
     {

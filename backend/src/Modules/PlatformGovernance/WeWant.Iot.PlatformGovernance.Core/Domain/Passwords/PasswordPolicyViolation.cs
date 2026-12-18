@@ -1,7 +1,7 @@
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 
 /// <summary>
-/// 口令策略拒绝原因；对外错误码与文案由后续认证端点映射。
+/// 密码策略拒绝原因；对外错误码由认证服务映射，中文文案由前端按错误码映射。
 /// </summary>
 public enum PasswordPolicyViolation
 {

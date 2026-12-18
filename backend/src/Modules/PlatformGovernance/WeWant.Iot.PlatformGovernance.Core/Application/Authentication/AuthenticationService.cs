@@ -719,7 +719,7 @@ public sealed class AuthenticationService(
         _ => throw new ArgumentOutOfRangeException(
             nameof(violation),
             violation,
-            "口令策略返回了未知的拒绝原因。"),
+            "密码策略返回了未知的拒绝原因。"),
     };
 
     private static string PasswordChangedChanges(
