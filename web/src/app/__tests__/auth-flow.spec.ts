@@ -104,6 +104,21 @@ function requireInput(root: ParentNode, name: string): HTMLInputElement {
   return input
 }
 
+async function openAccountMenu(root: ParentNode): Promise<void> {
+  const trigger = root.querySelector<HTMLElement>('[data-testid="account-menu-trigger"]')
+  if (!trigger) throw new Error('找不到账号菜单入口')
+  trigger.click()
+  await nextTick()
+}
+
+async function clickMenuItem(root: ParentNode, testId: string): Promise<void> {
+  await vi.waitFor(() => {
+    expect(root.querySelector(`[data-testid="${testId}"]`)).not.toBeNull()
+  })
+  root.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.click()
+  await nextTick()
+}
+
 describe('web authentication flow', () => {
   let dispose: (() => void) | undefined
 
@@ -455,9 +470,8 @@ describe('web authentication flow', () => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
 
-    const logout = root.querySelector<HTMLButtonElement>('[data-testid="logout-button"]')
-    expect(logout).not.toBeNull()
-    logout?.click()
+    await openAccountMenu(root)
+    await clickMenuItem(root, 'logout-button')
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('login')
@@ -502,7 +516,8 @@ describe('web authentication flow', () => {
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
-    root.querySelector<HTMLButtonElement>('[data-testid="logout-button"]')?.click()
+    await openAccountMenu(root)
+    await clickMenuItem(root, 'logout-button')
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('login')

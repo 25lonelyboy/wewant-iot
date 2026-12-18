@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouterHistory } from 'vue-router'
 
+import ChangePasswordView from '@/features/auth/ChangePasswordView.vue'
 import LoginView from '@/features/auth/LoginView.vue'
 import SystemStatusView from '@/features/system-status/SystemStatusView.vue'
 import { createLogger, serializeError } from '@/shared/logging'
@@ -31,6 +32,11 @@ export function createAppRouter(
         meta: { public: true, standalone: true },
       },
       { path: '/', name: 'home', component: HomeView },
+      {
+        path: '/change-password',
+        name: 'change-password',
+        component: ChangePasswordView,
+      },
       { path: '/system-status', name: 'system-status', component: SystemStatusView },
       { path: '/route-error', name: 'route-error', component: RouteErrorView },
       { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView },

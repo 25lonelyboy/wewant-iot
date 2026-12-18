@@ -3,7 +3,7 @@ import type { Pinia } from 'pinia'
 import type { Router } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/auth-store'
-import { resolveLoginTarget } from '@/features/auth/redirect'
+import { resolveLoginTarget, safeRedirect } from '@/features/auth/redirect'
 import { configureAuthSession, createLogoutBroadcast, createRefreshSerializer } from '@/shared/http'
 
 interface AuthSessionDeps {
@@ -55,14 +55,24 @@ export function installAuthSession({ pinia, queryClient, router }: AuthSessionDe
 
   const removeGuard = router.beforeEach(async (to) => {
     const authenticated = await auth.ensureSession()
+    const forced = authenticated && auth.passwordChangeRequired
     if (to.meta.public) {
       if (to.name === 'login' && authenticated) {
+        if (forced) {
+          const redirect = safeRedirect(to.query.redirect)
+          return redirect
+            ? { name: 'change-password', query: { redirect } }
+            : { name: 'change-password' }
+        }
         return resolveLoginTarget(to.query.redirect)
       }
       return true
     }
     if (!authenticated) {
       return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    if (forced && to.name !== 'change-password') {
+      return { name: 'change-password', query: { redirect: to.fullPath } }
     }
     return true
   })

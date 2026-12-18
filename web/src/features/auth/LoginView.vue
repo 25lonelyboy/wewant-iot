@@ -2,11 +2,10 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { ApiProblemError } from '@/shared/http'
 import { createLogger } from '@/shared/logging'
 
+import { authErrorCode, authErrorMessage } from './auth-error'
 import { useAuthStore } from './auth-store'
-import { loginErrorMessage } from './login-error'
 import { resolveLoginTarget } from './redirect'
 
 const logger = createLogger('auth.login')
@@ -30,10 +29,8 @@ async function handleSubmit(): Promise<void> {
     logger.info('auth.login.succeeded', { accountId: grant.account.id })
     await router.replace(resolveLoginTarget(route.query.redirect))
   } catch (error) {
-    logger.warn('auth.login.failed', {
-      code: error instanceof ApiProblemError ? error.code : error instanceof Error ? error.name : 'unknown',
-    })
-    errorMessage.value = loginErrorMessage(error)
+    logger.warn('auth.login.failed', { code: authErrorCode(error) })
+    errorMessage.value = authErrorMessage(error)
   } finally {
     submitting.value = false
   }
