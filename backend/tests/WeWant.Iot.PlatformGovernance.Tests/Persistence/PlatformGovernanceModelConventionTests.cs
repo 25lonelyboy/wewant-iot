@@ -234,6 +234,7 @@ public sealed class PlatformGovernanceModelConventionTests
             "ix_local_credentials_tenant_id",
             "ix_refresh_tokens_session_id",
             "ix_refresh_tokens_successor_id",
+            "ix_refresh_tokens_tenant_id_grace_expires_at",
             "ix_refresh_tokens_tenant_id_session_id",
             "ix_security_events_tenant_id_account_id_occurred_at",
             "ix_security_events_tenant_id_occurred_at",

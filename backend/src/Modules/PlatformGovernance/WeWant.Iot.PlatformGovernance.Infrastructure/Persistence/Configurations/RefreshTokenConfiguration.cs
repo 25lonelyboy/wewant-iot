@@ -45,6 +45,8 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
             .IsRequired();
         builder.Property(token => token.UsedAt).HasColumnName("used_at");
         builder.Property(token => token.SuccessorId).HasColumnName("successor_id");
+        builder.Property(token => token.GraceTokenCiphertext).HasColumnName("grace_token_ciphertext");
+        builder.Property(token => token.GraceExpiresAt).HasColumnName("grace_expires_at");
         builder.Property(token => token.RevokedAt).HasColumnName("revoked_at");
 
         builder.HasIndex(token => token.SessionId)
@@ -53,6 +55,8 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
             .HasDatabaseName("ix_refresh_tokens_successor_id");
         builder.HasIndex(token => new { token.TenantId, token.SessionId })
             .HasDatabaseName("ix_refresh_tokens_tenant_id_session_id");
+        builder.HasIndex(token => new { token.TenantId, token.GraceExpiresAt })
+            .HasDatabaseName("ix_refresh_tokens_tenant_id_grace_expires_at");
 
         XminConcurrency.Configure(builder);
     }

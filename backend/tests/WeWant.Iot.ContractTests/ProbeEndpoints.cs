@@ -16,6 +16,7 @@ internal static class ProbeEndpoints
     internal const string MissingRoute = Route + "/missing";
     internal const string ConflictRoute = Route + "/conflict";
     internal const string FailureRoute = Route + "/boom";
+    internal const string ThrottledRoute = Route + "/throttled";
     internal const string AckRouteTemplate = Route + "/{id:guid}/ack";
     internal const string ProtectedRoute = Route + "/protected";
     internal const string AnonymousRoute = Route + "/anonymous";
@@ -54,6 +55,14 @@ internal static class ProbeEndpoints
                 "Code is required.",
                 new Dictionary<string, string[]> { ["name"] = ["Code is required."] })).ToResponse(http)).AllowAnonymous();
         app.MapGet(FailureRoute, (HttpContext _) => throw new InvalidOperationException("probe backend exploded")).AllowAnonymous();
+        app.MapGet(ThrottledRoute, (HttpContext http) =>
+        {
+            http.Response.Headers.RetryAfter = "7";
+            return Result.Fail<Probe>(new Error(
+                ErrorType.TooManyRequests,
+                "device_assets.probe_throttled",
+                "Probe requests are throttled.")).ToResponse(http);
+        }).AllowAnonymous();
         app.MapGet(ProtectedRoute, () => Results.Ok(new ProtectedProbe("protected")));
         app.MapGet(AnonymousRoute, () => Results.Ok(new ProtectedProbe("anonymous"))).AllowAnonymous();
         return app;

@@ -32,6 +32,11 @@ public enum ErrorType
     Conflict,
 
     /// <summary>
+    /// 调用方超过频率限制，稍后重试可能成功。
+    /// </summary>
+    TooManyRequests,
+
+    /// <summary>
     /// 依赖暂不可用，稍后重试可能成功。
     /// </summary>
     Unavailable,

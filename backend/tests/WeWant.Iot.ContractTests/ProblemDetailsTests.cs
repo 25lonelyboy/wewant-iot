@@ -50,6 +50,23 @@ public sealed class ProblemDetailsTests
     }
 
     [Fact]
+    public async Task ThrottledFailureMapsTo429WithRetryAfter()
+    {
+        await using var host = await ContractTestHost.StartAsync();
+
+        using var response = await host.Client.GetAsync(ProbeEndpoints.ThrottledRoute);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
+        Assert.Equal("7", Assert.Single(response.Headers.GetValues("Retry-After")));
+        var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(429, root.GetProperty("status").GetInt32());
+        Assert.Equal("Too Many Requests", root.GetProperty("title").GetString());
+        Assert.Equal("device_assets.probe_throttled", root.GetProperty("code").GetString());
+        Assert.Matches("^[0-9a-f]{32}$", root.GetProperty("traceId").GetString()!);
+    }
+
+    [Fact]
     public async Task UnexpectedExceptionReturns500WithoutInternalsAndIsLoggedOnce()
     {
         await using var host = await ContractTestHost.StartAsync();

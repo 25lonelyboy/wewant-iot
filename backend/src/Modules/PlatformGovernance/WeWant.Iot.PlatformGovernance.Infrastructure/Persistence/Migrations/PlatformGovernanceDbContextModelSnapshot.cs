@@ -305,6 +305,14 @@ namespace WeWant.Iot.PlatformGovernance.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
+                    b.Property<DateTimeOffset?>("GraceExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("grace_expires_at");
+
+                    b.Property<string>("GraceTokenCiphertext")
+                        .HasColumnType("text")
+                        .HasColumnName("grace_token_ciphertext");
+
                     b.Property<DateTimeOffset>("IssuedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("issued_at");
@@ -351,6 +359,9 @@ namespace WeWant.Iot.PlatformGovernance.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SuccessorId")
                         .HasDatabaseName("ix_refresh_tokens_successor_id");
+
+                    b.HasIndex("TenantId", "GraceExpiresAt")
+                        .HasDatabaseName("ix_refresh_tokens_tenant_id_grace_expires_at");
 
                     b.HasIndex("TenantId", "SessionId")
                         .HasDatabaseName("ix_refresh_tokens_tenant_id_session_id");

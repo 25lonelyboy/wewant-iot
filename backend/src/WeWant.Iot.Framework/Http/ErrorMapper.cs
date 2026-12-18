@@ -20,6 +20,7 @@ public static class ErrorMapper
         ErrorType.Forbidden => (StatusCodes.Status403Forbidden, "Forbidden"),
         ErrorType.NotFound => (StatusCodes.Status404NotFound, "Not Found"),
         ErrorType.Conflict => (StatusCodes.Status409Conflict, "Conflict"),
+        ErrorType.TooManyRequests => (StatusCodes.Status429TooManyRequests, "Too Many Requests"),
         ErrorType.Unavailable => (StatusCodes.Status503ServiceUnavailable, "Service Unavailable"),
         ErrorType.Unexpected => (StatusCodes.Status500InternalServerError, "Internal Server Error"),
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "错误语义类别没有对应的外部状态码。"),

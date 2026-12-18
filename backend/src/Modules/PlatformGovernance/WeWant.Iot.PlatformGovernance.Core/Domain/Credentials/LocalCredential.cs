@@ -6,6 +6,11 @@ namespace WeWant.Iot.PlatformGovernance.Core.Domain.Credentials;
 /// </summary>
 public sealed class LocalCredential
 {
+    public const int BackoffThreshold = 5;
+    public const int DisableThreshold = 100;
+    public static readonly TimeSpan InitialBackoff = TimeSpan.FromSeconds(30);
+    public static readonly TimeSpan MaximumBackoff = TimeSpan.FromHours(1);
+
     private LocalCredential()
     {
     }
@@ -79,5 +84,60 @@ public sealed class LocalCredential
         }
 
         this.PasswordHash = passwordHash;
+    }
+
+    public bool IsBackoffActiveAt(DateTimeOffset now) =>
+        this.DisabledAt is null && this.BackoffUntil is { } until && now < until;
+
+    /// <summary>
+    /// 记录一次口令校验失败：从第 5 次起按 30 秒翻倍退避并封顶 1 小时，连续 100 次失败停用本地凭据。
+    /// </summary>
+    public void RecordFailedAttempt(DateTimeOffset now)
+    {
+        if (this.DisabledAt is not null)
+        {
+            return;
+        }
+
+        this.FailedAttemptCount++;
+        if (this.FailedAttemptCount >= DisableThreshold)
+        {
+            this.DisabledAt = now;
+            this.BackoffUntil = null;
+            return;
+        }
+
+        this.BackoffUntil = this.FailedAttemptCount < BackoffThreshold
+            ? null
+            : now.Add(BackoffFor(this.FailedAttemptCount));
+    }
+
+    /// <summary>
+    /// 成功登录清零连续失败计数与退避；已停用的凭据保持停用，不由登录结果恢复。
+    /// </summary>
+    public void RecordSuccessfulLogin()
+    {
+        if (this.DisabledAt is not null)
+        {
+            return;
+        }
+
+        this.FailedAttemptCount = 0;
+        this.BackoffUntil = null;
+    }
+
+    private static TimeSpan BackoffFor(int failureCount)
+    {
+        var backoff = InitialBackoff;
+        for (var step = BackoffThreshold; step < failureCount && backoff < MaximumBackoff; step++)
+        {
+            backoff = backoff.Add(backoff);
+            if (backoff > MaximumBackoff)
+            {
+                backoff = MaximumBackoff;
+            }
+        }
+
+        return backoff;
     }
 }

@@ -56,6 +56,7 @@
 | `platform.unexpected` | 未预期异常，响应不含内部细节 | 500 |
 | `platform.unauthenticated` | 认证缺失、请求来源校验失败，或 access/refresh 令牌无效、过期、吊销、重放 | 401 |
 | `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、口令错误或账号停用 | 401 |
+| `platform.too-many-attempts` | 登录尝试超过频率限制，带 `Retry-After` 指示等待时长 | 429 |
 | `platform.validation-failed` | 请求字段校验失败，带字段级 `errors` | 400 |
 
 ## 标识
@@ -102,7 +103,7 @@
 - 业务端点默认要求认证、健康检查显式匿名是对外契约承诺；认证与鉴权由平台治理模块提供，管道不放占位策略。认证账号模型、本地登录、令牌与 Cookie、强制改密与认证管道契约见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 - 跨域只认配置白名单；HSTS 只在生产启用；请求体上限走 Kestrel 配置。
 - 错误响应不含堆栈、内部异常消息或敏感字段；未预期异常统一映射为 500。
-- 限流的 429 与 `Retry-After` 先定契约，实现后置。
+- 登录端点按（来源 IP，归一化登录名）每分钟 10 次与来源 IP 每分钟 30 次限速，超限返回 429 ProblemDetails（`platform.too-many-attempts`）并带 `Retry-After`；账号级连续失败退避与本地凭据停用按 [ADR-0025](../adr/0025-authentication-and-sessions.md) 持久化。
 
 ## 代码约定
 

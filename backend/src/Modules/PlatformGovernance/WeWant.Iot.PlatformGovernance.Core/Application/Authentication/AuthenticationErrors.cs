@@ -10,6 +10,7 @@ public static class AuthenticationErrors
     public const string InvalidCredentials = "platform.invalid-credentials";
     public const string Unauthenticated = "platform.unauthenticated";
     public const string ValidationFailed = "platform.validation-failed";
+    public const string TooManyAttempts = "platform.too-many-attempts";
 
     public static Error InvalidCredentialsError() => new(
         ErrorType.Unauthorized,
@@ -26,4 +27,9 @@ public static class AuthenticationErrors
         ValidationFailed,
         "The request contains invalid fields.",
         errors);
+
+    public static Error TooManyAttemptsError() => new(
+        ErrorType.TooManyRequests,
+        TooManyAttempts,
+        "Too many login attempts. Retry after the indicated delay.");
 }

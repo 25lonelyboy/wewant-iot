@@ -20,6 +20,8 @@ internal static class PlatformGovernanceAuthenticationExtensions
         services.AddSingleton(provider => provider.GetRequiredService<PlatformAuthOptions>().Policy);
 
         services.AddSingleton<IRefreshTokenGenerator, RandomRefreshTokenGenerator>();
+        services.AddSingleton<IRefreshTokenProtector, AesGcmRefreshTokenProtector>();
+        services.AddSingleton<LoginRateLimiter>();
         services.AddSingleton<Es256AccessTokenService>();
         services.AddSingleton<IAccessTokenIssuer>(provider =>
             provider.GetRequiredService<Es256AccessTokenService>());

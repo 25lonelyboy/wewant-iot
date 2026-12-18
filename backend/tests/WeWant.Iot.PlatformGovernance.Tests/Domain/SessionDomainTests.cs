@@ -47,12 +47,66 @@ public sealed class SessionDomainTests
         Assert.True(token.IsUsableAt(Now.AddHours(8).AddTicks(-1)));
         Assert.False(token.IsUsableAt(Now.AddHours(8)));
 
-        token.MarkUsed(Now.AddMinutes(1), successorId);
+        token.MarkUsed(Now.AddMinutes(1), successorId, "protected-successor", TimeSpan.FromSeconds(30));
 
         Assert.Equal(Now.AddMinutes(1), token.UsedAt);
         Assert.Equal(successorId, token.SuccessorId);
         Assert.False(token.IsUsableAt(Now.AddMinutes(2)));
-        Assert.Throws<InvalidOperationException>(() => token.MarkUsed(Now.AddMinutes(2), successorId));
+        Assert.Throws<InvalidOperationException>(
+            () => token.MarkUsed(Now.AddMinutes(2), successorId, "protected-successor", TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public void RotationGraceWindowIsHalfOpenAndCanBeCleared()
+    {
+        var hash = new byte[RefreshTokenHash.HashBytes];
+        var token = RefreshToken.Create(Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000002"), Guid.Parse("00000000-0000-0000-0000-000000000003"), hash, Now, Now.AddHours(8));
+        var successorId = Guid.Parse("00000000-0000-0000-0000-000000000004");
+
+        Assert.False(token.HasUsableGraceAt(Now));
+
+        token.MarkUsed(Now.AddMinutes(1), successorId, "protected-successor", TimeSpan.FromSeconds(30));
+
+        Assert.Equal("protected-successor", token.GraceTokenCiphertext);
+        Assert.Equal(Now.AddMinutes(1).AddSeconds(30), token.GraceExpiresAt);
+        Assert.True(token.HasUsableGraceAt(Now.AddMinutes(1)));
+        Assert.True(token.HasUsableGraceAt(Now.AddMinutes(1).AddSeconds(30).AddTicks(-1)));
+        Assert.False(token.HasUsableGraceAt(Now.AddMinutes(1).AddSeconds(30)));
+
+        token.ClearGraceMaterial();
+
+        Assert.Null(token.GraceTokenCiphertext);
+        Assert.Null(token.GraceExpiresAt);
+        Assert.False(token.HasUsableGraceAt(Now.AddMinutes(1)));
+    }
+
+    [Fact]
+    public void RevokingTokenDropsGraceMaterial()
+    {
+        var hash = new byte[RefreshTokenHash.HashBytes];
+        var token = RefreshToken.Create(Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000002"), Guid.Parse("00000000-0000-0000-0000-000000000003"), hash, Now, Now.AddHours(8));
+        token.MarkUsed(Now.AddMinutes(1), Guid.Parse("00000000-0000-0000-0000-000000000004"), "protected-successor", TimeSpan.FromSeconds(30));
+
+        token.Revoke(Now.AddMinutes(1).AddSeconds(5));
+
+        Assert.Equal(Now.AddMinutes(1).AddSeconds(5), token.RevokedAt);
+        Assert.Null(token.GraceTokenCiphertext);
+        Assert.Null(token.GraceExpiresAt);
+        Assert.False(token.HasUsableGraceAt(Now.AddMinutes(1).AddSeconds(6)));
+    }
+
+    [Fact]
+    public void MarkUsedRejectsMissingGraceMaterialOrNonPositiveGrace()
+    {
+        var hash = new byte[RefreshTokenHash.HashBytes];
+        var token = RefreshToken.Create(Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000002"), Guid.Parse("00000000-0000-0000-0000-000000000003"), hash, Now, Now.AddHours(8));
+        var successorId = Guid.Parse("00000000-0000-0000-0000-000000000004");
+
+        Assert.Throws<ArgumentException>(
+            () => token.MarkUsed(Now, successorId, " ", TimeSpan.FromSeconds(30)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => token.MarkUsed(Now, successorId, "protected-successor", TimeSpan.Zero));
+        Assert.Null(token.UsedAt);
     }
 
     [Fact]
