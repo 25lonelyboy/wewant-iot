@@ -55,15 +55,15 @@
 |------|------|------|
 | `platform.unexpected` | 未预期异常，响应不含内部细节 | 500 |
 | `platform.unauthenticated` | 认证缺失、请求来源校验失败，或 access/refresh 令牌无效、过期、吊销、重放 | 401 |
-| `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、口令错误或账号停用 | 401 |
+| `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、登录密码错误或账号停用 | 401 |
 | `platform.too-many-attempts` | 登录尝试超过频率限制，带 `Retry-After` 指示等待时长 | 429 |
 | `platform.validation-failed` | 请求字段校验失败，带字段级 `errors` | 400 |
 | `platform.password-change-required` | 强制改密态访问受限端点 | 403 |
-| `platform.current-password-incorrect` | 改密时当前口令不正确 | 400 |
-| `platform.password-too-short` | 新口令短于 15 个 Unicode 码点 | 400 |
-| `platform.password-too-long` | 新口令长于 128 个 Unicode 码点 | 400 |
-| `platform.password-blocked` | 新口令命中弱口令表或账号、产品上下文词 | 400 |
-| `platform.password-unchanged` | 新口令与当前口令相同 | 400 |
+| `platform.current-password-incorrect` | 改密时当前登录密码不正确 | 400 |
+| `platform.password-too-short` | 新登录密码短于 15 个 Unicode 码点 | 400 |
+| `platform.password-too-long` | 新登录密码长于 128 个 Unicode 码点 | 400 |
+| `platform.password-blocked` | 新登录密码命中弱登录密码表或账号、产品上下文词 | 400 |
+| `platform.password-unchanged` | 新登录密码与当前登录密码相同 | 400 |
 
 ## 标识
 
@@ -78,7 +78,7 @@
 - 请求日志作用域固定携带 `traceId`、`tenantId`、`factoryId`、`method`、`path`；请求体、响应体与请求头不进日志。
 - 健康探针不进请求日志。控制台日志为 JSON、含作用域、时间戳用 UTC。
 - 未预期异常只在边界处理器记录一次，对外只给 500、稳定 `code` 与 `traceId`，不含堆栈或内部异常消息。
-- 密钥、口令、令牌与凭据字段永不进入日志与序列化输出。
+- 密钥、登录密码、令牌与凭据字段永不进入日志与序列化输出。
 
 ## 配置
 
@@ -99,7 +99,7 @@
 | `Platform:Auth:SigningKey` | 是 | 当前 ES256（P-256）私钥，PEM 或 Base64 PKCS#8，经环境变量或部署密钥注入 |
 | `Platform:Auth:RetiredSigningKeys` | 否 | 已轮换旧密钥公钥映射，子键为密钥标识 |
 | `Platform:Auth:BootstrapAdmin:Username` | 空库首次启动时是 | 引导管理员登录名 |
-| `Platform:Auth:BootstrapAdmin:Password` | 空库首次启动时是 | 引导管理员初始口令，不进入日志 |
+| `Platform:Auth:BootstrapAdmin:Password` | 空库首次启动时是 | 引导管理员初始登录密码，不进入日志 |
 | `Platform:Auth:BootstrapAdmin:DisplayName` | 否 | 引导管理员显示名，缺省用登录名 |
 
 站点身份默认值与校验以 `WeWant.Iot.Framework.Platform` 为准；持久化配置见 [database.md](database.md)，认证配置见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。站点级真实值由部署配置或密钥管理承载，仓库内不留占位值、不提交密钥。

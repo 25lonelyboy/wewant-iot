@@ -3,7 +3,7 @@ using System.Text;
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 
 /// <summary>
-/// 口令文本处理：NFC 规范化、码点计数与弱口令比对用的紧凑形式。
+/// 登录密码文本处理：NFC 规范化、码点计数与弱登录密码比对用的紧凑形式。
 /// </summary>
 public static class PasswordText
 {

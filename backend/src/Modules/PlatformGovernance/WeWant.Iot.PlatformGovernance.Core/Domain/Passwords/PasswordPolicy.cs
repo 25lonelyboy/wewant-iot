@@ -1,7 +1,7 @@
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 
 /// <summary>
-/// 单因子口令策略：15–128 个 Unicode 码点、NFC 规范化、整口令拦截离线弱口令表与上下文词；
+/// 单因子登录密码策略：15–128 个 Unicode 码点、NFC 规范化、完整登录密码拦截离线弱登录密码表与上下文词；
 /// 不强制组合规则与周期改密。
 /// </summary>
 public sealed class PasswordPolicy(WeakPasswordBlocklist blocklist)
@@ -12,14 +12,14 @@ public sealed class PasswordPolicy(WeakPasswordBlocklist blocklist)
     private static readonly string[] ProductContextWords = ["wewant", "wewantiot"];
 
     /// <summary>
-    /// 账号口令的唯一评估入口：固定产品词与登录名一起作为上下文拦截词，改密时另带上当前口令用于相同判断。
+    /// 账号登录密码的唯一评估入口：固定产品词与登录名一起作为上下文拦截词，改密时另带上当前登录密码用于相同判断。
     /// </summary>
     public PasswordPolicyResult EvaluateForAccount(string password, string username, string? currentPassword = null) =>
         this.Evaluate(password, ProductContextWords.Append(username), currentPassword);
 
     /// <summary>
-    /// 校验口令；上下文词由调用方提供，账号场景应使用 <see cref="EvaluateForAccount"/> 带上登录名与产品词，
-    /// 改密时传入当前口令以拒绝相同口令。
+    /// 校验登录密码；上下文词由调用方提供，账号场景应使用 <see cref="EvaluateForAccount"/> 带上登录名与产品词，
+    /// 改密时传入当前登录密码以拒绝相同登录密码。
     /// </summary>
     public PasswordPolicyResult Evaluate(
         string password,

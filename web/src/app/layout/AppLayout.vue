@@ -52,7 +52,7 @@ function handleAccountCommand(command: string | number | object): void {
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item command="change-password" data-testid="change-password-menu-item">
-              修改口令
+              修改登录密码
             </el-dropdown-item>
             <el-dropdown-item command="logout" data-testid="logout-button" :disabled="loggingOut">
               退出登录
