@@ -15,7 +15,7 @@ import type { paths } from './schema'
 
 const DEFAULT_TIMEOUT_MS = 10_000
 
-/** 与 openapi-fetch 的中间件同形；鉴权刷新、离线队列、幂等与重试只占槽位，不实现。 */
+/** 与 openapi-fetch 的中间件同形；鉴权由 createAuthMiddleware 提供，离线队列与幂等只占槽位，不实现。 */
 export type ApiMiddleware = Middleware
 
 /** 每次请求前取一次，包不感知头的具体格式；调用方已显式设置的同名头优先。 */
@@ -63,7 +63,9 @@ type ApiRequestMethod = <
 
 /**
  * 抛错语义的调用门面：成功直出资源本身，文本响应原样返回，失败抛四类错误之一。
- * 中间件按注册顺序执行 onRequest：内置头注入最先，调用方中间件随后；成功体由门面按 content-type 解析。
+ * 中间件按注册顺序执行 onRequest：内置头注入最先，调用方中间件随后；鉴权中间件由
+ * createAuthMiddleware 创建并经 use 注册在头注入之后，其 401 重试直接重发原请求，
+ * 不再次经过中间件链。成功体由门面按 content-type 解析。
  */
 export interface ApiClient {
   request: ApiRequestMethod
@@ -75,7 +77,7 @@ export interface ApiClient {
   HEAD: ApiMethod<'head'>
   PATCH: ApiMethod<'patch'>
   TRACE: ApiMethod<'trace'>
-  /** 注册中间件；后续鉴权刷新、离线队列、幂等与重试按调用顺序排在头注入之后。 */
+  /** 注册中间件；鉴权中间件与后续离线队列、幂等按调用顺序排在头注入之后。 */
   use: (...middleware: ApiMiddleware[]) => void
 }
 
