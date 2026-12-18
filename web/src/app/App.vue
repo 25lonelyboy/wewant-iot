@@ -6,11 +6,12 @@ import AppLayout from './layout/AppLayout.vue'
 
 const route = useRoute()
 const standalone = computed(() => route.meta.standalone === true)
+const hasRoute = computed(() => route.matched.length > 0)
 </script>
 
 <template>
   <RouterView v-if="standalone" />
-  <AppLayout v-else>
+  <AppLayout v-else-if="hasRoute">
     <RouterView />
   </AppLayout>
 </template>

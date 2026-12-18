@@ -56,7 +56,7 @@ apiClient.use(
 
 export { createLogoutBroadcast, createRefreshSerializer } from './auth-coordination'
 export type { LogoutBroadcast, RefreshSerializer } from './auth-coordination'
-export { problemCopy } from './problem-copy'
+export { problemCopy, problemCopyWithRetryAfter } from './problem-copy'
 export {
   ApiProblemError,
   NetworkError,

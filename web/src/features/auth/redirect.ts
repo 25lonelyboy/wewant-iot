@@ -7,9 +7,14 @@ export function safeRedirect(raw: unknown): string | null {
   try {
     const parsed = new URL(raw, INTERNAL_ORIGIN)
     if (parsed.origin !== INTERNAL_ORIGIN) return null
-    if (parsed.pathname === '/login') return null
+    const normalizedPath = parsed.pathname.toLowerCase().replace(/\/+$/, '') || '/'
+    if (normalizedPath === '/login') return null
     return raw
   } catch {
     return null
   }
+}
+
+export function resolveLoginTarget(raw: unknown): string | { name: 'home' } {
+  return safeRedirect(raw) ?? { name: 'home' }
 }

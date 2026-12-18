@@ -3,7 +3,7 @@ import type { Pinia } from 'pinia'
 import type { Router } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/auth-store'
-import { safeRedirect } from '@/features/auth/redirect'
+import { resolveLoginTarget } from '@/features/auth/redirect'
 import { configureAuthSession, createLogoutBroadcast, createRefreshSerializer } from '@/shared/http'
 
 interface AuthSessionDeps {
@@ -35,9 +35,7 @@ export function installAuthSession({ pinia, queryClient, router }: AuthSessionDe
   const logoutCurrentTab = async (): Promise<void> => {
     await auth.logout()
     logoutBroadcast.broadcast()
-    queryClient.clear()
-    if (router.currentRoute.value.name === 'login') return
-    await router.replace({ name: 'login' })
+    await clearAndRedirect()
   }
   activeLogout = logoutCurrentTab
 
@@ -55,12 +53,11 @@ export function installAuthSession({ pinia, queryClient, router }: AuthSessionDe
     void clearAndRedirect(router.currentRoute.value.fullPath)
   })
 
-  router.beforeEach(async (to) => {
+  const removeGuard = router.beforeEach(async (to) => {
     const authenticated = await auth.ensureSession()
     if (to.meta.public) {
       if (to.name === 'login' && authenticated) {
-        const target = safeRedirect(to.query.redirect)
-        return target ?? { name: 'home' }
+        return resolveLoginTarget(to.query.redirect)
       }
       return true
     }
@@ -72,6 +69,7 @@ export function installAuthSession({ pinia, queryClient, router }: AuthSessionDe
 
   return {
     dispose() {
+      removeGuard()
       unsubscribe()
       logoutBroadcast.close()
       configureAuthSession(undefined)

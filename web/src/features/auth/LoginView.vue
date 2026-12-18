@@ -7,7 +7,7 @@ import { createLogger } from '@/shared/logging'
 
 import { useAuthStore } from './auth-store'
 import { loginErrorMessage } from './login-error'
-import { safeRedirect } from './redirect'
+import { resolveLoginTarget } from './redirect'
 
 const logger = createLogger('auth.login')
 
@@ -28,8 +28,7 @@ async function handleSubmit(): Promise<void> {
   try {
     const grant = await auth.login(username.value, password.value)
     logger.info('auth.login.succeeded', { accountId: grant.account.id })
-    const target = safeRedirect(route.query.redirect)
-    await router.replace(target ?? { name: 'home' })
+    await router.replace(resolveLoginTarget(route.query.redirect))
   } catch (error) {
     logger.warn('auth.login.failed', {
       code: error instanceof ApiProblemError ? error.code : error instanceof Error ? error.name : 'unknown',

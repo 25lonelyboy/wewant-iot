@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { problemCopy } from '../problem-copy'
+import { problemCopy, problemCopyWithRetryAfter } from '../problem-copy'
 
 describe('problemCopy', () => {
   it.each([
@@ -22,5 +22,17 @@ describe('problemCopy', () => {
   it('falls back for unregistered or prototype-like codes', () => {
     expect(problemCopy('platform.unknown')).toBe('操作失败，请稍后重试')
     expect(problemCopy('toString')).toBe('操作失败，请稍后重试')
+  })
+
+  it('adds the Retry-After delay to throttling copy only when present', () => {
+    expect(problemCopyWithRetryAfter('platform.too-many-attempts', 45)).toBe(
+      '尝试太频繁，请在 45 秒后重试',
+    )
+    expect(problemCopyWithRetryAfter('platform.too-many-attempts')).toBe(
+      '尝试太频繁，请稍后再试',
+    )
+    expect(problemCopyWithRetryAfter('platform.invalid-credentials', 45)).toBe(
+      '登录名或口令不正确',
+    )
   })
 })

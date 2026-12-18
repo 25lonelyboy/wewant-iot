@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 
 import { createLogger, serializeError } from '@/shared/logging'
 
@@ -11,10 +11,10 @@ const logger = createLogger('auth.session')
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
   const account = ref<CurrentAccount | null>(null)
-  const authenticated = computed(() => accessToken.value !== null && account.value !== null)
 
   let restoreAttempted = false
   let inflightRefresh: Promise<boolean> | null = null
+  let sessionEpoch = 0
 
   function applyGrant(grant: SessionGrant): void {
     accessToken.value = grant.accessToken
@@ -28,17 +28,22 @@ export const useAuthStore = defineStore('auth', () => {
 
   function renewSession(): Promise<boolean> {
     if (!inflightRefresh) {
-      inflightRefresh = (async () => {
+      const epoch = sessionEpoch
+      const attempt = (async (): Promise<boolean> => {
         try {
-          applyGrant(await refreshSessionRequest())
+          const grant = await refreshSessionRequest()
+          if (epoch !== sessionEpoch) return accessToken.value !== null
+          applyGrant(grant)
           return true
         } catch {
-          clearSession()
+          if (epoch === sessionEpoch) clearSession()
           return false
-        } finally {
-          inflightRefresh = null
         }
       })()
+      inflightRefresh = attempt
+      void attempt.then(() => {
+        if (inflightRefresh === attempt) inflightRefresh = null
+      })
     }
     return inflightRefresh
   }
@@ -53,26 +58,27 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(username: string, password: string): Promise<SessionGrant> {
     const grant = await loginRequest(username, password)
+    sessionEpoch += 1
+    inflightRefresh = null
     applyGrant(grant)
     restoreAttempted = true
     return grant
   }
 
   async function logout(): Promise<void> {
+    sessionEpoch += 1
+    inflightRefresh = null
+    clearSession()
     try {
       await logoutRequest()
     } catch (error) {
       logger.warn('auth.logout.failed', { error: serializeError(error) })
-    } finally {
-      clearSession()
     }
   }
 
   return {
     accessToken,
     account,
-    authenticated,
-    applyGrant,
     clearSession,
     renewSession,
     ensureSession,

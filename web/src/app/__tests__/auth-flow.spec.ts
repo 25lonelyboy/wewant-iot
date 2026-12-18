@@ -247,8 +247,8 @@ describe('web authentication flow', () => {
     },
   )
 
-  it('rejects protocol-relative and external redirect targets after login', async () => {
-    for (const target of ['//evil.example/path', 'https://evil.example/path']) {
+  it('rejects protocol-relative, external and login-page redirect targets after login', async () => {
+    for (const target of ['//evil.example/path', 'https://evil.example/path', '/login/']) {
       const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
         const request = input as Request
         const pathname = new URL(request.url).pathname
@@ -342,6 +342,7 @@ describe('web authentication flow', () => {
     await vi.waitFor(() => {
       expect(requestsTo(fetchMock, '/api/v1/auth/refresh')).toHaveLength(1)
     })
+    expect(root.querySelector('nav')).toBeNull()
     expect(root.querySelector('[data-testid="system-status"]')).toBeNull()
     expect(root.querySelector('[data-testid="login-page"]')).toBeNull()
 
@@ -358,7 +359,7 @@ describe('web authentication flow', () => {
     )
   })
 
-  it('refreshes once on a business 401 and retries the original request', async () => {
+  it('recovers from a business 401 by refreshing and retrying the original request once', async () => {
     let refreshCount = 0
     const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
       const request = input as Request
