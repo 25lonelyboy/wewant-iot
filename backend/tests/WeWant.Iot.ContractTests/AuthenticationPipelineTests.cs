@@ -73,6 +73,61 @@ public sealed class AuthenticationPipelineTests
     }
 
     [Fact]
+    public async Task PasswordChangeRequiredTokenIsForbiddenOutsideAllowListedEndpoints()
+    {
+        await using var host = await ContractTestHost.StartAsync();
+        var request = new HttpRequestMessage(HttpMethod.Get, ProbeEndpoints.ProtectedRoute);
+        request.Headers.TryAddWithoutValidation(
+            "Authorization",
+            $"Bearer {TestAccessTokenAuthenticator.PasswordChangeRequiredToken}");
+
+        using var response = await host.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
+        Assert.Contains("no-store", response.Headers.CacheControl?.ToString(), StringComparison.OrdinalIgnoreCase);
+        var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(403, root.GetProperty("status").GetInt32());
+        Assert.Equal("Forbidden", root.GetProperty("title").GetString());
+        Assert.Equal("platform.password-change-required", root.GetProperty("code").GetString());
+        Assert.Matches("^[0-9a-f]{32}$", root.GetProperty("traceId").GetString()!);
+    }
+
+    [Fact]
+    public async Task PasswordChangeRequiredTokenReachesAllowListedEndpoint()
+    {
+        await using var host = await ContractTestHost.StartAsync();
+        var request = new HttpRequestMessage(HttpMethod.Get, ProbeEndpoints.PasswordChangeAllowedRoute);
+        request.Headers.TryAddWithoutValidation(
+            "Authorization",
+            $"Bearer {TestAccessTokenAuthenticator.PasswordChangeRequiredToken}");
+
+        using var response = await host.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(
+            "\"scope\":\"password-change-allowed\"",
+            await response.Content.ReadAsStringAsync(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PasswordChangeRequiredTokenIsForbiddenByExplicitDefaultPolicy()
+    {
+        await using var host = await ContractTestHost.StartAsync();
+        var request = new HttpRequestMessage(HttpMethod.Get, ProbeEndpoints.DefaultPolicyRoute);
+        request.Headers.TryAddWithoutValidation(
+            "Authorization",
+            $"Bearer {TestAccessTokenAuthenticator.PasswordChangeRequiredToken}");
+
+        using var response = await host.Client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("platform.password-change-required", root.GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task ExplicitAnonymousEndpointIsReachableWithoutToken()
     {
         await using var host = await ContractTestHost.StartAsync();

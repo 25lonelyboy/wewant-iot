@@ -148,6 +148,16 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
             me.GetProperty("security").EnumerateArray(),
             requirement => requirement.TryGetProperty("bearerAuth", out _));
 
+        var passwordChanges = root.GetProperty("paths").GetProperty("/api/v1/auth/password-changes").GetProperty("post");
+        Assert.Equal("postApiV1AuthPasswordChanges", passwordChanges.GetProperty("operationId").GetString());
+        Assert.Contains(
+            passwordChanges.GetProperty("security").EnumerateArray(),
+            requirement => requirement.TryGetProperty("bearerAuth", out _));
+        Assert.Equal(
+            "#/components/schemas/SessionGrant",
+            passwordChanges.GetProperty("responses").GetProperty("200").GetProperty("content")
+                .GetProperty("application/json").GetProperty("schema").GetProperty("$ref").GetString());
+
         var login = root.GetProperty("paths").GetProperty("/api/v1/auth/login").GetProperty("post");
         Assert.Equal(
             "#/components/schemas/SessionGrant",

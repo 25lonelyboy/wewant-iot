@@ -51,7 +51,7 @@
 
 ## 契约与类型
 
-- 请求/响应与错误类型来自 `packages/api-client` 由 `backend/openapi/v1.json` 生成的契约，不手写第二套 DTO；`ProblemDetails` 中 `code` 与 `traceId` 是稳定依赖，业务分支只依赖这两项。
+- 请求/响应与错误类型来自 `packages/api-client` 由 `backend/openapi/v1.json` 生成的契约，不手写第二套 DTO；`ProblemDetails` 中 `code` 与 `traceId` 是稳定依赖，业务分支只依赖这两项。稳定错误码的中文文案集中在 `src/shared/http/problem-copy.ts` 的 `problemCopy(code)`，新增错误码与后端规约错误码表同步登记，页面与功能层不散落映射。
 - 时刻用 UTC、毫秒精度、`Z` 结尾的 ISO 8601 字符串；显示经共享时间工具按工厂时区格式化。标识与时间口径见 ADR-0020。
 - Web 与 UniApp 不共享 UI 组件，共享的是契约类型与生成客户端（ADR-0015、ADR-0024）；两端各自装配 `@wewant/api-client`，不复制传输与错误模型。
 - 后端契约变更时，在同一个 PR 内更新功能 API 层、类型与回归用例；跨功能复用类型时上移到共享层，不在功能之间互相导入。

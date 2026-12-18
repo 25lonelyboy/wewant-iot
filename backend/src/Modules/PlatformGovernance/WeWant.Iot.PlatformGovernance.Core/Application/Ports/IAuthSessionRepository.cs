@@ -9,5 +9,10 @@ public interface IAuthSessionRepository
 {
     Task<AuthSession?> FindByIdAsync(Guid tenantId, Guid sessionId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<AuthSession>> ListByAccountIdAsync(
+        Guid tenantId,
+        Guid accountId,
+        CancellationToken cancellationToken);
+
     void Add(AuthSession session);
 }

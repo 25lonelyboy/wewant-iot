@@ -12,8 +12,8 @@ using WeWant.Iot.PlatformGovernance.Infrastructure.Api.Contracts;
 namespace WeWant.Iot.PlatformGovernance.Infrastructure.Api;
 
 /// <summary>
-/// <c>/api/v1/auth</c> 协议命名空间端点：登录、refresh 轮换、幂等登出与当前账号；
-/// 所有响应带 <c>Cache-Control: no-store</c>，登录、刷新、登出显式匿名，当前账号要求 Bearer（ADR-0025）。
+/// <c>/api/v1/auth</c> 协议命名空间端点：登录、refresh 轮换、幂等登出、当前账号与自助改密；
+/// 所有响应带 <c>Cache-Control: no-store</c>，登录、刷新、登出显式匿名，当前账号与改密要求 Bearer（ADR-0025）。
 /// </summary>
 public static class AuthEndpoints
 {
@@ -32,11 +32,17 @@ public static class AuthEndpoints
             .Produces<SessionGrant>(StatusCodes.Status200OK);
         group.MapPost("/logout", LogoutAsync)
             .AllowAnonymous()
+            .AllowDuringPasswordChange()
             .WithTags("auth")
             .Produces(StatusCodes.Status204NoContent);
         group.MapGet("/me", MeAsync)
+            .AllowDuringPasswordChange()
             .WithTags("auth")
             .Produces<CurrentAccount>(StatusCodes.Status200OK);
+        group.MapPost("/password-changes", ChangePasswordAsync)
+            .AllowDuringPasswordChange()
+            .WithTags("auth")
+            .Produces<SessionGrant>(StatusCodes.Status200OK);
     }
 
     private static async Task<IResult> LoginAsync(
@@ -144,6 +150,37 @@ public static class AuthEndpoints
         }
 
         return Results.Ok(AuthContractMapper.ToCurrentAccount(result.Value));
+    }
+
+    private static async Task<IResult> ChangePasswordAsync(
+        ChangePasswordRequest request,
+        HttpContext http,
+        AuthenticationService authentication,
+        PlatformOptions platform,
+        AuthTokenPolicy policy,
+        CancellationToken cancellationToken)
+    {
+        NoStore(http);
+        var principal = PlatformAuthentication.ReadPrincipal(http.User);
+        if (principal is null || principal.TenantId != platform.TenantId)
+        {
+            return Problem(http, AuthenticationErrors.UnauthenticatedError());
+        }
+
+        var result = await authentication.ChangePasswordAsync(
+            platform.TenantId,
+            principal.AccountId,
+            principal.SessionId,
+            request.CurrentPassword,
+            request.NewPassword,
+            cancellationToken);
+        if (result.IsFailure)
+        {
+            return Problem(http, result.Error!);
+        }
+
+        AuthCookie.Write(http, result.Value.RefreshToken, policy.RefreshTokenIdleLifetime);
+        return Results.Ok(AuthContractMapper.ToSessionGrant(result.Value));
     }
 
     private static void NoStore(HttpContext http) => http.Response.Headers.CacheControl = "no-store";

@@ -58,6 +58,12 @@
 | `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、口令错误或账号停用 | 401 |
 | `platform.too-many-attempts` | 登录尝试超过频率限制，带 `Retry-After` 指示等待时长 | 429 |
 | `platform.validation-failed` | 请求字段校验失败，带字段级 `errors` | 400 |
+| `platform.password-change-required` | 强制改密态访问受限端点 | 403 |
+| `platform.current-password-incorrect` | 改密时当前口令不正确 | 400 |
+| `platform.password-too-short` | 新口令短于 15 个 Unicode 码点 | 400 |
+| `platform.password-too-long` | 新口令长于 128 个 Unicode 码点 | 400 |
+| `platform.password-blocked` | 新口令命中弱口令表或账号、产品上下文词 | 400 |
+| `platform.password-unchanged` | 新口令与当前口令相同 | 400 |
 
 ## 标识
 

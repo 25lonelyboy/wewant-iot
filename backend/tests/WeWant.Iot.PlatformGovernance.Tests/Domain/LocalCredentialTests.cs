@@ -100,6 +100,19 @@ public sealed class LocalCredentialTests
         Assert.Equal(Now.AddHours(100), credential.DisabledAt);
     }
 
+    [Fact]
+    public void ChangingPasswordUpdatesHashTimestampAndClearsMustChange()
+    {
+        var credential = CreateCredential();
+        var changedAt = Now.AddMinutes(5);
+
+        credential.ChangePassword("new-password-hash", changedAt);
+
+        Assert.Equal("new-password-hash", credential.PasswordHash);
+        Assert.Equal(changedAt, credential.PasswordChangedAt);
+        Assert.False(credential.MustChangePassword);
+    }
+
     private static LocalCredential CreateCredential() =>
         LocalCredential.CreateBootstrap(AccountId, TenantId, "stored-hash", Now);
 }

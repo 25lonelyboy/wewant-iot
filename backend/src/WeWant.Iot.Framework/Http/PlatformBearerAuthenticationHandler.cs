@@ -66,4 +66,17 @@ internal sealed class PlatformBearerAuthenticationHandler(
             this.Context);
         await Results.Problem(problem).ExecuteAsync(this.Context);
     }
+
+    protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)
+    {
+        // 权限切片注册 platform.forbidden 前，当前唯一授权拒绝原因是强制改密态。
+        this.Context.Response.Headers.CacheControl = "no-store";
+        var problem = ErrorMapper.ToProblemDetails(
+            new Error(
+                ErrorType.Forbidden,
+                PlatformAuthentication.PasswordChangeRequiredErrorCode,
+                "The account must change its password before accessing this resource."),
+            this.Context);
+        await Results.Problem(problem).ExecuteAsync(this.Context);
+    }
 }

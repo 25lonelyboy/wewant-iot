@@ -9,6 +9,7 @@ public static class PlatformAuthentication
 {
     public const string Scheme = "PlatformBearer";
     public const string UnauthenticatedErrorCode = "platform.unauthenticated";
+    public const string PasswordChangeRequiredErrorCode = "platform.password-change-required";
     public const string AccountIdClaim = "sub";
     public const string TenantIdClaim = "tenant_id";
     public const string SessionIdClaim = "session_id";

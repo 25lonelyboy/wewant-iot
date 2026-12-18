@@ -22,8 +22,6 @@ public sealed class BootstrapAdminService(
     PasswordPolicy passwordPolicy,
     TimeProvider timeProvider)
 {
-    private static readonly string[] ProductContextWords = ["wewant", "wewantiot"];
-
     public async Task<BootstrapAdminResult> EnsureCreatedAsync(
         BootstrapAdminCommand command,
         CancellationToken cancellationToken)
@@ -48,9 +46,7 @@ public sealed class BootstrapAdminService(
             return BootstrapAdminResult.Invalid("password-missing");
         }
 
-        var policy = passwordPolicy.Evaluate(
-            command.Password,
-            ProductContextWords.Append(username));
+        var policy = passwordPolicy.EvaluateForAccount(command.Password, username);
         if (!policy.IsValid)
         {
             return BootstrapAdminResult.Invalid(policy.Violation switch
@@ -58,6 +54,7 @@ public sealed class BootstrapAdminService(
                 PasswordPolicyViolation.TooShort => "password-too-short",
                 PasswordPolicyViolation.TooLong => "password-too-long",
                 PasswordPolicyViolation.Blocked => "password-blocked",
+                PasswordPolicyViolation.Unchanged => "password-unchanged",
                 _ => throw new ArgumentOutOfRangeException(
                     nameof(policy),
                     policy.Violation,

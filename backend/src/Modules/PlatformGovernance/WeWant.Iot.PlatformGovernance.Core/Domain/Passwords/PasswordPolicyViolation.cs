@@ -8,4 +8,5 @@ public enum PasswordPolicyViolation
     TooShort,
     TooLong,
     Blocked,
+    Unchanged,
 }
