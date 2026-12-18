@@ -21,3 +21,11 @@ const fallbackProblemCopy = '操作失败，请稍后重试'
 export function problemCopy(code: string): string {
   return problemCopyByCode.get(code) ?? fallbackProblemCopy
 }
+
+/** 429 限流文案：存在 Retry-After 秒数时展示等待时间，其余错误码回落到稳定文案。 */
+export function problemCopyWithRetryAfter(code: string, retryAfterSeconds?: number): string {
+  if (code === 'platform.too-many-attempts' && retryAfterSeconds !== undefined) {
+    return `尝试太频繁，请在 ${retryAfterSeconds} 秒后重试`
+  }
+  return problemCopy(code)
+}

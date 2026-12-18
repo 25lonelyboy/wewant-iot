@@ -150,7 +150,11 @@ async function execute<T>(
     if (!response.ok) {
       const problem = readProblem(response, error)
       throw problem
-        ? new ApiProblemError(response.status, problem)
+        ? new ApiProblemError(
+            response.status,
+            problem,
+            parseRetryAfterSeconds(response.headers.get('retry-after')),
+          )
         : new UnexpectedResponseError(response.status)
     }
     return parseSuccessBody(response, data) as T
@@ -200,6 +204,14 @@ function readProblem(response: Response, error: unknown): ProblemDetails | null 
   if (!contentType.includes('json') || !isRecord(error)) return null
   if (typeof error.code !== 'string' || typeof error.traceId !== 'string') return null
   return error as unknown as ProblemDetails
+}
+
+function parseRetryAfterSeconds(value: string | null): number | undefined {
+  if (value === null) return undefined
+  const trimmed = value.trim()
+  if (!/^\d+$/.test(trimmed)) return undefined
+  const seconds = Number(trimmed)
+  return Number.isSafeInteger(seconds) ? seconds : undefined
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

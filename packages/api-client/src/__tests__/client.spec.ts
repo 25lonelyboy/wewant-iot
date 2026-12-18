@@ -119,6 +119,30 @@ describe('createApiClient', () => {
     expect(problem.traceId).toBe('4bf92f3577b34da6a3ce929d0e0e4736')
   })
 
+  it('carries the Retry-After delay in seconds on ProblemDetails errors', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          type: 'about:blank',
+          title: 'Too Many Requests',
+          status: 429,
+          code: 'platform.too-many-attempts',
+          traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+        }),
+        {
+          status: 429,
+          headers: { 'content-type': 'application/problem+json', 'retry-after': '30' },
+        },
+      ),
+    )
+    const client = createApiClient({ baseUrl, fetch: fetchMock })
+
+    const error = await client.GET('/health/ready').catch((reason: unknown) => reason)
+
+    expect(error).toBeInstanceOf(ApiProblemError)
+    expect((error as ApiProblemError).retryAfterSeconds).toBe(30)
+  })
+
   it('keeps the HTTP status for non-ProblemDetails failure responses', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(textResponse('Unhealthy', 503))
     const client = createApiClient({ baseUrl, fetch: fetchMock })

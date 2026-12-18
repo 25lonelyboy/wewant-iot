@@ -1,4 +1,10 @@
-import { createApiClient } from '@wewant/api-client'
+import { createApiClient, createAuthMiddleware } from '@wewant/api-client'
+import type {
+  AccessTokenProvider,
+  AuthCoordination,
+  AuthLogoutHandler,
+  AuthRefreshHandler,
+} from '@wewant/api-client'
 
 import { apiBaseUrl } from '@/shared/config/env'
 import { getTraceHeaders } from '@/shared/logging/trace-context'
@@ -14,7 +20,43 @@ export const apiClient = createApiClient({
   getHeaders: getTraceHeaders,
 })
 
-export { problemCopy } from './problem-copy'
+/** 应用层注入的会话绑定；中间件创建一次，委托到当前应用的令牌、刷新与登出实现。 */
+export interface AuthSessionBinding {
+  getAccessToken: AccessTokenProvider
+  refresh: AuthRefreshHandler
+  onLogout: AuthLogoutHandler
+  coordination?: AuthCoordination
+}
+
+let authBinding: AuthSessionBinding | undefined
+
+/** 装配或清除当前应用的会话绑定；每个应用壳在挂载前设置、卸载时清除。 */
+export function configureAuthSession(binding: AuthSessionBinding | undefined): void {
+  authBinding = binding
+}
+
+apiClient.use(
+  createAuthMiddleware({
+    getAccessToken: () => authBinding?.getAccessToken() ?? null,
+    refresh: async () => (authBinding ? authBinding.refresh() : false),
+    onLogout: async () => {
+      await authBinding?.onLogout()
+    },
+    coordination: {
+      serializeRefresh: (task) => {
+        const serializer = authBinding?.coordination?.serializeRefresh
+        return serializer ? serializer(task) : task()
+      },
+      broadcastLogout: async () => {
+        await authBinding?.coordination?.broadcastLogout?.()
+      },
+    },
+  }),
+)
+
+export { createLogoutBroadcast, createRefreshSerializer } from './auth-coordination'
+export type { LogoutBroadcast, RefreshSerializer } from './auth-coordination'
+export { problemCopy, problemCopyWithRetryAfter } from './problem-copy'
 export {
   ApiProblemError,
   NetworkError,

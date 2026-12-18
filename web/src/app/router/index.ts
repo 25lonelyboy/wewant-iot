@@ -1,12 +1,20 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouterHistory } from 'vue-router'
 
+import LoginView from '@/features/auth/LoginView.vue'
 import SystemStatusView from '@/features/system-status/SystemStatusView.vue'
 import { createLogger, serializeError } from '@/shared/logging'
 
 import HomeView from '../pages/HomeView.vue'
 import NotFoundView from '../pages/NotFoundView.vue'
 import RouteErrorView from '../pages/RouteErrorView.vue'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean
+    standalone?: boolean
+  }
+}
 
 const logger = createLogger('app.router')
 
@@ -16,6 +24,12 @@ export function createAppRouter(
   const router = createRouter({
     history,
     routes: [
+      {
+        path: '/login',
+        name: 'login',
+        component: LoginView,
+        meta: { public: true, standalone: true },
+      },
       { path: '/', name: 'home', component: HomeView },
       { path: '/system-status', name: 'system-status', component: SystemStatusView },
       { path: '/route-error', name: 'route-error', component: RouteErrorView },

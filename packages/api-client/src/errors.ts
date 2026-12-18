@@ -11,8 +11,10 @@ export class ApiProblemError extends Error {
   readonly title?: string
   readonly detail?: string
   readonly errors?: Record<string, string[]>
+  /** 429 响应 `Retry-After` 的等待秒数；缺失或非法时为 undefined。 */
+  readonly retryAfterSeconds?: number
 
-  constructor(status: number, problem: ProblemDetails) {
+  constructor(status: number, problem: ProblemDetails, retryAfterSeconds?: number) {
     super(problem.detail ?? problem.title ?? `HTTP ${status}`)
     this.name = 'ApiProblemError'
     this.status = status
@@ -21,6 +23,7 @@ export class ApiProblemError extends Error {
     this.title = problem.title
     this.detail = problem.detail
     this.errors = problem.errors
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 

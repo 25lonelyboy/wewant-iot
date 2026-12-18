@@ -27,6 +27,43 @@ function createConsoleOutput() {
 }
 
 async function mountShell(router: Router = createAppRouter(createMemoryHistory())) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockImplementation((input) => {
+      const pathname = new URL((input as Request).url).pathname
+      if (pathname === '/api/v1/auth/refresh') {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              accessToken: 'token-1',
+              tokenType: 'Bearer',
+              accessTokenExpiresAt: '2026-12-18T00:15:00.000Z',
+              account: {
+                id: '018f5a00-0000-7000-8000-000000000001',
+                username: 'operator',
+                displayName: '操作员甲',
+                status: 'active',
+                passwordChangeRequired: false,
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        )
+      }
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            type: 'about:blank',
+            title: 'Not Found',
+            status: 404,
+            code: 'platform.not-found',
+            traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+          }),
+          { status: 404, headers: { 'content-type': 'application/problem+json' } },
+        ),
+      )
+    }),
+  )
   const { app } = createAppShell(router)
   const root = document.createElement('div')
   document.body.append(root)
@@ -43,6 +80,7 @@ afterEach(() => {
   for (const cleanup of cleanups) cleanup()
   cleanups = []
   setLogSink(undefined)
+  vi.unstubAllGlobals()
 })
 
 describe('global error handling', () => {
