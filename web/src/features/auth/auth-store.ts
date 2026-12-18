@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { createLogger, serializeError } from '@/shared/logging'
 
-import { loginRequest, logoutRequest, refreshSessionRequest } from './api'
+import { changePasswordRequest, loginRequest, logoutRequest, refreshSessionRequest } from './api'
 import type { CurrentAccount, SessionGrant } from './api'
 
 const logger = createLogger('auth.session')
@@ -11,6 +11,7 @@ const logger = createLogger('auth.session')
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
   const account = ref<CurrentAccount | null>(null)
+  const passwordChangeRequired = computed(() => account.value?.passwordChangeRequired === true)
 
   let restoreAttempted = false
   let inflightRefresh: Promise<boolean> | null = null
@@ -19,6 +20,13 @@ export const useAuthStore = defineStore('auth', () => {
   function applyGrant(grant: SessionGrant): void {
     accessToken.value = grant.accessToken
     account.value = grant.account
+  }
+
+  function adoptGrant(grant: SessionGrant): void {
+    sessionEpoch += 1
+    inflightRefresh = null
+    applyGrant(grant)
+    restoreAttempted = true
   }
 
   function clearSession(): void {
@@ -58,10 +66,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(username: string, password: string): Promise<SessionGrant> {
     const grant = await loginRequest(username, password)
-    sessionEpoch += 1
-    inflightRefresh = null
-    applyGrant(grant)
-    restoreAttempted = true
+    adoptGrant(grant)
     return grant
   }
 
@@ -76,13 +81,24 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
+  async function changePassword(
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<SessionGrant> {
+    const grant = await changePasswordRequest(currentPassword, newPassword)
+    adoptGrant(grant)
+    return grant
+  }
+
   return {
     accessToken,
     account,
+    passwordChangeRequired,
     clearSession,
     renewSession,
     ensureSession,
     login,
     logout,
+    changePassword,
   }
 })

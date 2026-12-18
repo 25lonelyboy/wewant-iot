@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/auth-store'
 
 import { logoutActiveSession } from '../auth-session'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const displayName = computed(() => auth.account?.displayName ?? auth.account?.username ?? '')
 const loggingOut = ref(false)
 
@@ -19,6 +21,15 @@ async function handleLogout(): Promise<void> {
     loggingOut.value = false
   }
 }
+
+function handleAccountCommand(command: string | number | object): void {
+  if (command === 'change-password') {
+    if (route.name === 'change-password') return
+    void router.push({ name: 'change-password', query: { redirect: route.fullPath } })
+    return
+  }
+  if (command === 'logout') void handleLogout()
+}
 </script>
 
 <template>
@@ -28,16 +39,27 @@ async function handleLogout(): Promise<void> {
       <nav class="app-nav" aria-label="主导航">
         <RouterLink to="/">首页</RouterLink>
       </nav>
-      <span class="app-account" data-testid="account-display-name">{{ displayName }}</span>
-      <el-button
-        size="small"
-        data-testid="logout-button"
-        :loading="loggingOut"
-        :disabled="loggingOut"
-        @click="handleLogout"
+      <el-dropdown
+        class="app-account-menu"
+        trigger="click"
+        :teleported="false"
+        @command="handleAccountCommand"
       >
-        退出登录
-      </el-button>
+        <button class="app-account-trigger" type="button" data-testid="account-menu-trigger">
+          <span data-testid="account-display-name">{{ displayName }}</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="change-password" data-testid="change-password-menu-item">
+              修改口令
+            </el-dropdown-item>
+            <el-dropdown-item command="logout" data-testid="logout-button" :disabled="loggingOut">
+              退出登录
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </el-header>
     <el-main>
       <slot />
@@ -73,7 +95,19 @@ async function handleLogout(): Promise<void> {
   color: var(--el-color-primary);
 }
 
-.app-account {
+.app-account-menu {
   margin-left: auto;
+}
+
+.app-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
 }
 </style>
