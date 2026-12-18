@@ -1,5 +1,24 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+
+import { useAuthStore } from '@/features/auth/auth-store'
+
+import { logoutActiveSession } from '../auth-session'
+
+const auth = useAuthStore()
+const displayName = computed(() => auth.account?.displayName ?? auth.account?.username ?? '')
+const loggingOut = ref(false)
+
+async function handleLogout(): Promise<void> {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  try {
+    await logoutActiveSession()
+  } finally {
+    loggingOut.value = false
+  }
+}
 </script>
 
 <template>
@@ -9,6 +28,16 @@ import { RouterLink } from 'vue-router'
       <nav class="app-nav" aria-label="主导航">
         <RouterLink to="/">首页</RouterLink>
       </nav>
+      <span class="app-account" data-testid="account-display-name">{{ displayName }}</span>
+      <el-button
+        size="small"
+        data-testid="logout-button"
+        :loading="loggingOut"
+        :disabled="loggingOut"
+        @click="handleLogout"
+      >
+        退出登录
+      </el-button>
     </el-header>
     <el-main>
       <slot />
@@ -42,5 +71,9 @@ import { RouterLink } from 'vue-router'
 
 .app-nav a.router-link-active {
   color: var(--el-color-primary);
+}
+
+.app-account {
+  margin-left: auto;
 }
 </style>
