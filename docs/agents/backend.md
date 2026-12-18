@@ -62,7 +62,7 @@
 | `platform.current-password-incorrect` | 改密时当前登录密码不正确 | 400 |
 | `platform.password-too-short` | 新登录密码短于 15 个 Unicode 码点 | 400 |
 | `platform.password-too-long` | 新登录密码长于 128 个 Unicode 码点 | 400 |
-| `platform.password-blocked` | 新登录密码命中弱登录密码表或账号、产品上下文词 | 400 |
+| `platform.password-blocked` | 新登录密码命中弱登录密码清单或账号、产品上下文词 | 400 |
 | `platform.password-unchanged` | 新登录密码与当前登录密码相同 | 400 |
 
 ## 标识

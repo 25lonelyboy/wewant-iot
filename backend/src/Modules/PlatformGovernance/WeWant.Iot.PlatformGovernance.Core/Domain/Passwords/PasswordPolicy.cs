@@ -1,7 +1,7 @@
 namespace WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 
 /// <summary>
-/// 单因子登录密码策略：15–128 个 Unicode 码点、NFC 规范化、完整登录密码拦截离线弱登录密码表与上下文词；
+/// 单因子登录密码策略：15–128 个 Unicode 码点、NFC 规范化、登录密码整值比对离线弱登录密码清单与上下文词；
 /// 不强制组合规则与周期改密。
 /// </summary>
 public sealed class PasswordPolicy(WeakPasswordBlocklist blocklist)

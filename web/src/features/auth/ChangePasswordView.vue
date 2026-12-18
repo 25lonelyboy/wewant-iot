@@ -103,7 +103,7 @@ async function handleSubmit(): Promise<void> {
           显示登录密码
         </label>
         <p class="change-password-policy" data-testid="change-password-policy">
-          登录密码长度 {{ minPasswordLength }}–{{ maxPasswordLength }} 个字符；新登录密码不能与当前登录密码相同；不得是常见弱登录密码或包含登录名、产品名。
+          登录密码长度 {{ minPasswordLength }}–{{ maxPasswordLength }} 个 Unicode 码点；新登录密码不能与当前登录密码相同；不得是常见弱登录密码或包含登录名、产品名。
         </p>
         <div
           v-if="errorMessage"
