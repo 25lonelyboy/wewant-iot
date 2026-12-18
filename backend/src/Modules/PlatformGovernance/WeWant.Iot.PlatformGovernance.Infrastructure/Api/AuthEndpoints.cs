@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -42,11 +43,22 @@ public static class AuthEndpoints
         LoginRequest request,
         HttpContext http,
         AuthenticationService authentication,
+        LoginRateLimiter rateLimiter,
         PlatformOptions platform,
         AuthTokenPolicy policy,
         CancellationToken cancellationToken)
     {
         NoStore(http);
+        var decision = rateLimiter.Check(SourceIp(http), request.Username);
+        if (!decision.IsAllowed)
+        {
+            var retryAfterSeconds = Math.Max(
+                1L,
+                (long)Math.Ceiling(decision.RetryAfter.TotalSeconds));
+            http.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+            return Problem(http, AuthenticationErrors.TooManyAttemptsError());
+        }
+
         var result = await authentication.LoginAsync(
             platform.TenantId,
             request.Username,
@@ -135,6 +147,22 @@ public static class AuthEndpoints
     }
 
     private static void NoStore(HttpContext http) => http.Response.Headers.CacheControl = "no-store";
+
+    private static string SourceIp(HttpContext http)
+    {
+        var address = http.Connection.RemoteIpAddress;
+        if (address is null)
+        {
+            return "unknown";
+        }
+
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        return address.ToString();
+    }
 
     private static IResult Problem(HttpContext http, Error error) =>
         Results.Problem(ErrorMapper.ToProblemDetails(error, http));

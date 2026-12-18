@@ -19,6 +19,8 @@ public sealed class RefreshToken
         DateTimeOffset expiresAt,
         DateTimeOffset? usedAt,
         Guid? successorId,
+        string? graceTokenCiphertext,
+        DateTimeOffset? graceExpiresAt,
         DateTimeOffset? revokedAt)
     {
         this.Id = id;
@@ -29,6 +31,8 @@ public sealed class RefreshToken
         this.ExpiresAt = expiresAt;
         this.UsedAt = usedAt;
         this.SuccessorId = successorId;
+        this.GraceTokenCiphertext = graceTokenCiphertext;
+        this.GraceExpiresAt = graceExpiresAt;
         this.RevokedAt = revokedAt;
     }
 
@@ -47,6 +51,10 @@ public sealed class RefreshToken
     public DateTimeOffset? UsedAt { get; private set; }
 
     public Guid? SuccessorId { get; private set; }
+
+    public string? GraceTokenCiphertext { get; private set; }
+
+    public DateTimeOffset? GraceExpiresAt { get; private set; }
 
     public DateTimeOffset? RevokedAt { get; private set; }
 
@@ -78,6 +86,8 @@ public sealed class RefreshToken
             expiresAt,
             usedAt: null,
             successorId: null,
+            graceTokenCiphertext: null,
+            graceExpiresAt: null,
             revokedAt: null);
     }
 
@@ -86,7 +96,14 @@ public sealed class RefreshToken
         && this.RevokedAt is null
         && now < this.ExpiresAt;
 
-    public void MarkUsed(DateTimeOffset now, Guid successorId)
+    /// <summary>
+    /// 记录轮换：旧令牌标记已用并指向后继，同时只保留宽限期内的加密后继副本用于幂等重发。
+    /// </summary>
+    public void MarkUsed(
+        DateTimeOffset now,
+        Guid successorId,
+        string protectedSuccessorToken,
+        TimeSpan gracePeriod)
     {
         if (this.UsedAt is not null || this.RevokedAt is not null)
         {
@@ -98,8 +115,29 @@ public sealed class RefreshToken
             throw new ArgumentException("轮换后的 refresh 令牌必须有后继。", nameof(successorId));
         }
 
+        ArgumentException.ThrowIfNullOrWhiteSpace(protectedSuccessorToken);
+        if (gracePeriod <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(gracePeriod), "refresh 轮换宽限必须为正。");
+        }
+
         this.UsedAt = now;
         this.SuccessorId = successorId;
+        this.GraceTokenCiphertext = protectedSuccessorToken;
+        this.GraceExpiresAt = now.Add(gracePeriod);
+    }
+
+    public bool HasUsableGraceAt(DateTimeOffset now) =>
+        this.UsedAt is not null
+        && this.SuccessorId is not null
+        && this.GraceTokenCiphertext is not null
+        && this.GraceExpiresAt is { } expiresAt
+        && now < expiresAt;
+
+    public void ClearGraceMaterial()
+    {
+        this.GraceTokenCiphertext = null;
+        this.GraceExpiresAt = null;
     }
 
     public void Revoke(DateTimeOffset now)
@@ -108,5 +146,7 @@ public sealed class RefreshToken
         {
             this.RevokedAt = now;
         }
+
+        this.ClearGraceMaterial();
     }
 }

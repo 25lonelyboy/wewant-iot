@@ -12,6 +12,11 @@ internal sealed class PlatformGovernanceUnitOfWork(PlatformGovernanceDbContext d
         {
             await dbContext.SaveChangesAsync(cancellationToken);
         }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            dbContext.ChangeTracker.Clear();
+            throw new ConcurrencyConflictException(exception);
+        }
         catch (DbUpdateException exception) when (IsAccountUsernameConflict(exception))
         {
             throw new DuplicateAccountException("账号登录名唯一约束冲突。", exception);

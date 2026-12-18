@@ -67,4 +67,19 @@ public sealed class Account
             now,
             now);
     }
+
+    /// <summary>
+    /// 停用账号并记录停用时刻；账号不物理删除，重复停用保持首次停用时刻。
+    /// </summary>
+    public void Disable(DateTimeOffset now)
+    {
+        if (this.Status == AccountStatus.Disabled)
+        {
+            return;
+        }
+
+        this.Status = AccountStatus.Disabled;
+        this.DisabledAt = now;
+        this.UpdatedAt = now;
+    }
 }

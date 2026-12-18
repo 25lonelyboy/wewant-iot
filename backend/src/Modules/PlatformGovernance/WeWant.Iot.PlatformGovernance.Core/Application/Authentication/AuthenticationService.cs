@@ -1,22 +1,28 @@
+using System.Globalization;
+using System.Text.Json;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Core.Application.Ports;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Accounts;
+using WeWant.Iot.PlatformGovernance.Core.Domain.Auditing;
+using WeWant.Iot.PlatformGovernance.Core.Domain.Credentials;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
 using WeWant.Iot.PlatformGovernance.Core.Domain.Sessions;
 
 namespace WeWant.Iot.PlatformGovernance.Core.Application.Authentication;
 
 /// <summary>
-/// 本地登录、refresh 轮换、登出与当前账号用例：会话与令牌链以关系库为事实源，
-/// access 令牌签名经端口交由基础设施实现；本用例只做领域编排与事务边界。
+/// 本地登录、refresh 轮换、登出与当前账号用例：会话与令牌链以关系库为事实源，access 令牌签名经端口交由基础设施实现；
+/// 登录防护、轮换宽限与重放吊销在此编排，安全事件与业务写入同事务提交。
 /// </summary>
 public sealed class AuthenticationService(
     IAccountRepository accounts,
     ILocalCredentialRepository credentials,
     IAuthSessionRepository sessions,
     IRefreshTokenRepository refreshTokens,
+    ISecurityEventRepository securityEvents,
     IPasswordHasher passwordHasher,
     IRefreshTokenGenerator refreshTokenGenerator,
+    IRefreshTokenProtector refreshTokenProtector,
     IAccessTokenIssuer accessTokenIssuer,
     IIdentityGenerator identity,
     IUnitOfWork unitOfWork,
@@ -24,8 +30,57 @@ public sealed class AuthenticationService(
     TimeProvider timeProvider)
 {
     private const string LogoutRevocationReason = "logout";
+    private const string ReplayRevocationReason = "refresh-replay";
+    private const int MaxConcurrencyAttempts = 3;
 
-    public async Task<Result<SessionGrantResult>> LoginAsync(
+    public Task<Result<SessionGrantResult>> LoginAsync(
+        Guid tenantId,
+        string? username,
+        string? password,
+        CancellationToken cancellationToken) =>
+        WithConcurrencyRetryAsync(
+            () => this.LoginOnceAsync(tenantId, username, password, cancellationToken),
+            () => Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError()));
+
+    public Task<Result<SessionGrantResult>> RefreshAsync(
+        Guid tenantId,
+        string? refreshToken,
+        CancellationToken cancellationToken) =>
+        WithConcurrencyRetryAsync(
+            () => this.RefreshOnceAsync(tenantId, refreshToken, cancellationToken),
+            () => Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError()));
+
+    public Task<Result> LogoutAsync(
+        Guid tenantId,
+        string? refreshToken,
+        CancellationToken cancellationToken) =>
+        WithConcurrencyRetryAsync(
+            () => this.LogoutOnceAsync(tenantId, refreshToken, cancellationToken),
+            Result.Ok);
+
+    public async Task<Result<AccountProfile>> GetCurrentAccountAsync(
+        Guid tenantId,
+        Guid accountId,
+        bool passwordChangeRequiredFromToken,
+        CancellationToken cancellationToken)
+    {
+        var account = await accounts.FindByIdAsync(tenantId, accountId, cancellationToken);
+        if (account is null)
+        {
+            return Result.Fail<AccountProfile>(AuthenticationErrors.UnauthenticatedError());
+        }
+
+        var credential = await credentials.FindByAccountIdAsync(tenantId, accountId, cancellationToken);
+        var passwordChangeRequired = credential?.MustChangePassword ?? passwordChangeRequiredFromToken;
+        return Result.Ok(new AccountProfile(
+            account.Id,
+            account.Username,
+            account.DisplayName,
+            account.Status,
+            passwordChangeRequired));
+    }
+
+    private async Task<Result<SessionGrantResult>> LoginOnceAsync(
         Guid tenantId,
         string? username,
         string? password,
@@ -47,27 +102,79 @@ public sealed class AuthenticationService(
             return Result.Fail<SessionGrantResult>(AuthenticationErrors.ValidationFailedError(validationErrors));
         }
 
+        var now = timeProvider.GetUtcNow();
         if (!AccountUsername.TryNormalize(username, out var normalizedUsername))
         {
+            AddSecurityEvent(
+                tenantId,
+                now,
+                AuditCodes.EventLoginFailed,
+                SecurityEventOutcome.Failure,
+                accountId: null,
+                SecurityEventSource.Local,
+                ReasonDetail(SecurityEventReasons.InvalidUsername));
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError());
         }
 
+        await refreshTokens.ClearExpiredGraceMaterialAsync(tenantId, now, cancellationToken);
+
         var account = await accounts.FindByUsernameAsync(tenantId, normalizedUsername, cancellationToken);
-        if (account is null || account.Status != AccountStatus.Active)
+        if (account is null)
         {
-            return Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError());
+            await VerifyDummyAsync(password!, cancellationToken);
+            return await this.FailLoginAsync(
+                tenantId,
+                now,
+                accountId: null,
+                SecurityEventReasons.UnknownAccount,
+                cancellationToken);
+        }
+
+        if (account.Status != AccountStatus.Active)
+        {
+            await VerifyDummyAsync(password!, cancellationToken);
+            return await this.FailLoginAsync(
+                tenantId,
+                now,
+                account.Id,
+                SecurityEventReasons.AccountDisabled,
+                cancellationToken);
         }
 
         var credential = await credentials.FindByAccountIdAsync(tenantId, account.Id, cancellationToken);
-        if (credential is null || credential.DisabledAt is not null)
+        if (credential is null)
         {
-            return Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError());
+            await VerifyDummyAsync(password!, cancellationToken);
+            return await this.FailLoginAsync(
+                tenantId,
+                now,
+                account.Id,
+                SecurityEventReasons.CredentialMissing,
+                cancellationToken);
+        }
+
+        if (credential.DisabledAt is not null)
+        {
+            await VerifyDummyAsync(password!, cancellationToken);
+            return await this.FailLoginAsync(
+                tenantId,
+                now,
+                account.Id,
+                SecurityEventReasons.CredentialDisabled,
+                cancellationToken);
+        }
+
+        if (credential.IsBackoffActiveAt(now))
+        {
+            await VerifyDummyAsync(password!, cancellationToken);
+            return await this.BackoffBlockedAsync(tenantId, now, account.Id, credential, cancellationToken);
         }
 
         var verification = await passwordHasher.VerifyAsync(password!, credential.PasswordHash, cancellationToken);
         if (verification == PasswordVerificationResult.Failed)
         {
-            return Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError());
+            return await this.RecordFailedLoginAsync(tenantId, now, account.Id, credential, cancellationToken);
         }
 
         if (verification == PasswordVerificationResult.SuccessRehashNeeded)
@@ -75,7 +182,8 @@ public sealed class AuthenticationService(
             credential.UpdatePasswordHash(await passwordHasher.HashAsync(password!, cancellationToken));
         }
 
-        var now = timeProvider.GetUtcNow();
+        credential.RecordSuccessfulLogin();
+
         var session = AuthSession.Create(
             identity.NewId(),
             tenantId,
@@ -93,12 +201,20 @@ public sealed class AuthenticationService(
 
         sessions.Add(session);
         refreshTokens.Add(refreshToken);
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventLoginSucceeded,
+            SecurityEventOutcome.Success,
+            account.Id,
+            SecurityEventSource.Local,
+            detail: null);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Ok(CreateGrant(account, session.Id, credential.MustChangePassword, rawRefreshToken, now));
     }
 
-    public async Task<Result<SessionGrantResult>> RefreshAsync(
+    private async Task<Result<SessionGrantResult>> RefreshOnceAsync(
         Guid tenantId,
         string? refreshToken,
         CancellationToken cancellationToken)
@@ -109,34 +225,57 @@ public sealed class AuthenticationService(
         }
 
         var now = timeProvider.GetUtcNow();
+        await refreshTokens.ClearExpiredGraceMaterialAsync(tenantId, now, cancellationToken);
         var currentToken = await refreshTokens.FindByHashAsync(
             tenantId,
             RefreshTokenHash.Compute(refreshToken),
             cancellationToken);
-        if (currentToken is null || !currentToken.IsUsableAt(now))
+        if (currentToken is null)
         {
             return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
         }
 
         var session = await sessions.FindByIdAsync(tenantId, currentToken.SessionId, cancellationToken);
-        if (session is null || !session.CanRefreshAt(now, policy.RefreshTokenIdleLifetime))
+        if (session is null)
         {
             return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
         }
 
-        var account = await accounts.FindByIdAsync(tenantId, session.AccountId, cancellationToken);
-        if (account is null || account.Status != AccountStatus.Active)
+        if (currentToken.IsUsableAt(now))
+        {
+            return await this.RotateAsync(tenantId, now, currentToken, session, cancellationToken);
+        }
+
+        if (currentToken.UsedAt is not null)
+        {
+            if (session.RevokedAt is not null)
+            {
+                return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+            }
+
+            return await this.ReuseGraceOrDetectReplayAsync(tenantId, now, currentToken, session, cancellationToken);
+        }
+
+        return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+    }
+
+    private async Task<Result<SessionGrantResult>> RotateAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        RefreshToken currentToken,
+        AuthSession session,
+        CancellationToken cancellationToken)
+    {
+        var (account, passwordChangeRequired) = await ResolveRefreshableAccountAsync(
+            tenantId,
+            session,
+            now,
+            cancellationToken);
+        if (account is null)
         {
             return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
         }
 
-        var credential = await credentials.FindByAccountIdAsync(tenantId, account.Id, cancellationToken);
-        if (credential is { DisabledAt: not null })
-        {
-            return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
-        }
-
-        var passwordChangeRequired = credential?.MustChangePassword ?? false;
         var rotatedRawToken = refreshTokenGenerator.GenerateToken();
         var rotatedToken = RefreshToken.Create(
             identity.NewId(),
@@ -145,16 +284,100 @@ public sealed class AuthenticationService(
             RefreshTokenHash.Compute(rotatedRawToken),
             now,
             RefreshExpiresAt(now, session));
-
-        currentToken.MarkUsed(now, rotatedToken.Id);
+        currentToken.MarkUsed(
+            now,
+            rotatedToken.Id,
+            refreshTokenProtector.Protect(rotatedRawToken),
+            policy.RefreshReuseGrace);
         session.MarkRefreshed(now, policy.RefreshTokenIdleLifetime);
         refreshTokens.Add(rotatedToken);
+
+        var predecessor = await refreshTokens.FindBySuccessorIdAsync(tenantId, currentToken.Id, cancellationToken);
+        predecessor?.ClearGraceMaterial();
+
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventTokenRotated,
+            SecurityEventOutcome.Success,
+            session.AccountId,
+            SecurityEventSource.System,
+            detail: null);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Ok(CreateGrant(account, session.Id, passwordChangeRequired, rotatedRawToken, now));
     }
 
-    public async Task<Result> LogoutAsync(
+    private async Task<Result<SessionGrantResult>> ReuseGraceOrDetectReplayAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        RefreshToken currentToken,
+        AuthSession session,
+        CancellationToken cancellationToken)
+    {
+        var successor = currentToken.SuccessorId is { } successorId
+            ? await refreshTokens.FindByIdAsync(tenantId, successorId, cancellationToken)
+            : null;
+        if (currentToken.HasUsableGraceAt(now) && successor is not null && successor.IsUsableAt(now))
+        {
+            var graceRefreshToken = refreshTokenProtector.TryUnprotect(currentToken.GraceTokenCiphertext!);
+            if (graceRefreshToken is not null
+                && RefreshTokenHash.Compute(graceRefreshToken).AsSpan().SequenceEqual(successor.TokenHash))
+            {
+                var (account, passwordChangeRequired) = await ResolveRefreshableAccountAsync(
+                    tenantId,
+                    session,
+                    now,
+                    cancellationToken);
+                if (account is null)
+                {
+                    return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+                }
+
+                AddSecurityEvent(
+                    tenantId,
+                    now,
+                    AuditCodes.EventTokenGraceReused,
+                    SecurityEventOutcome.Success,
+                    session.AccountId,
+                    SecurityEventSource.System,
+                    detail: null);
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+                return Result.Ok(CreateGrant(account, session.Id, passwordChangeRequired, graceRefreshToken, now));
+            }
+        }
+
+        return await this.DetectReplayAsync(tenantId, now, currentToken, session, cancellationToken);
+    }
+
+    private async Task<Result<SessionGrantResult>> DetectReplayAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        RefreshToken presentedToken,
+        AuthSession session,
+        CancellationToken cancellationToken)
+    {
+        presentedToken.ClearGraceMaterial();
+        session.Revoke(now, ReplayRevocationReason);
+        var family = await refreshTokens.ListBySessionIdAsync(tenantId, session.Id, cancellationToken);
+        foreach (var token in family)
+        {
+            token.Revoke(now);
+        }
+
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventTokenReplayDetected,
+            SecurityEventOutcome.Failure,
+            session.AccountId,
+            SecurityEventSource.System,
+            ReasonDetail(SecurityEventReasons.RefreshReplay));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+    }
+
+    private async Task<Result> LogoutOnceAsync(
         Guid tenantId,
         string? refreshToken,
         CancellationToken cancellationToken)
@@ -179,32 +402,189 @@ public sealed class AuthenticationService(
             return Result.Ok();
         }
 
-        session.Revoke(timeProvider.GetUtcNow(), LogoutRevocationReason);
+        var now = timeProvider.GetUtcNow();
+        session.Revoke(now, LogoutRevocationReason);
+        var family = await refreshTokens.ListBySessionIdAsync(tenantId, session.Id, cancellationToken);
+        foreach (var member in family)
+        {
+            member.Revoke(now);
+        }
+
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventLogout,
+            SecurityEventOutcome.Success,
+            session.AccountId,
+            SecurityEventSource.System,
+            detail: null);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Ok();
     }
 
-    public async Task<Result<AccountProfile>> GetCurrentAccountAsync(
+    private async Task<Result<SessionGrantResult>> FailLoginAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        Guid? accountId,
+        string reason,
+        CancellationToken cancellationToken)
+    {
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventLoginFailed,
+            SecurityEventOutcome.Failure,
+            accountId,
+            SecurityEventSource.Local,
+            ReasonDetail(reason));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError());
+    }
+
+    private async Task<Result<SessionGrantResult>> BackoffBlockedAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        Guid accountId,
+        LocalCredential credential,
+        CancellationToken cancellationToken)
+    {
+        var backoffUntil = credential.BackoffUntil!.Value;
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventLoginFailed,
+            SecurityEventOutcome.Failure,
+            accountId,
+            SecurityEventSource.Local,
+            ReasonDetail(SecurityEventReasons.BackoffActive));
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventLoginBackoff,
+            SecurityEventOutcome.Failure,
+            accountId,
+            SecurityEventSource.Local,
+            BackoffDetail(SecurityEventReasons.BackoffActive, credential.FailedAttemptCount, backoffUntil));
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError());
+    }
+
+    private async Task<Result<SessionGrantResult>> RecordFailedLoginAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        Guid accountId,
+        LocalCredential credential,
+        CancellationToken cancellationToken)
+    {
+        credential.RecordFailedAttempt(now);
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventLoginFailed,
+            SecurityEventOutcome.Failure,
+            accountId,
+            SecurityEventSource.Local,
+            ReasonDetail(SecurityEventReasons.WrongPassword));
+        if (credential.DisabledAt is not null)
+        {
+            AddSecurityEvent(
+                tenantId,
+                now,
+                AuditCodes.EventLocalCredentialDisabled,
+                SecurityEventOutcome.Failure,
+                accountId,
+                SecurityEventSource.Local,
+                CredentialDisabledDetail(credential));
+        }
+        else if (credential.BackoffUntil is { } backoffUntil)
+        {
+            AddSecurityEvent(
+                tenantId,
+                now,
+                AuditCodes.EventLoginBackoff,
+                SecurityEventOutcome.Failure,
+                accountId,
+                SecurityEventSource.Local,
+                BackoffDetail(SecurityEventReasons.BackoffTriggered, credential.FailedAttemptCount, backoffUntil));
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Fail<SessionGrantResult>(AuthenticationErrors.InvalidCredentialsError());
+    }
+
+    private async Task<(Account? Account, bool PasswordChangeRequired)> ResolveRefreshableAccountAsync(
+        Guid tenantId,
+        AuthSession session,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        if (!session.CanRefreshAt(now, policy.RefreshTokenIdleLifetime))
+        {
+            return (null, false);
+        }
+
+        return await LoadRefreshableAccountAsync(tenantId, session.AccountId, cancellationToken);
+    }
+
+    private async Task<(Account? Account, bool PasswordChangeRequired)> LoadRefreshableAccountAsync(
         Guid tenantId,
         Guid accountId,
-        bool passwordChangeRequiredFromToken,
         CancellationToken cancellationToken)
     {
         var account = await accounts.FindByIdAsync(tenantId, accountId, cancellationToken);
-        if (account is null)
+        if (account is null || account.Status != AccountStatus.Active)
         {
-            return Result.Fail<AccountProfile>(AuthenticationErrors.UnauthenticatedError());
+            return (null, false);
         }
 
         var credential = await credentials.FindByAccountIdAsync(tenantId, accountId, cancellationToken);
-        var passwordChangeRequired = credential?.MustChangePassword ?? passwordChangeRequiredFromToken;
-        return Result.Ok(new AccountProfile(
-            account.Id,
-            account.Username,
-            account.DisplayName,
-            account.Status,
-            passwordChangeRequired));
+        if (credential is { DisabledAt: not null })
+        {
+            return (null, false);
+        }
+
+        return (account, credential?.MustChangePassword ?? false);
     }
+
+    private async Task VerifyDummyAsync(string password, CancellationToken cancellationToken) =>
+        _ = await passwordHasher.VerifyAsync(password, PasswordDummyHash.Encoded, cancellationToken);
+
+    private void AddSecurityEvent(
+        Guid tenantId,
+        DateTimeOffset now,
+        string eventType,
+        SecurityEventOutcome outcome,
+        Guid? accountId,
+        SecurityEventSource source,
+        string? detail) =>
+        securityEvents.Add(SecurityEvent.Create(
+            identity.NewId(),
+            tenantId,
+            now,
+            eventType,
+            outcome,
+            accountId,
+            source,
+            detail));
+
+    private static string ReasonDetail(string reason) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?> { ["reason"] = reason });
+
+    private static string BackoffDetail(string reason, int failedAttemptCount, DateTimeOffset backoffUntil) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["reason"] = reason,
+            ["failedAttemptCount"] = failedAttemptCount,
+            ["backoffUntil"] = backoffUntil.ToString("O", CultureInfo.InvariantCulture),
+        });
+
+    private static string CredentialDisabledDetail(LocalCredential credential) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["reason"] = SecurityEventReasons.FailedAttemptLimit,
+            ["failedAttemptCount"] = credential.FailedAttemptCount,
+            ["disabledAt"] = credential.DisabledAt?.ToString("O", CultureInfo.InvariantCulture),
+        });
 
     private DateTimeOffset RefreshExpiresAt(DateTimeOffset now, AuthSession session)
     {
@@ -235,5 +615,23 @@ public sealed class AuthenticationService(
                 account.DisplayName,
                 account.Status,
                 passwordChangeRequired));
+    }
+
+    private static async Task<T> WithConcurrencyRetryAsync<T>(Func<Task<T>> operation, Func<T> whenExhausted)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await operation();
+            }
+            catch (ConcurrencyConflictException) when (attempt < MaxConcurrencyAttempts)
+            {
+            }
+            catch (ConcurrencyConflictException)
+            {
+                return whenExhausted();
+            }
+        }
     }
 }

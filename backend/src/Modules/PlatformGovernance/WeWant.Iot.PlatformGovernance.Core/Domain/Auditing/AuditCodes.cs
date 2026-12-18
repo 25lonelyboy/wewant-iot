@@ -9,4 +9,12 @@ public static class AuditCodes
     public const string ObjectLocalCredential = "local_credential";
     public const string ActionCreated = "created";
     public const string EventBootstrapAdminCreated = "bootstrap-admin-created";
+    public const string EventLoginSucceeded = "login-succeeded";
+    public const string EventLoginFailed = "login-failed";
+    public const string EventLoginBackoff = "login-backoff";
+    public const string EventLocalCredentialDisabled = "local-credential-disabled";
+    public const string EventTokenRotated = "token-rotated";
+    public const string EventTokenGraceReused = "token-grace-reused";
+    public const string EventTokenReplayDetected = "token-replay-detected";
+    public const string EventLogout = "logout";
 }

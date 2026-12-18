@@ -40,6 +40,7 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task LoginRefreshLogoutFlowPersistsSessionRotatesTokenAndClearsCookie()
     {
+        await this.ResetSchemaAsync();
         var clock = new MutableTimeProvider(Now);
         using var factory = this.CreateFactory(clock);
         using var client = this.CreateClient(factory, handleCookies: false);
@@ -102,8 +103,10 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
         }
 
         using var reuse = await client.SendAsync(Request(HttpMethod.Post, RefreshPath, origin: SameOrigin, cookie: loginCookie.Value));
-        Assert.Equal(HttpStatusCode.Unauthorized, reuse.StatusCode);
-        Assert.Equal("platform.unauthenticated", await ReadCodeAsync(reuse));
+        Assert.Equal(HttpStatusCode.OK, reuse.StatusCode);
+        AssertNoStore(reuse);
+        var reusedCookie = AssertRefreshCookie(reuse, clearing: false);
+        Assert.Equal(rotatedCookie.Value, reusedCookie.Value);
 
         using var logout = await client.SendAsync(Request(HttpMethod.Post, LogoutPath, origin: SameOrigin, cookie: rotatedCookie.Value));
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
@@ -151,6 +154,7 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task LoginFailuresUseUnifiedCodeAndDoNotCreateSession()
     {
+        await this.ResetSchemaAsync();
         var clock = new MutableTimeProvider(Now);
         using var factory = this.CreateFactory(clock);
         using var client = this.CreateClient(factory, handleCookies: false);
@@ -194,6 +198,7 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task RefreshAndLogoutValidateOrigin()
     {
+        await this.ResetSchemaAsync();
         var clock = new MutableTimeProvider(Now);
         using var factory = this.CreateFactory(clock, settings =>
             settings["Platform:Cors:AllowedOrigins:0"] = "https://console.example.com");
@@ -239,6 +244,7 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     [Fact]
     public async Task ExpiredRefreshTokenCannotRenewSession()
     {
+        await this.ResetSchemaAsync();
         var clock = new MutableTimeProvider(Now);
         using var factory = this.CreateFactory(clock);
         using var client = this.CreateClient(factory, handleCookies: false);
@@ -372,6 +378,14 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     }
 
     private static byte[] Sha256(string value) => SHA256.HashData(Encoding.UTF8.GetBytes(value));
+
+    private async Task ResetSchemaAsync()
+    {
+        await using var connection = new NpgsqlConnection(this.database.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("DROP SCHEMA IF EXISTS platform_governance CASCADE", connection);
+        await command.ExecuteNonQueryAsync();
+    }
 
     private async Task<long> ScalarAsync(string sql, params (string Name, object Value)[] parameters)
     {
