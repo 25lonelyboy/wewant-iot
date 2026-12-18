@@ -17,6 +17,7 @@ public sealed class AuthenticationServiceTests
     private static readonly Guid AccountId = Guid.Parse("8d2f0c1a-3b4e-4f5a-9c6d-7e8f9a0b1c2d");
     private static readonly DateTimeOffset Now = new(2026, 12, 17, 8, 0, 0, TimeSpan.Zero);
     private const string Password = TestConfiguration.BootstrapPassword;
+    private const string NewPassword = "Fresh-Passphrase-2026-River";
     private const string StoredHash = "stored-password-hash";
 
     private readonly MutableTimeProvider clock = new(Now);
@@ -25,6 +26,7 @@ public sealed class AuthenticationServiceTests
     private readonly FakeAuthSessionRepository sessions = new();
     private readonly FakeRefreshTokenRepository refreshTokens = new();
     private readonly FakeSecurityEventRepository securityEvents = new();
+    private readonly FakeChangeAuditRepository changeAudits = new();
     private readonly FakePasswordHasher passwordHasher = new();
     private readonly FakeRefreshTokenGenerator refreshTokenGenerator = new();
     private readonly FakeRefreshTokenProtector refreshTokenProtector = new();
@@ -519,6 +521,256 @@ public sealed class AuthenticationServiceTests
         AssertFailed(missing, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
     }
 
+    [Fact]
+    public async Task PasswordChangeUpdatesCredentialRotatesCurrentSessionAndRevokesOthers()
+    {
+        var service = this.CreateService();
+        var firstLogin = await service.LoginAsync(TenantId, "alice", Password, CancellationToken.None);
+        var secondLogin = await service.LoginAsync(TenantId, "alice", Password, CancellationToken.None);
+        var currentSession = this.sessions.Items[0];
+        var otherSession = this.sessions.Items[1];
+        var currentOldRefresh = this.refreshTokens.Items[0];
+        var otherRefresh = this.refreshTokens.Items[1];
+        this.clock.Advance(TimeSpan.FromMinutes(5));
+
+        var result = await service.ChangePasswordAsync(
+            TenantId,
+            AccountId,
+            currentSession.Id,
+            Password,
+            NewPassword,
+            CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        var grant = result.Value;
+        Assert.Equal("access-token-3", grant.AccessToken);
+        Assert.Equal(Now.AddMinutes(20), grant.AccessTokenExpiresAt);
+        Assert.Equal("refresh-token-3", grant.RefreshToken);
+        Assert.False(grant.Account.PasswordChangeRequired);
+        var issued = this.accessTokenIssuer.Requests[^1];
+        Assert.Equal(currentSession.Id, issued.SessionId);
+        Assert.False(issued.PasswordChangeRequired);
+
+        var credential = Assert.Single(this.credentials.Items);
+        Assert.Equal("rehashed-1", credential.PasswordHash);
+        Assert.Equal(Now.AddMinutes(5), credential.PasswordChangedAt);
+        Assert.False(credential.MustChangePassword);
+
+        Assert.Null(currentSession.RevokedAt);
+        Assert.Equal(Now.AddMinutes(5), currentSession.LastRefreshedAt);
+        Assert.Equal(Now.AddMinutes(5), otherSession.RevokedAt);
+        Assert.Equal("password-changed", otherSession.RevocationReason);
+        Assert.Equal(Now.AddMinutes(5), currentOldRefresh.RevokedAt);
+        Assert.Null(currentOldRefresh.GraceTokenCiphertext);
+        Assert.Null(currentOldRefresh.GraceExpiresAt);
+        Assert.Equal(Now.AddMinutes(5), otherRefresh.RevokedAt);
+        Assert.Null(otherRefresh.GraceTokenCiphertext);
+
+        Assert.Equal(3, this.refreshTokens.Items.Count);
+        var rotated = this.refreshTokens.Items[2];
+        Assert.Equal(currentSession.Id, rotated.SessionId);
+        Assert.Equal(Now.AddMinutes(5), rotated.IssuedAt);
+        Assert.Equal(Now.AddHours(8).AddMinutes(5), rotated.ExpiresAt);
+        Assert.Equal(RefreshTokenHash.Compute(grant.RefreshToken), rotated.TokenHash);
+        Assert.Null(rotated.UsedAt);
+        Assert.Null(rotated.RevokedAt);
+
+        var securityEvent = this.securityEvents.Items[^1];
+        AssertEvent(
+            securityEvent,
+            AuditCodes.EventPasswordChanged,
+            SecurityEventOutcome.Success,
+            AccountId,
+            SecurityEventSource.Local,
+            reason: null);
+
+        var audit = Assert.Single(this.changeAudits.Items);
+        Assert.Equal(AuditCodes.ObjectLocalCredential, audit.ObjectType);
+        Assert.Equal(AccountId, audit.ObjectId);
+        Assert.Equal(AuditCodes.ActionUpdated, audit.Action);
+        Assert.Equal(AccountId, audit.ActorAccountId);
+        Assert.Equal(Now.AddMinutes(5), audit.OccurredAt);
+        Assert.DoesNotContain(Password, audit.Changes, StringComparison.Ordinal);
+        Assert.DoesNotContain(NewPassword, audit.Changes, StringComparison.Ordinal);
+        Assert.DoesNotContain("rehashed-1", audit.Changes, StringComparison.Ordinal);
+        using (var changes = JsonDocument.Parse(audit.Changes))
+        {
+            var root = changes.RootElement;
+            Assert.True(root.GetProperty("passwordHash").GetProperty("masked").GetBoolean());
+            Assert.Equal(
+                "2026-12-17T08:00:00+00:00",
+                root.GetProperty("passwordChangedAt").GetProperty("before").GetString());
+            Assert.Equal(
+                "2026-12-17T08:05:00+00:00",
+                root.GetProperty("passwordChangedAt").GetProperty("after").GetString());
+            Assert.True(root.GetProperty("mustChangePassword").GetProperty("before").GetBoolean());
+            Assert.False(root.GetProperty("mustChangePassword").GetProperty("after").GetBoolean());
+        }
+
+        Assert.Equal(3, this.unitOfWork.SaveCount);
+
+        AssertFailed(
+            await service.RefreshAsync(TenantId, firstLogin.Value.RefreshToken, CancellationToken.None),
+            ErrorType.Unauthorized,
+            AuthenticationErrors.Unauthenticated);
+        AssertFailed(
+            await service.RefreshAsync(TenantId, secondLogin.Value.RefreshToken, CancellationToken.None),
+            ErrorType.Unauthorized,
+            AuthenticationErrors.Unauthenticated);
+        Assert.Null(currentSession.RevokedAt);
+
+        var refreshed = await service.RefreshAsync(TenantId, grant.RefreshToken, CancellationToken.None);
+        Assert.True(refreshed.IsSuccess);
+        Assert.False(refreshed.Value.Account.PasswordChangeRequired);
+    }
+
+    [Fact]
+    public async Task PasswordChangeAuditOmitsMustChangeFlagWhenItDidNotChange()
+    {
+        var service = this.CreateService();
+        await service.LoginAsync(TenantId, "alice", Password, CancellationToken.None);
+        var session = Assert.Single(this.sessions.Items);
+        Assert.True((await service.ChangePasswordAsync(
+            TenantId,
+            AccountId,
+            session.Id,
+            Password,
+            NewPassword,
+            CancellationToken.None)).IsSuccess);
+
+        var second = await service.ChangePasswordAsync(
+            TenantId,
+            AccountId,
+            session.Id,
+            Password,
+            "Second-Passphrase-2026-Cloud",
+            CancellationToken.None);
+
+        Assert.True(second.IsSuccess);
+        var audit = this.changeAudits.Items[^1];
+        using var changes = JsonDocument.Parse(audit.Changes);
+        Assert.False(changes.RootElement.TryGetProperty("mustChangePassword", out _));
+        Assert.True(changes.RootElement.TryGetProperty("passwordHash", out _));
+        Assert.True(changes.RootElement.TryGetProperty("passwordChangedAt", out _));
+    }
+
+    [Fact]
+    public async Task PasswordChangeRejectsWrongCurrentPasswordWithoutChangingState()
+    {
+        var service = this.CreateService();
+        var login = await service.LoginAsync(TenantId, "alice", Password, CancellationToken.None);
+        var session = Assert.Single(this.sessions.Items);
+        var refresh = Assert.Single(this.refreshTokens.Items);
+
+        var result = await service.ChangePasswordAsync(
+            TenantId,
+            AccountId,
+            session.Id,
+            "wrong-current-password",
+            NewPassword,
+            CancellationToken.None);
+
+        AssertFailed(result, ErrorType.Validation, AuthenticationErrors.CurrentPasswordIncorrect);
+        var credential = Assert.Single(this.credentials.Items);
+        Assert.Equal(StoredHash, credential.PasswordHash);
+        Assert.True(credential.MustChangePassword);
+        Assert.Equal(Now, credential.PasswordChangedAt);
+        Assert.Null(session.RevokedAt);
+        Assert.Null(refresh.RevokedAt);
+        Assert.Empty(this.changeAudits.Items);
+        Assert.Single(this.securityEvents.Items);
+        Assert.Equal(1, this.unitOfWork.SaveCount);
+        Assert.True((await service.RefreshAsync(TenantId, login.Value.RefreshToken, CancellationToken.None)).IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("short", AuthenticationErrors.PasswordTooShort)]
+    [InlineData("too-long", AuthenticationErrors.PasswordTooLong)]
+    [InlineData("blocked", AuthenticationErrors.PasswordBlocked)]
+    [InlineData("unchanged", AuthenticationErrors.PasswordUnchanged)]
+    public async Task PasswordChangeMapsPolicyViolationsToStableErrors(string variant, string expectedCode)
+    {
+        var service = this.CreateService();
+        await service.LoginAsync(TenantId, "alice", Password, CancellationToken.None);
+        var session = Assert.Single(this.sessions.Items);
+        var newPassword = variant switch
+        {
+            "too-long" => new string('x', PasswordPolicy.MaximumCodePoints + 1),
+            "blocked" => "1q2w3e4r5t6y7u8i9o0p",
+            "unchanged" => Password,
+            _ => "short",
+        };
+
+        var result = await service.ChangePasswordAsync(
+            TenantId,
+            AccountId,
+            session.Id,
+            Password,
+            newPassword,
+            CancellationToken.None);
+
+        AssertFailed(result, ErrorType.Validation, expectedCode);
+        var credential = Assert.Single(this.credentials.Items);
+        Assert.Equal(StoredHash, credential.PasswordHash);
+        Assert.True(credential.MustChangePassword);
+        Assert.Empty(this.changeAudits.Items);
+        Assert.Equal(1, this.unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task PasswordChangeRequiresBothPasswordFields()
+    {
+        var service = this.CreateService();
+        await service.LoginAsync(TenantId, "alice", Password, CancellationToken.None);
+        var session = Assert.Single(this.sessions.Items);
+
+        var result = await service.ChangePasswordAsync(
+            TenantId,
+            AccountId,
+            session.Id,
+            string.Empty,
+            string.Empty,
+            CancellationToken.None);
+
+        var error = AssertFailed(result, ErrorType.Validation, AuthenticationErrors.ValidationFailed);
+        Assert.NotNull(error.ValidationErrors);
+        Assert.Contains("currentPassword", error.ValidationErrors.Keys);
+        Assert.Contains("newPassword", error.ValidationErrors.Keys);
+        Assert.Equal(1, this.unitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public async Task PasswordChangeRejectsMissingOrRevokedSessionAsUnauthenticated()
+    {
+        var service = this.CreateService();
+        var login = await service.LoginAsync(TenantId, "alice", Password, CancellationToken.None);
+        var session = Assert.Single(this.sessions.Items);
+
+        AssertFailed(
+            await service.ChangePasswordAsync(
+                TenantId,
+                AccountId,
+                Guid.Parse("00000000-0000-0000-0000-000000000999"),
+                Password,
+                NewPassword,
+                CancellationToken.None),
+            ErrorType.Unauthorized,
+            AuthenticationErrors.Unauthenticated);
+        Assert.True((await service.LogoutAsync(TenantId, login.Value.RefreshToken, CancellationToken.None)).IsSuccess);
+
+        AssertFailed(
+            await service.ChangePasswordAsync(
+                TenantId,
+                AccountId,
+                session.Id,
+                Password,
+                NewPassword,
+                CancellationToken.None),
+            ErrorType.Unauthorized,
+            AuthenticationErrors.Unauthenticated);
+        Assert.True(Assert.Single(this.credentials.Items).MustChangePassword);
+    }
+
     private void SeedAccount(string username)
     {
         var account = Account.Create(AccountId, TenantId, username, "Alice", Now);
@@ -544,12 +796,14 @@ public sealed class AuthenticationServiceTests
             this.sessions,
             this.refreshTokens,
             this.securityEvents,
+            this.changeAudits,
             this.passwordHasher,
             this.refreshTokenGenerator,
             this.refreshTokenProtector,
             this.accessTokenIssuer,
             this.identity,
             this.unitOfWork,
+            new PasswordPolicy(new WeakPasswordBlocklist()),
             policy,
             this.clock);
     }

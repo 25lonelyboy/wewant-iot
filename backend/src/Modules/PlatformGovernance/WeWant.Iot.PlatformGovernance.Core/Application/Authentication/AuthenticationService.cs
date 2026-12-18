@@ -11,7 +11,7 @@ using WeWant.Iot.PlatformGovernance.Core.Domain.Sessions;
 namespace WeWant.Iot.PlatformGovernance.Core.Application.Authentication;
 
 /// <summary>
-/// 本地登录、refresh 轮换、登出与当前账号用例：会话与令牌链以关系库为事实源，access 令牌签名经端口交由基础设施实现；
+/// 本地登录、refresh 轮换、登出、当前账号与自助改密用例：会话与令牌链以关系库为事实源，access 令牌签名经端口交由基础设施实现；
 /// 登录防护、轮换宽限与重放吊销在此编排，安全事件与业务写入同事务提交。
 /// </summary>
 public sealed class AuthenticationService(
@@ -20,16 +20,19 @@ public sealed class AuthenticationService(
     IAuthSessionRepository sessions,
     IRefreshTokenRepository refreshTokens,
     ISecurityEventRepository securityEvents,
+    IChangeAuditRepository changeAudits,
     IPasswordHasher passwordHasher,
     IRefreshTokenGenerator refreshTokenGenerator,
     IRefreshTokenProtector refreshTokenProtector,
     IAccessTokenIssuer accessTokenIssuer,
     IIdentityGenerator identity,
     IUnitOfWork unitOfWork,
+    PasswordPolicy passwordPolicy,
     AuthTokenPolicy policy,
     TimeProvider timeProvider)
 {
     private const string LogoutRevocationReason = "logout";
+    private const string PasswordChangeRevocationReason = "password-changed";
     private const string ReplayRevocationReason = "refresh-replay";
     private const int MaxConcurrencyAttempts = 3;
 
@@ -57,6 +60,23 @@ public sealed class AuthenticationService(
         WithConcurrencyRetryAsync(
             () => this.LogoutOnceAsync(tenantId, refreshToken, cancellationToken),
             Result.Ok);
+
+    public Task<Result<SessionGrantResult>> ChangePasswordAsync(
+        Guid tenantId,
+        Guid accountId,
+        Guid sessionId,
+        string? currentPassword,
+        string? newPassword,
+        CancellationToken cancellationToken) =>
+        WithConcurrencyRetryAsync(
+            () => this.ChangePasswordOnceAsync(
+                tenantId,
+                accountId,
+                sessionId,
+                currentPassword,
+                newPassword,
+                cancellationToken),
+            () => Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError()));
 
     public async Task<Result<AccountProfile>> GetCurrentAccountAsync(
         Guid tenantId,
@@ -241,6 +261,12 @@ public sealed class AuthenticationService(
             return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
         }
 
+        if (currentToken.RevokedAt is not null)
+        {
+            // 改密吊销的旧令牌直接判失败，不进入宽限或重放路径。
+            return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+        }
+
         if (currentToken.IsUsableAt(now))
         {
             return await this.RotateAsync(tenantId, now, currentToken, session, cancellationToken);
@@ -422,6 +448,123 @@ public sealed class AuthenticationService(
         return Result.Ok();
     }
 
+    private async Task<Result<SessionGrantResult>> ChangePasswordOnceAsync(
+        Guid tenantId,
+        Guid accountId,
+        Guid sessionId,
+        string? currentPassword,
+        string? newPassword,
+        CancellationToken cancellationToken)
+    {
+        var validationErrors = new Dictionary<string, string[]>();
+        if (string.IsNullOrEmpty(currentPassword))
+        {
+            validationErrors["currentPassword"] = ["Current password is required."];
+        }
+
+        if (string.IsNullOrEmpty(newPassword))
+        {
+            validationErrors["newPassword"] = ["New password is required."];
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return Result.Fail<SessionGrantResult>(AuthenticationErrors.ValidationFailedError(validationErrors));
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var account = await accounts.FindByIdAsync(tenantId, accountId, cancellationToken);
+        if (account is null || account.Status != AccountStatus.Active)
+        {
+            return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+        }
+
+        var credential = await credentials.FindByAccountIdAsync(tenantId, accountId, cancellationToken);
+        if (credential is null || credential.DisabledAt is not null)
+        {
+            return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+        }
+
+        var session = await sessions.FindByIdAsync(tenantId, sessionId, cancellationToken);
+        if (session is null
+            || session.AccountId != accountId
+            || !session.CanRefreshAt(now, policy.RefreshTokenIdleLifetime))
+        {
+            return Result.Fail<SessionGrantResult>(AuthenticationErrors.UnauthenticatedError());
+        }
+
+        var verification = await passwordHasher.VerifyAsync(currentPassword!, credential.PasswordHash, cancellationToken);
+        if (verification == PasswordVerificationResult.Failed)
+        {
+            return Result.Fail<SessionGrantResult>(AuthenticationErrors.CurrentPasswordIncorrectError());
+        }
+
+        var policyResult = passwordPolicy.EvaluateForAccount(newPassword!, account.Username, currentPassword);
+        if (!policyResult.IsValid)
+        {
+            return Result.Fail<SessionGrantResult>(PasswordPolicyError(policyResult.Violation!.Value));
+        }
+
+        var newPasswordHash = await passwordHasher.HashAsync(policyResult.NormalizedPassword, cancellationToken);
+        var previousPasswordChangedAt = credential.PasswordChangedAt;
+        var previousMustChangePassword = credential.MustChangePassword;
+        credential.ChangePassword(newPasswordHash, now);
+
+        var accountSessions = await sessions.ListByAccountIdAsync(tenantId, accountId, cancellationToken);
+        foreach (var otherSession in accountSessions)
+        {
+            if (otherSession.Id == session.Id || otherSession.RevokedAt is not null)
+            {
+                continue;
+            }
+
+            otherSession.Revoke(now, PasswordChangeRevocationReason);
+            var otherFamily = await refreshTokens.ListBySessionIdAsync(tenantId, otherSession.Id, cancellationToken);
+            foreach (var token in otherFamily)
+            {
+                token.Revoke(now);
+            }
+        }
+
+        var currentFamily = await refreshTokens.ListBySessionIdAsync(tenantId, session.Id, cancellationToken);
+        foreach (var token in currentFamily)
+        {
+            token.Revoke(now);
+        }
+
+        var rawRefreshToken = refreshTokenGenerator.GenerateToken();
+        var rotatedToken = RefreshToken.Create(
+            identity.NewId(),
+            tenantId,
+            session.Id,
+            RefreshTokenHash.Compute(rawRefreshToken),
+            now,
+            RefreshExpiresAt(now, session));
+        refreshTokens.Add(rotatedToken);
+        session.MarkRefreshed(now, policy.RefreshTokenIdleLifetime);
+
+        changeAudits.Add(ChangeAudit.Create(
+            identity.NewId(),
+            tenantId,
+            now,
+            account.Id,
+            AuditCodes.ObjectLocalCredential,
+            credential.AccountId,
+            AuditCodes.ActionUpdated,
+            PasswordChangedChanges(credential, previousPasswordChangedAt, previousMustChangePassword)));
+        AddSecurityEvent(
+            tenantId,
+            now,
+            AuditCodes.EventPasswordChanged,
+            SecurityEventOutcome.Success,
+            account.Id,
+            SecurityEventSource.Local,
+            detail: null);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Ok(CreateGrant(account, session.Id, passwordChangeRequired: false, rawRefreshToken, now));
+    }
+
     private async Task<Result<SessionGrantResult>> FailLoginAsync(
         Guid tenantId,
         DateTimeOffset now,
@@ -566,6 +709,38 @@ public sealed class AuthenticationService(
             accountId,
             source,
             detail));
+
+    private static Error PasswordPolicyError(PasswordPolicyViolation violation) => violation switch
+    {
+        PasswordPolicyViolation.TooShort => AuthenticationErrors.PasswordTooShortError(),
+        PasswordPolicyViolation.TooLong => AuthenticationErrors.PasswordTooLongError(),
+        PasswordPolicyViolation.Blocked => AuthenticationErrors.PasswordBlockedError(),
+        PasswordPolicyViolation.Unchanged => AuthenticationErrors.PasswordUnchangedError(),
+        _ => throw new ArgumentOutOfRangeException(
+            nameof(violation),
+            violation,
+            "口令策略返回了未知的拒绝原因。"),
+    };
+
+    private static string PasswordChangedChanges(
+        LocalCredential credential,
+        DateTimeOffset previousPasswordChangedAt,
+        bool previousMustChangePassword)
+    {
+        var changes = new Dictionary<string, object?>
+        {
+            ["passwordHash"] = new { masked = true },
+            ["passwordChangedAt"] = FieldChange(previousPasswordChangedAt, credential.PasswordChangedAt),
+        };
+        if (previousMustChangePassword != credential.MustChangePassword)
+        {
+            changes["mustChangePassword"] = FieldChange(previousMustChangePassword, credential.MustChangePassword);
+        }
+
+        return JsonSerializer.Serialize(changes);
+    }
+
+    private static object FieldChange(object? before, object? after) => new { before, after };
 
     private static string ReasonDetail(string reason) =>
         JsonSerializer.Serialize(new Dictionary<string, object?> { ["reason"] = reason });

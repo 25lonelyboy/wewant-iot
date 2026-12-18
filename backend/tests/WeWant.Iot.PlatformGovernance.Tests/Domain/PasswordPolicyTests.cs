@@ -73,6 +73,28 @@ public sealed class PasswordPolicyTests
     }
 
     [Fact]
+    public void RejectsNewPasswordEqualToCurrentAfterNfcNormalization()
+    {
+        var current = string.Concat(Enumerable.Repeat("e\u0301", 15));
+        var newPassword = new string('\u00e9', 15);
+
+        var result = this.policy.EvaluateForAccount(newPassword, "alice", current);
+
+        Assert.Equal(PasswordPolicyViolation.Unchanged, result.Violation);
+    }
+
+    [Fact]
+    public void EvaluateForAccountBlocksLoginNameAndProductContext()
+    {
+        Assert.Equal(
+            PasswordPolicyViolation.Blocked,
+            this.policy.EvaluateForAccount("alicealicealicealice", "Alice").Violation);
+        Assert.Equal(
+            PasswordPolicyViolation.Blocked,
+            this.policy.EvaluateForAccount("wewant-iot-2026-2026", "alice").Violation);
+    }
+
+    [Fact]
     public void AcceptsLongPassphraseWithSpacesAndUnicode()
     {
         var result = this.policy.Evaluate("正确的马电池订书钉正确的马电池", []);

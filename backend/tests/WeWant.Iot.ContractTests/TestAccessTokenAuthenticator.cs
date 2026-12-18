@@ -6,6 +6,7 @@ internal sealed class TestAccessTokenAuthenticator : IAccessTokenAuthenticator
 {
     internal const string ValidToken = "contract-test-access-token";
     internal const string ForeignTenantToken = "contract-test-foreign-tenant-token";
+    internal const string PasswordChangeRequiredToken = "contract-test-password-change-required-token";
 
     internal static readonly AccessTokenPrincipal Principal = new(
         Guid.Parse("11111111-1111-7111-8111-111111111111"),
@@ -19,6 +20,12 @@ internal sealed class TestAccessTokenAuthenticator : IAccessTokenAuthenticator
         Principal.SessionId,
         PasswordChangeRequired: false);
 
+    private static readonly AccessTokenPrincipal PasswordChangeRequiredPrincipal = new(
+        Principal.AccountId,
+        Principal.TenantId,
+        Principal.SessionId,
+        PasswordChangeRequired: true);
+
     public ValueTask<AccessTokenAuthenticationResult> AuthenticateAsync(
         string accessToken,
         CancellationToken cancellationToken)
@@ -31,6 +38,11 @@ internal sealed class TestAccessTokenAuthenticator : IAccessTokenAuthenticator
         if (string.Equals(accessToken, ForeignTenantToken, StringComparison.Ordinal))
         {
             return ValueTask.FromResult(AccessTokenAuthenticationResult.Success(ForeignTenantPrincipal));
+        }
+
+        if (string.Equals(accessToken, PasswordChangeRequiredToken, StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult(AccessTokenAuthenticationResult.Success(PasswordChangeRequiredPrincipal));
         }
 
         return ValueTask.FromResult(AccessTokenAuthenticationResult.Failed());

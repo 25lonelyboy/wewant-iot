@@ -19,6 +19,8 @@ internal static class ProbeEndpoints
     internal const string ThrottledRoute = Route + "/throttled";
     internal const string AckRouteTemplate = Route + "/{id:guid}/ack";
     internal const string ProtectedRoute = Route + "/protected";
+    internal const string PasswordChangeAllowedRoute = Route + "/password-change-allowed";
+    internal const string DefaultPolicyRoute = Route + "/default-policy";
     internal const string AnonymousRoute = Route + "/anonymous";
 
     internal static string AckPath(Guid id) => $"{Route}/{id}/ack";
@@ -64,6 +66,10 @@ internal static class ProbeEndpoints
                 "Probe requests are throttled.")).ToResponse(http);
         }).AllowAnonymous();
         app.MapGet(ProtectedRoute, () => Results.Ok(new ProtectedProbe("protected")));
+        app.MapGet(PasswordChangeAllowedRoute, () => Results.Ok(new ProtectedProbe("password-change-allowed")))
+            .AllowDuringPasswordChange();
+        app.MapGet(DefaultPolicyRoute, () => Results.Ok(new ProtectedProbe("default-policy")))
+            .RequireAuthorization();
         app.MapGet(AnonymousRoute, () => Results.Ok(new ProtectedProbe("anonymous"))).AllowAnonymous();
         return app;
     }

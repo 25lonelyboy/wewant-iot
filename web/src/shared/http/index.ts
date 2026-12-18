@@ -14,6 +14,7 @@ export const apiClient = createApiClient({
   getHeaders: getTraceHeaders,
 })
 
+export { problemCopy } from './problem-copy'
 export {
   ApiProblemError,
   NetworkError,

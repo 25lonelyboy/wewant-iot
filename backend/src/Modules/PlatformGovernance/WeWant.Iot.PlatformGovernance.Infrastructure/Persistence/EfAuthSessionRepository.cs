@@ -14,5 +14,14 @@ internal sealed class EfAuthSessionRepository(PlatformGovernanceDbContext dbCont
             session => session.TenantId == tenantId && session.Id == sessionId,
             cancellationToken);
 
+    public async Task<IReadOnlyList<AuthSession>> ListByAccountIdAsync(
+        Guid tenantId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        await dbContext.AuthSessions
+            .Where(session => session.TenantId == tenantId && session.AccountId == accountId)
+            .OrderBy(session => session.CreatedAt)
+            .ToListAsync(cancellationToken);
+
     public void Add(AuthSession session) => dbContext.AuthSessions.Add(session);
 }

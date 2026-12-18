@@ -51,6 +51,13 @@ internal sealed class FakeAuthSessionRepository : WeWant.Iot.PlatformGovernance.
         Task.FromResult(this.Items.SingleOrDefault(
             session => session.TenantId == tenantId && session.Id == sessionId));
 
+    public Task<IReadOnlyList<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession>> ListByAccountIdAsync(
+        Guid tenantId,
+        Guid accountId,
+        CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession>>(
+            this.Items.Where(session => session.TenantId == tenantId && session.AccountId == accountId).ToList());
+
     public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession session) => this.Items.Add(session);
 }
 
@@ -124,6 +131,13 @@ internal sealed class FakeSecurityEventRepository : WeWant.Iot.PlatformGovernanc
 
     public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Auditing.SecurityEvent securityEvent) =>
         this.Items.Add(securityEvent);
+}
+
+internal sealed class FakeChangeAuditRepository : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IChangeAuditRepository
+{
+    public List<WeWant.Iot.PlatformGovernance.Core.Domain.Auditing.ChangeAudit> Items { get; } = [];
+
+    public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Auditing.ChangeAudit audit) => this.Items.Add(audit);
 }
 
 internal sealed class FakeUnitOfWork : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IUnitOfWork

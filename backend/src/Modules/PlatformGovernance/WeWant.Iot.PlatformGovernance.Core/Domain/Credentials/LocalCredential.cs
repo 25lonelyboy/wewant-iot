@@ -86,6 +86,16 @@ public sealed class LocalCredential
         this.PasswordHash = passwordHash;
     }
 
+    /// <summary>
+    /// 改密成功：替换口令哈希、记录改密时刻并清除强制改密标记。
+    /// </summary>
+    public void ChangePassword(string passwordHash, DateTimeOffset now)
+    {
+        this.UpdatePasswordHash(passwordHash);
+        this.PasswordChangedAt = now;
+        this.MustChangePassword = false;
+    }
+
     public bool IsBackoffActiveAt(DateTimeOffset now) =>
         this.DisabledAt is null && this.BackoffUntil is { } until && now < until;
 

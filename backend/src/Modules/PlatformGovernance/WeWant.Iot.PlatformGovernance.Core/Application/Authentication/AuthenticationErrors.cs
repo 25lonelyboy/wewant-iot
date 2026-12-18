@@ -11,6 +11,11 @@ public static class AuthenticationErrors
     public const string Unauthenticated = "platform.unauthenticated";
     public const string ValidationFailed = "platform.validation-failed";
     public const string TooManyAttempts = "platform.too-many-attempts";
+    public const string CurrentPasswordIncorrect = "platform.current-password-incorrect";
+    public const string PasswordTooShort = "platform.password-too-short";
+    public const string PasswordTooLong = "platform.password-too-long";
+    public const string PasswordBlocked = "platform.password-blocked";
+    public const string PasswordUnchanged = "platform.password-unchanged";
 
     public static Error InvalidCredentialsError() => new(
         ErrorType.Unauthorized,
@@ -32,4 +37,29 @@ public static class AuthenticationErrors
         ErrorType.TooManyRequests,
         TooManyAttempts,
         "Too many login attempts. Retry after the indicated delay.");
+
+    public static Error CurrentPasswordIncorrectError() => new(
+        ErrorType.Validation,
+        CurrentPasswordIncorrect,
+        "The current password is incorrect.");
+
+    public static Error PasswordTooShortError() => new(
+        ErrorType.Validation,
+        PasswordTooShort,
+        "The new password is shorter than the minimum length.");
+
+    public static Error PasswordTooLongError() => new(
+        ErrorType.Validation,
+        PasswordTooLong,
+        "The new password is longer than the maximum length.");
+
+    public static Error PasswordBlockedError() => new(
+        ErrorType.Validation,
+        PasswordBlocked,
+        "The new password is too common or contains account or product context.");
+
+    public static Error PasswordUnchangedError() => new(
+        ErrorType.Validation,
+        PasswordUnchanged,
+        "The new password must differ from the current password.");
 }

@@ -9,10 +9,22 @@ public sealed class PasswordPolicy(WeakPasswordBlocklist blocklist)
     public const int MinimumCodePoints = 15;
     public const int MaximumCodePoints = 128;
 
+    private static readonly string[] ProductContextWords = ["wewant", "wewantiot"];
+
     /// <summary>
-    /// 校验口令；上下文词至少包含登录名，调用方还应传入产品名等固定词。
+    /// 账号口令的唯一评估入口：固定产品词与登录名一起作为上下文拦截词，改密时另带上当前口令用于相同判断。
     /// </summary>
-    public PasswordPolicyResult Evaluate(string password, IEnumerable<string> contextWords)
+    public PasswordPolicyResult EvaluateForAccount(string password, string username, string? currentPassword = null) =>
+        this.Evaluate(password, ProductContextWords.Append(username), currentPassword);
+
+    /// <summary>
+    /// 校验口令；上下文词由调用方提供，账号场景应使用 <see cref="EvaluateForAccount"/> 带上登录名与产品词，
+    /// 改密时传入当前口令以拒绝相同口令。
+    /// </summary>
+    public PasswordPolicyResult Evaluate(
+        string password,
+        IEnumerable<string> contextWords,
+        string? currentPassword = null)
     {
         var normalized = PasswordText.Normalize(password);
         var length = PasswordText.CountCodePoints(normalized);
@@ -24,6 +36,12 @@ public sealed class PasswordPolicy(WeakPasswordBlocklist blocklist)
         if (length > MaximumCodePoints)
         {
             return new PasswordPolicyResult(PasswordPolicyViolation.TooLong, normalized);
+        }
+
+        if (currentPassword is not null
+            && string.Equals(normalized, PasswordText.Normalize(currentPassword), StringComparison.Ordinal))
+        {
+            return new PasswordPolicyResult(PasswordPolicyViolation.Unchanged, normalized);
         }
 
         var candidates = PasswordText.Variants(normalized);

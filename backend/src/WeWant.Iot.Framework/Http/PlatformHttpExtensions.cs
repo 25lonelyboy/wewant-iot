@@ -41,7 +41,15 @@ public static class PlatformHttpExtensions
                 PlatformAuthentication.Scheme,
                 _ => { });
         builder.Services.AddAuthorization(options =>
-            options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        {
+            var defaultPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new PasswordChangeCompletedRequirement())
+                .Build();
+            options.DefaultPolicy = defaultPolicy;
+            options.FallbackPolicy = defaultPolicy;
+        });
+        builder.Services.AddSingleton<IAuthorizationHandler, PasswordChangeCompletedHandler>();
 
         // 框架自产的问题响应（路由拒绝、状态码错误等）同样带平台 traceId，而不是默认的请求标识。
         builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>

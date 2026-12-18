@@ -1,0 +1,23 @@
+/**
+ * 平台稳定错误码到中文文案的映射（ADR-0019）：页面按 code 取文案，不解析后端 detail。
+ * 新增错误码时与后端规约错误码表在同一 PR 登记。
+ */
+const problemCopyByCode = new Map<string, string>([
+  ['platform.unexpected', '系统出了点问题，请稍后再试'],
+  ['platform.unauthenticated', '登录已失效，请重新登录'],
+  ['platform.invalid-credentials', '登录名或口令不正确'],
+  ['platform.too-many-attempts', '尝试太频繁，请稍后再试'],
+  ['platform.validation-failed', '填写内容有误，请检查后重试'],
+  ['platform.password-change-required', '请先修改口令后再继续'],
+  ['platform.current-password-incorrect', '当前口令不正确'],
+  ['platform.password-too-short', '新口令太短，请再长一些'],
+  ['platform.password-too-long', '新口令太长，请缩短一些'],
+  ['platform.password-blocked', '新口令太常见或容易猜到，请换一个'],
+  ['platform.password-unchanged', '新口令不能与当前口令相同'],
+])
+
+const fallbackProblemCopy = '操作失败，请稍后重试'
+
+export function problemCopy(code: string): string {
+  return problemCopyByCode.get(code) ?? fallbackProblemCopy
+}
