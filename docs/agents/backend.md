@@ -30,7 +30,7 @@
 - 可见性：组合入口实现 `IModule`，是模块主程序集唯一 public 类型；其余类型默认 internal，模块测试项目经 `InternalsVisibleTo` 访问。`Contracts` 是模块对外的唯一契约面，只放版本化集成事件契约、只读查询接口与只读 DTO，不含业务逻辑、持久化或 ASP.NET Core 类型。
 - 模块依赖：只允许按 [ADR-0012](../adr/0012-module-boundaries-and-split.md) 方向引用供方 `Contracts`——DeviceAssets → RealtimeMonitoring → ProductionCoordination → PerformanceAnalytics 的下游引用上游 `Contracts`；IntegrationEdge 可引用 DeviceAssets 与 ProductionCoordination 的 `Contracts`；PlatformGovernance 与 PlatformSupport 的 `Contracts` 可被所有业务模块引用且不反向依赖业务。其他模块主程序集一律不可引用。
 - 宿主只引用各模块主程序集（组合入口）与公共技术层，不直接使用模块内部命名空间。
-- 内核准入：至少两个模块要用、不含业务规则、只依赖 BCL；只放 `Result`、`Error` 与 `ErrorType`。
+- 内核准入：按 [ADR-0027](../adr/0027-kernel-admission-criteria.md) 的五条判断标准逐条对照——消费者、依赖收益、内容性质、横切程度、表达手段；新增内核类型在 PR 写明每条对照结论。内核只依赖 BCL，不设固定类型清单。
 - 公共技术层准入：跨模块的 HTTP/装配契约，或出现第二个消费者才上移的适配器；单一消费者留在模块内。内核与公共技术层不叫 Common/Shared。
 - 不设单适配器仓储端口：用例直接经模块自己的 DbContext 与查询访问持久化；原始 SQL 只出现在 `Persistence` 或持久化适配器内且必须参数化。真正会替换的缝保留小接口：密码哈希、令牌签发与保护、令牌生成、时间、标识与外部系统适配器；`IUnitOfWork` 可保留为模块内部事务协作者，不作为对外端口。
 
@@ -160,6 +160,7 @@
 
 ## 代码约定
 
+- 稳定代码：封闭代码集在领域枚举成员上一处声明，持久化检查约束取值与 HTTP wire 代码由同一解析派生，缺标注、重复代码或非法字符在解析时失败，不退化为成员名；Framework 的枚举 JSON 转换与 OpenAPI schema 读同一解析，不另设枚举 wire 名机制。开放词表字符串列的数据库约定见 [database.md](database.md#类型)。
 - 注释克制：能从代码本身读出的信息不写注释，注释只承载意图、约束与非显然的因果。公开成员不强制 XML 注释：强制需要 `GenerateDocumentationFile` 与大量补注释，会把注释从信息变成噪声，因此不开启，CS1591 不纳入零警告策略。
 - 注释写终态：不写「本切片」「本期」「后续切片」等进度语；注释描述长期成立的意图、约束与非显然因果，行为改动时同步更新。
 - 结构迁移与端口取消同步改写旧术语：合并项目、调整目录或删除端口后，搜索旧项目后缀、旧目录名与旧端口/角色名，更新生产源码注释与规约，不留与终态不符的描述。
@@ -193,3 +194,4 @@
 - [ADR-0021：后端工程结构与装配](../adr/0021-backend-structure-and-assembly.md)
 - [ADR-0025：认证与会话](../adr/0025-authentication-and-sessions.md)
 - [ADR-0026：后端工程结构：单项目模块、能力用例切片与跨模块契约边](../adr/0026-backend-module-and-use-case-slices.md)
+- [ADR-0027：内核定位与准入：零框架依赖的跨层契约与词表元数据](../adr/0027-kernel-admission-criteria.md)
