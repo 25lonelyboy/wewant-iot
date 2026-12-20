@@ -34,6 +34,16 @@
 - 公共技术层准入：跨模块的 HTTP/装配契约，或出现第二个消费者才上移的适配器；单一消费者留在模块内。内核与公共技术层不叫 Common/Shared。
 - 不设单适配器仓储端口：用例直接经模块自己的 DbContext 与查询访问持久化；原始 SQL 只出现在 `Persistence` 或持久化适配器内且必须参数化。真正会替换的缝保留小接口：密码哈希、令牌签发与保护、令牌生成、时间、标识与外部系统适配器；`IUnitOfWork` 可保留为模块内部事务协作者，不作为对外端口。
 
+## 公共技术层
+
+职责边界与决定见 [ADR-0028](../adr/0028-framework-responsibility-and-public-surface.md)。
+
+- `WeWant.Iot.Framework` 只拥有跨模块通用契约与装配：通用 HTTP 契约（JSON wire 约定、Problem 契约、请求日志作用域与请求上下文、跨域来源白名单与请求体上限等通用安全基线、OpenAPI 通用约定与通用 `bearerAuth` 安全方案描述）、站点身份 `Platform`、模块契约 `IModule`、平台标识与 `AddPlatformHttp`/`UsePlatformHttp` 组合入口；组合入口只装配不含业务逻辑，生产宿主与测试宿主共用同一条管道。
+- 认证方案、Bearer handler、claims 与主体声明、令牌校验、强制改密授权要求与放行元数据、默认与回退授权策略、401/403 Problem 响应归 PlatformGovernance，由平台治理模块的组合入口注册；Framework 只保留 `AddAuthentication`/`AddAuthorization` 基础接线与 `UseAuthentication`/`UseAuthorization` 中间件调用，不注册业务认证方案、业务授权要求或业务错误码，不注册任何业务模块时仍可组合。
+- 授权要求自带 `Error`，拒绝时写出该 `Error`；未携带 `Error` 时回退授权拒绝兜底平台码。权限与数据范围授权要求留在 PlatformGovernance，靠自带 `Error` 接入，不修改 Framework。
+- 公开面账本：Framework 维护显式公开类型账本，程序集公开面只能是账本内类型；新增 public 类型必须在同一 PR 改账本；实现类型默认 internal，仅受 DI、序列化或 ASP.NET 扩展点约束必须 public 的类型显式列入账本。
+- 目录与命名空间：`Http` 按关注点拆为 `Problems`（Problem 契约、声明表与统一失败写出）、`Json`（JSON wire 约定与转换器）、`OpenApi`（OpenAPI 约定、安全方案与转换器）、`RequestContext`（请求日志作用域、追踪与请求上下文）、`Security`（跨域来源白名单、请求体上限等通用安全基线）子目录与同名子命名空间（`WeWant.Iot.Framework.Http.<关注点>`），新跨模块 HTTP 约定落到对应关注点目录，不在 `Http` 根平铺文件；`PlatformHttpExtensions`（含 `UsePlatformHttp` 入口）留在 `Http` 根作唯一组合 seam；源码目录与声明命名空间逐级一致，目录与子命名空间单向依赖、无跨目录循环，`Http` 只单向依赖 `Platform`；不把 Framework 拆成多个项目。
+
 ## 切片与目录
 
 - 切片分两级：能力目录是定位与所有权单元，用例是最小行为单元与删除单元。能力目录按 [GLOSSARY.md](../../GLOSSARY.md) 的业务对象族取英文词复数命名（如 `Devices`、`PointTemplates`、`ShiftTemplates`），随第一个用例出现时建立，不预建空目录。
@@ -94,9 +104,17 @@
 
 对外的 REST/JSON、`/api/v1`、成功与失败形状、状态映射、版本与分页规则以 [ADR-0019](../adr/0019-http-contract-and-error-shape.md) 为准；实现入口是 `WeWant.Iot.Framework.Http`，生产宿主与测试宿主共用同一条管道。新增端点必须复用该管道，不自定义 JSON 或错误形状，也不使用成功信封。
 
+- Problem 契约由 `Http` 的 `Problems` 内部 module 以一张闭合声明表同源派生运行时 ProblemDetails 形状与 OpenAPI schema、失败响应组件与描述；模块只经返回 `IResult` 的出口返回失败（`ToResponse`、`ToCreatedResponse` 与 `Error` 转 `IResult` 的出口），不构造 `ProblemDetails` 对象，需要响应头的端点先设置响应头再返回结果。
+- 框架自产的路由级失败（未匹配路由或约束不匹配 404、方法不允许 405、媒体类型不支持 415）、请求体解析失败 400 与请求体过大 413 在认证之前或统一异常出口写成同一 Problem 形状，开发与生产环境一致；匿名请求的方法不允许与媒体类型不支持不被认证折成 401。错误响应字段、标题与需要 `Retry-After` 或 `no-store` 的端点行为保持既有约定。
+- OpenAPI 失败响应逐操作按操作结构派生：500 与 405 挂在所有操作，401/403 只挂在非匿名操作，413/415 只挂在带请求体的操作；端点特有的业务失败状态（400 校验、404、409、429、503 等）在端点映射处用 `.ProducesProblem(status)` 声明，描述与组件取自闭合声明表；声明的状态不在声明表时文档生成失败。
+
 ## 错误码
 
 错误码格式 `<模块>.<场景>`：小写英文、永不复用、永不本地化；平台级通用错误使用保留前缀 `platform`。本表是唯一注册表，新增码在同一 PR 登记并同步前端文案映射。
+
+- `platform.unauthenticated` 只有平台一处定义，平台治理模块引用同一常量。
+- 请求解析失败与带字段级 `errors` 的 `platform.validation-failed` 分开；授权拒绝兜底与 `platform.password-change-required` 分开；路由级失败共用一个平台码，由 HTTP 状态区分具体性质，不按 HTTP 状态逐行扩表。
+- 平台级共用码、授权拒绝兜底码与请求解析失败码的登记随其运行时实现同 PR 完成，本表不为未实现的码预占行；前端文案映射只为有界面分支价值的码写文案，协议级共用码走通用兜底。
 
 | code | 语义 | HTTP |
 |------|------|------|
@@ -153,7 +171,8 @@
 
 ## 安全
 
-- 业务端点默认要求认证、健康检查显式匿名是对外契约承诺；认证与鉴权由平台治理模块提供，管道不放占位策略。认证账号模型、本地登录、令牌与 Cookie、强制改密与认证管道契约见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
+- 业务端点默认要求认证、健康检查与认证入口（登录、刷新、登出）显式匿名是对外契约承诺；认证方案、Bearer handler、claims 与主体声明、令牌校验、强制改密授权要求与放行元数据、默认与回退授权策略与 401/403 Problem 响应归 PlatformGovernance 并随其组合入口注册（[ADR-0028](../adr/0028-framework-responsibility-and-public-surface.md)）；Framework 只保留通用 HTTP 契约、认证授权中间件接线与通用 `bearerAuth` 方案，管道不放占位策略。认证账号模型、本地登录、令牌与 Cookie、强制改密与认证端点约定见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
+- 授权拒绝写出授权要求自带的 `Error`；强制改密要求携带 `platform.password-change-required`，其余拒绝回退授权拒绝兜底平台码。
 - 跨域只认配置白名单；HSTS 只在生产启用；请求体上限走 Kestrel 配置。
 - 错误响应不含堆栈、内部异常消息或敏感字段；未预期异常统一映射为 500。
 - 登录端点按（来源 IP，归一化登录名）每分钟 10 次与来源 IP 每分钟 30 次限速，超限返回 429 ProblemDetails（`platform.too-many-attempts`）并带 `Retry-After`；账号级连续失败退避与本地凭据停用按 [ADR-0025](../adr/0025-authentication-and-sessions.md) 持久化。
@@ -173,10 +192,10 @@
 ## 测试与强制约束
 
 - 后端门是 `pnpm check:backend`：文档摘要格式检查、锁定模式还原、构建与测试整个解决方案；警告即错误。
-- 架构测试（`backend/tests/WeWant.Iot.ArchitectureTests`）强制：内核只依赖 BCL；Framework 不引用业务模块与宿主；模块之间不得引用主程序集，只按允许方向引用供方 `Contracts`；模块内 `Domain` 不依赖 EF Core、Npgsql 与 ASP.NET Core；命名空间分层方向与端点不直接依赖 DbContext、领域实体；模块公开面仅 `IModule` 实现与 `Contracts`，`Contracts` 不含业务逻辑、持久化与 ASP.NET Core 类型；迁移只存在于 `Persistence`；物理模块目录、解决方案、构建输出、`IModule` 声明与 `ModuleCatalog` 一一对应；模块生产源码目录与声明命名空间逐级一致；含密码、令牌、密钥、凭据等敏感字段的 record 不得依赖编译器生成的 `ToString`（须改为 class 或显式覆盖）；切片目录与命名规则；宿主不依赖模块内部命名空间；扩展类命名；跨模块订阅与投影的三类孤儿检查随机制落地建立。架构测试可按程序集名发现模块，仅用于覆盖校验，不参与宿主装配。
+- 架构测试（`backend/tests/WeWant.Iot.ArchitectureTests`）强制：内核只依赖 BCL；Framework 不引用业务模块与宿主，公开面属于显式公开类型账本，Framework 内目录与子命名空间依赖单向、无跨目录循环；模块之间不得引用主程序集，只按允许方向引用供方 `Contracts`；模块内 `Domain` 不依赖 EF Core、Npgsql 与 ASP.NET Core；命名空间分层方向与端点不直接依赖 DbContext、领域实体；模块公开面仅 `IModule` 实现与 `Contracts`，`Contracts` 不含业务逻辑、持久化与 ASP.NET Core 类型；迁移只存在于 `Persistence`；物理模块目录、解决方案、构建输出、`IModule` 声明与 `ModuleCatalog` 一一对应；模块与 Framework 生产源码目录与声明命名空间逐级一致；含密码、令牌、密钥、凭据等敏感字段的 record 不得依赖编译器生成的 `ToString`（须改为 class 或显式覆盖）；切片目录与命名规则；宿主不依赖模块内部命名空间；扩展类命名；跨模块订阅与投影的三类孤儿检查随机制落地建立。架构测试可按程序集名发现模块，仅用于覆盖校验，不参与宿主装配。
 - 架构测试按已文档化的允许终态编写（按需 `Contracts`、空模块、单文件用例等），不只匹配当前目录快照；判定优先依据类型与依赖语义而非当前命名后缀；每条变异演练逐一核对失败信息来自目标断言，分层断言不得用测试类整体失败代替目标路径变红。
 - 禁用 API 由 `Microsoft.CodeAnalysis.BannedApiAnalyzers` 在构建期拦截，清单以 `backend/BannedSymbols.txt` 为准：本地/系统时间、`Task.Result`、`Task.Wait` 与 `Guid.NewGuid`。替代：时间注入 `TimeProvider`，异步用 `await`，标识由平台标识契约生成。测试同样受清单约束，固定输入用常量或可控时钟。
-- 契约测试跑在只注册测试端点的测试宿主上，复用生产管道；模块行为测试放 `backend/tests/WeWant.Iot.<模块>.Tests`，目录镜像模块能力与用例。
+- 契约测试跑在只注册测试端点的测试宿主上，复用生产管道，测试宿主只覆盖框架通用 HTTP 契约与匿名端点，不伪造令牌认证器；生产认证管道、401/403、强制改密与放行元数据由平台治理模块测试与宿主测试覆盖；模块行为测试放 `backend/tests/WeWant.Iot.<模块>.Tests`，目录镜像模块能力与用例。
 - 守卫与契约测试的期望值独立于生产实现：期望用固定字面量或声明清单，不用与被测实现同构的公式生成；变异生产实现必须让对应断言变红。
 - 新增模块或依赖按 ticket 说明理由，依赖锁文件随同提交。
 
@@ -196,3 +215,4 @@
 - [ADR-0025：认证与会话](../adr/0025-authentication-and-sessions.md)
 - [ADR-0026：后端工程结构：单项目模块、能力用例切片与跨模块契约边](../adr/0026-backend-module-and-use-case-slices.md)
 - [ADR-0027：内核定位与准入：零框架依赖的跨层契约与词表元数据](../adr/0027-kernel-admission-criteria.md)
+- [ADR-0028：公共技术层职责与公开面：认证管道归平台治理、Problem 契约同源、公开类型账本与目录按关注点拆分](../adr/0028-framework-responsibility-and-public-surface.md)
