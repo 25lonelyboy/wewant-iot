@@ -108,17 +108,11 @@
       "wewant.iot.kernel": {
         "type": "Project"
       },
-      "wewant.iot.realtimemonitoring.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.realtimemonitoring.infrastructure": {
+      "wewant.iot.realtimemonitoring": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.RealtimeMonitoring.Core": "[1.0.0, )"
+          "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
       "Microsoft.AspNetCore.OpenApi": {

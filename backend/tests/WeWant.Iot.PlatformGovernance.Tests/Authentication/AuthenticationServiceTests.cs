@@ -1,12 +1,12 @@
 using System.Text;
 using System.Text.Json;
 using WeWant.Iot.Kernel.Results;
-using WeWant.Iot.PlatformGovernance.Core.Application.Authentication;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Accounts;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Auditing;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Credentials;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Sessions;
+using WeWant.Iot.PlatformGovernance.Application.Authentication;
+using WeWant.Iot.PlatformGovernance.Domain.Accounts;
+using WeWant.Iot.PlatformGovernance.Domain.Auditing;
+using WeWant.Iot.PlatformGovernance.Domain.Credentials;
+using WeWant.Iot.PlatformGovernance.Domain.Passwords;
+using WeWant.Iot.PlatformGovernance.Domain.Sessions;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Authentication;

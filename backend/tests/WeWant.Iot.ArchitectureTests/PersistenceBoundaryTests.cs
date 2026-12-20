@@ -1,4 +1,8 @@
-using System.Reflection;
+using ArchUnitNET.Domain.Extensions;
+using ArchUnitNET.Fluent;
+using ArchUnitNET.Fluent.Extensions;
+using ArchUnitNET.Loader;
+using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 namespace WeWant.Iot.ArchitectureTests;
 
@@ -6,24 +10,56 @@ public sealed class PersistenceBoundaryTests
 {
     private const string MigrationBaseType = "Microsoft.EntityFrameworkCore.Migrations.Migration";
 
+    private static readonly string[] ForbiddenNamespaceRoots =
+    [
+        "Microsoft.EntityFrameworkCore",
+        "Npgsql",
+        "Microsoft.AspNetCore",
+    ];
+
+    private static readonly string[] IsolatedLayers = ["Domain", "Application"];
+
     [Fact]
-    public void ModuleCoresDoNotReferenceEfCoreOrAspNetCore()
+    public void DomainAndApplicationNamespacesDoNotDependOnDataAccessOrWebAssemblies()
     {
-        var offenders = ModuleAssemblies.LoadAll()
-            .Where(assembly => assembly.GetName().Name!.EndsWith(".Core", StringComparison.Ordinal))
-            .SelectMany(assembly => assembly.GetReferencedAssemblies()
-                .Select(reference => reference.Name!)
-                .Where(IsDataAccessOrWebAssembly)
-                .Select(name => $"{assembly.GetName().Name} -> {name}"))
-            .ToArray();
+        var modules = ModuleAssemblies.LoadAll();
+        var architecture = new ArchLoader()
+            .LoadAssembliesIncludingDependencies(modules.ToArray(), recursive: false)
+            .Build();
+
+        var failures = new List<string>();
+        foreach (var module in modules.Select(ModuleAssemblies.ModuleOf))
+        {
+            foreach (var layer in IsolatedLayers)
+            {
+                var sourceNamespace = $"WeWant.Iot.{module}.{layer}";
+                if (!architecture.Types.Any(type => type.ResidesInNamespaceOrBelow(sourceNamespace)))
+                {
+                    continue;
+                }
+
+                foreach (var forbiddenRoot in ForbiddenNamespaceRoots)
+                {
+                    IArchRule rule = Types().That()
+                        .ResideInNamespaceOrBelow(sourceNamespace)
+                        .Should()
+                        .NotDependOnAnyTypesThat()
+                        .ResideInNamespaceOrBelow(forbiddenRoot);
+
+                    failures.AddRange(rule.Evaluate(architecture)
+                        .Where(result => !result.Passed)
+                        .Select(result => result.Description));
+                }
+            }
+        }
 
         Assert.True(
-            offenders.Length == 0,
-            $"模块 Core 只能引用内核，不得引用 EF Core、Npgsql 或 ASP.NET Core，实际：{string.Join(", ", offenders)}");
+            failures.Count == 0,
+            $"模块 Domain 与 Application 命名空间不得依赖 EF Core、Npgsql 或 ASP.NET Core，实际：{string.Join(Environment.NewLine, failures)}");
     }
 
     [Fact]
-    public void MigrationsLiveOnlyInInfrastructureAssemblies()
+    public void MigrationsLiveOnlyInPersistenceNamespaces()
     {
         var migrations = ModuleAssemblies.LoadAll()
             .SelectMany(assembly => assembly.GetTypes()
@@ -33,20 +69,24 @@ public sealed class PersistenceBoundaryTests
 
         Assert.NotEmpty(migrations);
         var offenders = migrations
-            .Where(migration => !migration.Assembly.GetName().Name!.EndsWith(
-                ".Infrastructure",
-                StringComparison.Ordinal))
+            .Where(migration => !IsPersistenceNamespace(
+                migration.Type.Namespace,
+                ModuleAssemblies.ModuleOf(migration.Assembly)))
             .Select(migration => $"{migration.Type.FullName}（{migration.Assembly.GetName().Name}）")
             .ToArray();
 
         Assert.True(
             offenders.Length == 0,
-            $"EF 迁移只能放在模块 Infrastructure 项目，实际：{string.Join(", ", offenders)}");
+            $"EF 迁移只能放在模块 Persistence 命名空间，实际：{string.Join(", ", offenders)}");
     }
 
-    private static bool IsDataAccessOrWebAssembly(string name) =>
-        name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
-        || name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal)
-        || name.Equals("Npgsql", StringComparison.Ordinal)
-        || name.StartsWith("Npgsql.", StringComparison.Ordinal);
+    private static bool IsPersistenceNamespace(string? nameSpace, string module)
+    {
+        var segments = nameSpace?.Split('.');
+        return segments is { Length: >= 4 }
+            && segments[0] == "WeWant"
+            && segments[1] == "Iot"
+            && segments[2] == module
+            && segments[3] == "Persistence";
+    }
 }

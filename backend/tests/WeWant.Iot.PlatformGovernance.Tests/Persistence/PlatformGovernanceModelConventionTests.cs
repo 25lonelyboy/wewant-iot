@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Accounts;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Auditing;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Sessions;
-using WeWant.Iot.PlatformGovernance.Infrastructure.Persistence;
+using WeWant.Iot.PlatformGovernance.Domain.Accounts;
+using WeWant.Iot.PlatformGovernance.Domain.Auditing;
+using WeWant.Iot.PlatformGovernance.Domain.Sessions;
+using WeWant.Iot.PlatformGovernance.Persistence;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Persistence;
 

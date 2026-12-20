@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-
-  <ItemGroup>
-    <ProjectReference Include="..\WeWant.Iot.PerformanceAnalytics.Core\WeWant.Iot.PerformanceAnalytics.Core.csproj" />
-    <ProjectReference Include="..\..\..\WeWant.Iot.Framework\WeWant.Iot.Framework.csproj" />
-  </ItemGroup>
-
-</Project>

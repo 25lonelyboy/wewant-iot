@@ -20,7 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Modules\PlatformGovernance\WeWant.Iot.PlatformGovernance.Infrastructure\WeWant.Iot.PlatformGovernance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\PlatformGovernance\WeWant.Iot.PlatformGovernance\WeWant.Iot.PlatformGovernance.csproj" />
   </ItemGroup>
 
 </Project>

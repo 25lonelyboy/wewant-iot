@@ -1,11 +1,11 @@
-using WeWant.Iot.DeviceAssets.Infrastructure;
+using WeWant.Iot.DeviceAssets;
 using WeWant.Iot.Framework.Modules;
-using WeWant.Iot.IntegrationEdge.Infrastructure;
-using WeWant.Iot.PerformanceAnalytics.Infrastructure;
-using WeWant.Iot.PlatformGovernance.Infrastructure;
-using WeWant.Iot.PlatformSupport.Infrastructure;
-using WeWant.Iot.ProductionCoordination.Infrastructure;
-using WeWant.Iot.RealtimeMonitoring.Infrastructure;
+using WeWant.Iot.IntegrationEdge;
+using WeWant.Iot.PerformanceAnalytics;
+using WeWant.Iot.PlatformGovernance;
+using WeWant.Iot.PlatformSupport;
+using WeWant.Iot.ProductionCoordination;
+using WeWant.Iot.RealtimeMonitoring;
 
 namespace WeWant.Iot.Host;
 

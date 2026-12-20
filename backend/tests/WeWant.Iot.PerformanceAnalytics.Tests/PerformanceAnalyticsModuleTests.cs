@@ -1,5 +1,5 @@
 using WeWant.Iot.Framework.Modules;
-using WeWant.Iot.PerformanceAnalytics.Infrastructure;
+using WeWant.Iot.PerformanceAnalytics;
 
 namespace WeWant.Iot.PerformanceAnalytics.Tests;
 
@@ -11,6 +11,6 @@ public sealed class PerformanceAnalyticsModuleTests
         IModule module = new PerformanceAnalyticsModule();
 
         Assert.Equal("PerformanceAnalytics", module.Name);
-        Assert.Equal("WeWant.Iot.PerformanceAnalytics.Infrastructure", typeof(PerformanceAnalyticsModule).Assembly.GetName().Name);
+        Assert.Equal("WeWant.Iot.PerformanceAnalytics", typeof(PerformanceAnalyticsModule).Assembly.GetName().Name);
     }
 }

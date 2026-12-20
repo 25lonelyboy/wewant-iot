@@ -98,17 +98,11 @@
           "xunit.extensibility.core": "[2.9.3]"
         }
       },
-      "wewant.iot.deviceassets.core": {
+      "wewant.iot.deviceassets": {
         "type": "Project",
         "dependencies": {
+          "WeWant.Iot.Framework": "[1.0.0, )",
           "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.deviceassets.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.DeviceAssets.Core": "[1.0.0, )",
-          "WeWant.Iot.Framework": "[1.0.0, )"
         }
       },
       "wewant.iot.framework": {

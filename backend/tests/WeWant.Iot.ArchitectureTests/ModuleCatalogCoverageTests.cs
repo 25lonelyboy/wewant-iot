@@ -28,8 +28,8 @@ public sealed class ModuleCatalogCoverageTests
     [Fact]
     public void EverySolutionModuleIsPresentInTheBuildOutput()
     {
-        var declaredBySolution = SolutionModules.InfrastructureAssemblyNames();
-        var discovered = ModuleAssemblies.LoadInfrastructure()
+        var declaredBySolution = SolutionModules.ModuleAssemblyNames();
+        var discovered = ModuleAssemblies.LoadAll()
             .Select(assembly => assembly.GetName().Name!)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
@@ -43,7 +43,7 @@ public sealed class ModuleCatalogCoverageTests
         var directories = SolutionModules.ModuleDirectories()
             .Select(path => Path.GetFileName(path)!)
             .ToArray();
-        var declaredBySolution = SolutionModules.InfrastructureAssemblyNames()
+        var declaredBySolution = SolutionModules.ModuleAssemblyNames()
             .Select(ModuleAssemblies.ModuleOf)
             .Distinct(StringComparer.Ordinal)
             .OrderBy(name => name, StringComparer.Ordinal)
@@ -53,26 +53,46 @@ public sealed class ModuleCatalogCoverageTests
     }
 
     [Fact]
-    public void EveryModuleDirectoryDeclaresCoreAndInfrastructureProjects()
+    public void EveryModuleDirectoryDeclaresItsMainProject()
     {
         foreach (var directory in SolutionModules.ModuleDirectories())
         {
             var module = Path.GetFileName(directory);
-            var core = Path.Combine(directory, $"WeWant.Iot.{module}.Core", $"WeWant.Iot.{module}.Core.csproj");
-            var infrastructure = Path.Combine(
-                directory,
-                $"WeWant.Iot.{module}.Infrastructure",
-                $"WeWant.Iot.{module}.Infrastructure.csproj");
+            var expected = Path.Combine(directory, $"WeWant.Iot.{module}", $"WeWant.Iot.{module}.csproj");
 
-            Assert.True(File.Exists(core), $"{module} 目录缺少 Core 项目：{core}");
-            Assert.True(File.Exists(infrastructure), $"{module} 目录缺少 Infrastructure 项目：{infrastructure}");
+            Assert.True(File.Exists(expected), $"{module} 目录缺少模块主项目：{expected}");
         }
+    }
+
+    [Fact]
+    public void LegacyCoreAndInfrastructureProjectsAreGone()
+    {
+        var legacyProjectSuffixes = new[] { ".Core.csproj", ".Infrastructure.csproj" };
+        var legacyProjects = SolutionModules.ModuleProjectPaths()
+            .Concat(SolutionModules.ModuleDirectories()
+                .SelectMany(directory => Directory.EnumerateFiles(directory, "*.csproj", SearchOption.AllDirectories)))
+            .Where(path => legacyProjectSuffixes.Any(suffix => path.EndsWith(suffix, StringComparison.Ordinal)))
+            .ToArray();
+
+        Assert.True(
+            legacyProjects.Length == 0,
+            $"不得再保留 .Core/.Infrastructure 项目，实际：{string.Join(", ", legacyProjects)}");
+
+        var legacyAssemblies = Directory.EnumerateFiles(AppContext.BaseDirectory, "WeWant.Iot.*.dll")
+            .Select(Path.GetFileName)
+            .Where(name => name!.EndsWith(".Core.dll", StringComparison.Ordinal)
+                || name.EndsWith(".Infrastructure.dll", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.True(
+            legacyAssemblies.Length == 0,
+            $"构建输出不得再包含 .Core/.Infrastructure 程序集，实际：{string.Join(", ", legacyAssemblies)}");
     }
 
     [Fact]
     public void EveryModuleAssemblyDeclaresExactlyOneModule()
     {
-        var assemblies = ModuleAssemblies.LoadInfrastructure();
+        var assemblies = ModuleAssemblies.LoadAll();
 
         Assert.Equal(ExpectedNames.Length, assemblies.Count);
         foreach (var assembly in assemblies)
@@ -87,7 +107,7 @@ public sealed class ModuleCatalogCoverageTests
     [Fact]
     public void CatalogCoversEveryDeclaredModule()
     {
-        var declared = ModuleAssemblies.LoadInfrastructure()
+        var declared = ModuleAssemblies.LoadAll()
             .SelectMany(DeclaredModules)
             .OrderBy(type => type.FullName, StringComparer.Ordinal)
             .ToArray();

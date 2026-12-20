@@ -105,17 +105,11 @@
           "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
-      "wewant.iot.integrationedge.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.integrationedge.infrastructure": {
+      "wewant.iot.integrationedge": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.IntegrationEdge.Core": "[1.0.0, )"
+          "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
       "wewant.iot.kernel": {
