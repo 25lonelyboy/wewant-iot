@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WeWant.Iot.Kernel.Results;
+using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Domain.Credentials;
 using WeWant.Iot.PlatformGovernance.Domain.Passwords;
@@ -299,5 +300,26 @@ public sealed class ChangePasswordUseCaseTests
             ErrorType.Unauthorized,
             AuthenticationErrors.Unauthenticated);
         Assert.True(Assert.Single(this.auth.Credentials.Items).MustChangePassword);
+    }
+
+    [Fact]
+    public void ChangePasswordPayloadTextOmitsSecrets()
+    {
+        var command = new ChangePasswordCommand(
+            TenantId,
+            AccountId,
+            Guid.Parse("00000000-0000-0000-0000-000000000101"),
+            Password,
+            NewPassword);
+        Assert.DoesNotContain(Password, command.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(NewPassword, command.ToString(), StringComparison.Ordinal);
+
+        var result = new ChangePasswordResult(
+            "access-secret-token",
+            Now,
+            "refresh-secret-token",
+            new AccountProfile(AccountId, "alice", "Alice", AccountStatus.Active, false));
+        Assert.DoesNotContain("access-secret-token", result.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("refresh-secret-token", result.ToString(), StringComparison.Ordinal);
     }
 }

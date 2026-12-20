@@ -298,4 +298,17 @@ public sealed class LoginUseCaseTests
         AssertEvent(Assert.Single(this.auth.SecurityEvents.Items), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.CredentialMissing);
         Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
     }
+
+    [Fact]
+    public async Task LoginCommandAndResultTextOmitSecrets()
+    {
+        var command = new LoginCommand(TenantId, "alice", Password);
+        Assert.DoesNotContain(Password, command.ToString(), StringComparison.Ordinal);
+
+        var result = await this.auth.Login.ExecuteAsync(command, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.DoesNotContain(result.Value.AccessToken, result.Value.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(result.Value.RefreshToken, result.Value.ToString(), StringComparison.Ordinal);
+    }
 }

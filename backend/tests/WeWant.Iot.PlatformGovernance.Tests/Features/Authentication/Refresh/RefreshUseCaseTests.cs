@@ -1,4 +1,5 @@
 using WeWant.Iot.Kernel.Results;
+using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Domain.Sessions;
 using WeWant.Iot.PlatformGovernance.Features.Authentication;
@@ -216,5 +217,21 @@ public sealed class RefreshUseCaseTests
             AuthenticationErrors.Unauthenticated);
         Assert.Empty(this.auth.SecurityEvents.Items);
         Assert.Equal(0, this.auth.UnitOfWork.SaveCount);
+    }
+
+    [Fact]
+    public void RefreshCommandAndResultTextOmitTokens()
+    {
+        const string RawToken = "refresh-secret-token";
+        var command = new RefreshCommand(TenantId, RawToken);
+        Assert.DoesNotContain(RawToken, command.ToString(), StringComparison.Ordinal);
+
+        var result = new RefreshResult(
+            "access-secret-token",
+            Now,
+            RawToken,
+            new AccountProfile(AccountId, "alice", "Alice", AccountStatus.Active, true));
+        Assert.DoesNotContain("access-secret-token", result.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(RawToken, result.ToString(), StringComparison.Ordinal);
     }
 }

@@ -6,7 +6,7 @@ using WeWant.Iot.PlatformGovernance.Persistence;
 namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 /// <summary>
-/// refresh 令牌签发协作者：生成明文、只落哈希，过期时刻取空闲期与会话绝对过期中的较早者。
+/// refresh 令牌签发协作者：生成明文、只落哈希并登记到 refresh 令牌仓储，过期时刻取空闲期与会话绝对过期中的较早者。
 /// </summary>
 internal sealed class RefreshTokenIssuer(
     IRefreshTokenGenerator refreshTokenGenerator,

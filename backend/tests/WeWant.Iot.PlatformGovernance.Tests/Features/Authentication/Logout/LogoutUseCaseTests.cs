@@ -56,4 +56,13 @@ public sealed class LogoutUseCaseTests
             CancellationToken.None)).IsSuccess);
         Assert.Equal(2, this.auth.UnitOfWork.SaveCount);
     }
+
+    [Fact]
+    public void LogoutCommandTextOmitsRefreshToken()
+    {
+        const string RawToken = "refresh-secret-token";
+        var command = new LogoutCommand(TenantId, RawToken);
+
+        Assert.DoesNotContain(RawToken, command.ToString(), StringComparison.Ordinal);
+    }
 }

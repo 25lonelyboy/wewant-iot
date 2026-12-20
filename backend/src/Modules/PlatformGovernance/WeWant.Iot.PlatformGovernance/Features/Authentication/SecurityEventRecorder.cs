@@ -1,3 +1,4 @@
+using System.Text.Json;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Persistence;
@@ -28,4 +29,7 @@ internal sealed class SecurityEventRecorder(
             accountId,
             source,
             detail));
+
+    public static string ReasonDetail(string reason) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?> { ["reason"] = reason });
 }

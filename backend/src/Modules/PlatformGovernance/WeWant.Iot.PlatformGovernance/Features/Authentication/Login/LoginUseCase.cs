@@ -67,7 +67,7 @@ internal sealed class LoginUseCase(
                 SecurityEventOutcome.Failure,
                 accountId: null,
                 SecurityEventSource.Local,
-                ReasonDetail(SecurityEventReasons.InvalidUsername));
+                SecurityEventRecorder.ReasonDetail(SecurityEventReasons.InvalidUsername));
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return Result.Fail<LoginResult>(AuthenticationErrors.InvalidCredentialsError());
         }
@@ -179,7 +179,7 @@ internal sealed class LoginUseCase(
             SecurityEventOutcome.Failure,
             accountId,
             SecurityEventSource.Local,
-            ReasonDetail(reason));
+            SecurityEventRecorder.ReasonDetail(reason));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Fail<LoginResult>(AuthenticationErrors.InvalidCredentialsError());
     }
@@ -199,7 +199,7 @@ internal sealed class LoginUseCase(
             SecurityEventOutcome.Failure,
             accountId,
             SecurityEventSource.Local,
-            ReasonDetail(SecurityEventReasons.BackoffActive));
+            SecurityEventRecorder.ReasonDetail(SecurityEventReasons.BackoffActive));
         securityEvents.Add(
             tenantId,
             now,
@@ -227,7 +227,7 @@ internal sealed class LoginUseCase(
             SecurityEventOutcome.Failure,
             accountId,
             SecurityEventSource.Local,
-            ReasonDetail(SecurityEventReasons.WrongPassword));
+            SecurityEventRecorder.ReasonDetail(SecurityEventReasons.WrongPassword));
         if (credential.DisabledAt is not null)
         {
             securityEvents.Add(
@@ -258,8 +258,6 @@ internal sealed class LoginUseCase(
     private async Task VerifyDummyAsync(string password, CancellationToken cancellationToken) =>
         _ = await passwordHasher.VerifyAsync(password, PasswordDummyHash.Encoded, cancellationToken);
 
-    private static string ReasonDetail(string reason) =>
-        JsonSerializer.Serialize(new Dictionary<string, object?> { ["reason"] = reason });
 
     private static string BackoffDetail(string reason, int failedAttemptCount, DateTimeOffset backoffUntil) =>
         JsonSerializer.Serialize(new Dictionary<string, object?>

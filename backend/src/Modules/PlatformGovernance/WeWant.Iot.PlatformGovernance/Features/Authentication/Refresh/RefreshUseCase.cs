@@ -1,4 +1,3 @@
-using System.Text.Json;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
@@ -115,22 +114,15 @@ internal sealed class RefreshUseCase(
         var predecessor = await refreshTokens.FindBySuccessorIdAsync(tenantId, currentToken.Id, cancellationToken);
         predecessor?.ClearGraceMaterial();
 
-        securityEvents.Add(
+        return await this.CompleteGrantAsync(
             tenantId,
             now,
-            AuditCodes.EventTokenRotated,
-            SecurityEventOutcome.Success,
-            session.AccountId,
-            SecurityEventSource.System,
-            detail: null);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        var grant = sessionGrantIssuer.Issue(account, session.Id, passwordChangeRequired, now);
-        return Result.Ok(new RefreshResult(
-            grant.AccessToken,
-            grant.AccessTokenExpiresAt,
+            session,
+            account,
+            passwordChangeRequired,
             rotatedRawToken,
-            grant.Account));
+            AuditCodes.EventTokenRotated,
+            cancellationToken);
     }
 
     private async Task<Result<RefreshResult>> ReuseGraceOrDetectReplayAsync(
@@ -159,25 +151,46 @@ internal sealed class RefreshUseCase(
                     return Result.Fail<RefreshResult>(AuthenticationErrors.UnauthenticatedError());
                 }
 
-                securityEvents.Add(
+                return await this.CompleteGrantAsync(
                     tenantId,
                     now,
-                    AuditCodes.EventTokenGraceReused,
-                    SecurityEventOutcome.Success,
-                    session.AccountId,
-                    SecurityEventSource.System,
-                    detail: null);
-                await unitOfWork.SaveChangesAsync(cancellationToken);
-                var grant = sessionGrantIssuer.Issue(account, session.Id, passwordChangeRequired, now);
-                return Result.Ok(new RefreshResult(
-                    grant.AccessToken,
-                    grant.AccessTokenExpiresAt,
+                    session,
+                    account,
+                    passwordChangeRequired,
                     graceRefreshToken,
-                    grant.Account));
+                    AuditCodes.EventTokenGraceReused,
+                    cancellationToken);
             }
         }
 
         return await this.DetectReplayAsync(tenantId, now, currentToken, session, cancellationToken);
+    }
+
+    private async Task<Result<RefreshResult>> CompleteGrantAsync(
+        Guid tenantId,
+        DateTimeOffset now,
+        AuthSession session,
+        Account account,
+        bool passwordChangeRequired,
+        string rawRefreshToken,
+        string securityEventType,
+        CancellationToken cancellationToken)
+    {
+        securityEvents.Add(
+            tenantId,
+            now,
+            securityEventType,
+            SecurityEventOutcome.Success,
+            session.AccountId,
+            SecurityEventSource.System,
+            detail: null);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        var grant = sessionGrantIssuer.Issue(account, session.Id, passwordChangeRequired, now);
+        return Result.Ok(new RefreshResult(
+            grant.AccessToken,
+            grant.AccessTokenExpiresAt,
+            rawRefreshToken,
+            grant.Account));
     }
 
     private async Task<Result<RefreshResult>> DetectReplayAsync(
@@ -201,7 +214,7 @@ internal sealed class RefreshUseCase(
             SecurityEventOutcome.Failure,
             session.AccountId,
             SecurityEventSource.System,
-            ReasonDetail(SecurityEventReasons.RefreshReplay));
+            SecurityEventRecorder.ReasonDetail(SecurityEventReasons.RefreshReplay));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Fail<RefreshResult>(AuthenticationErrors.UnauthenticatedError());
     }
@@ -239,7 +252,4 @@ internal sealed class RefreshUseCase(
 
         return (account, credential?.MustChangePassword ?? false);
     }
-
-    private static string ReasonDetail(string reason) =>
-        JsonSerializer.Serialize(new Dictionary<string, object?> { ["reason"] = reason });
 }
