@@ -25,6 +25,23 @@ internal static class DatabaseTestSupport
         return (long)(await command.ExecuteScalarAsync() ?? 0L);
     }
 
+    internal static async Task<string?> TextAsync(
+        string connectionString,
+        string sql,
+        params (string Name, object Value)[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        foreach (var (name, value) in parameters)
+        {
+            command.Parameters.AddWithValue(name, value);
+        }
+
+        var result = await command.ExecuteScalarAsync();
+        return result is null or DBNull ? null : (string)result;
+    }
+
     internal static Task<long> CountAsync(string connectionString, string table) =>
         ScalarAsync(
             connectionString,
