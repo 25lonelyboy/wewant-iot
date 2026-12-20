@@ -8,7 +8,8 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WeWant.Iot.Framework.Http;
-using WeWant.Iot.Kernel.Results;using WeWant.Iot.PlatformGovernance.Features.Authentication;
+using WeWant.Iot.Kernel.Results;
+using WeWant.Iot.PlatformGovernance.Features.Authentication;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
 using WeWant.Iot.PlatformGovernance.Persistence;
 
