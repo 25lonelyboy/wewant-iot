@@ -162,6 +162,7 @@
 
 - 注释克制：能从代码本身读出的信息不写注释，注释只承载意图、约束与非显然的因果。公开成员不强制 XML 注释：强制需要 `GenerateDocumentationFile` 与大量补注释，会把注释从信息变成噪声，因此不开启，CS1591 不纳入零警告策略。
 - 注释写终态：不写「本切片」「本期」「后续切片」等进度语；注释描述长期成立的意图、约束与非显然因果，行为改动时同步更新。
+- 结构迁移与端口取消同步改写旧术语：合并项目、调整目录或删除端口后，搜索旧项目后缀、旧目录名与旧端口/角色名，更新生产源码注释与规约，不留与终态不符的描述。
 - 文档摘要统一三行：`<summary>`、正文与 `</summary>` 各占一行，单行写法由后端门拦截。
 - 扩展类命名：生产程序集中含扩展方法的静态类以 `Extensions` 结尾，文件名与类型名一致，由架构测试强制。
 - 映射类不混扩展语法：扩展方法只用于把已有类型接入平台管道；纯映射与转换用静态方法。
@@ -171,7 +172,8 @@
 ## 测试与强制约束
 
 - 后端门是 `pnpm check:backend`：文档摘要格式检查、锁定模式还原、构建与测试整个解决方案；警告即错误。
-- 架构测试（`backend/tests/WeWant.Iot.ArchitectureTests`）强制：内核只依赖 BCL；Framework 不引用业务模块与宿主；模块之间不得引用主程序集，只按允许方向引用供方 `Contracts`；模块内 `Domain` 不依赖 EF Core、Npgsql 与 ASP.NET Core；命名空间分层方向与端点不直接依赖 DbContext、领域实体；模块公开面仅 `IModule` 实现与 `Contracts`，`Contracts` 不含业务逻辑、持久化与 ASP.NET Core 类型；迁移只存在于 `Persistence`；物理模块目录、解决方案、构建输出、`IModule` 声明与 `ModuleCatalog` 一一对应；切片目录与命名规则；宿主不依赖模块内部命名空间；扩展类命名；跨模块订阅与投影的三类孤儿检查随机制落地建立。架构测试可按程序集名发现模块，仅用于覆盖校验，不参与宿主装配。
+- 架构测试（`backend/tests/WeWant.Iot.ArchitectureTests`）强制：内核只依赖 BCL；Framework 不引用业务模块与宿主；模块之间不得引用主程序集，只按允许方向引用供方 `Contracts`；模块内 `Domain` 不依赖 EF Core、Npgsql 与 ASP.NET Core；命名空间分层方向与端点不直接依赖 DbContext、领域实体；模块公开面仅 `IModule` 实现与 `Contracts`，`Contracts` 不含业务逻辑、持久化与 ASP.NET Core 类型；迁移只存在于 `Persistence`；物理模块目录、解决方案、构建输出、`IModule` 声明与 `ModuleCatalog` 一一对应；模块生产源码目录与声明命名空间逐级一致；含密码、令牌、密钥、凭据等敏感字段的 record 不得依赖编译器生成的 `ToString`（须改为 class 或显式覆盖）；切片目录与命名规则；宿主不依赖模块内部命名空间；扩展类命名；跨模块订阅与投影的三类孤儿检查随机制落地建立。架构测试可按程序集名发现模块，仅用于覆盖校验，不参与宿主装配。
+- 架构测试按已文档化的允许终态编写（按需 `Contracts`、空模块、单文件用例等），不只匹配当前目录快照；判定优先依据类型与依赖语义而非当前命名后缀；每条变异演练逐一核对失败信息来自目标断言，分层断言不得用测试类整体失败代替目标路径变红。
 - 禁用 API 由 `Microsoft.CodeAnalysis.BannedApiAnalyzers` 在构建期拦截，清单以 `backend/BannedSymbols.txt` 为准：本地/系统时间、`Task.Result`、`Task.Wait` 与 `Guid.NewGuid`。替代：时间注入 `TimeProvider`，异步用 `await`，标识由平台标识契约生成。测试同样受清单约束，固定输入用常量或可控时钟。
 - 契约测试跑在只注册测试端点的测试宿主上，复用生产管道；模块行为测试放 `backend/tests/WeWant.Iot.<模块>.Tests`，目录镜像模块能力与用例。
 - 新增模块或依赖按 ticket 说明理由，依赖锁文件随同提交。

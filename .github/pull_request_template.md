@@ -2,7 +2,7 @@
 
 <!-- 评审最低门槛见 ../docs/agents/definition-of-done.md，七条由评审者按 diff 核对，不在正文勾选。 -->
 <!-- 小节名沿用开 PR 工具的固定模板，正文用中文（见 ../docs/agents/doc-discipline.md 的语言策略）。 -->
-<!-- 关联 issue 用 Closes #<编号>，squash 合并后自动关单。 -->
+<!-- 关联 issue 用 Closes #<编号>，squash 合并后自动关单；父 spec 的最后一个子切片同时写 Closes #<父 spec>（见 ../docs/agents/collaboration.md）。 -->
 
 ## Summary
 
