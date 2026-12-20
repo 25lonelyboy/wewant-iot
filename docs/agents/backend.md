@@ -104,7 +104,7 @@
 
 对外的 REST/JSON、`/api/v1`、成功与失败形状、状态映射、版本与分页规则以 [ADR-0019](../adr/0019-http-contract-and-error-shape.md) 为准；实现入口是 `WeWant.Iot.Framework.Http`，生产宿主与测试宿主共用同一条管道。新增端点必须复用该管道，不自定义 JSON 或错误形状，也不使用成功信封。
 
-- Problem 契约由 `Http` 的 `Problems` 内部 module 以一张闭合声明表同源派生运行时 ProblemDetails 形状与 OpenAPI schema、失败响应组件与描述；模块只经返回 `IResult` 的出口返回失败（`ToResponse`、`ToCreatedResponse` 与 `Error` 转 `IResult` 的出口），不构造 `ProblemDetails` 对象，需要响应头的端点先设置响应头再返回结果。
+- Problem 契约由 `Http` 的 `Problems` 内部 module 以一张闭合声明表同源派生运行时 ProblemDetails 形状与 OpenAPI schema、失败响应组件与描述；模块只经返回 `IResult` 的出口返回失败（`ToResponse`、`ToCreatedResponse` 与 `Error.ToProblemResult`），不构造 `ProblemDetails` 对象、不引用 `ErrorMapper`，需要响应头的端点先设置响应头再返回结果。
 - 框架自产的路由级失败（未匹配路由或约束不匹配 404、方法不允许 405、媒体类型不支持 415）、请求体解析失败 400 与请求体过大 413 在认证之前或统一异常出口写成同一 Problem 形状，开发与生产环境一致；匿名请求的方法不允许与媒体类型不支持不被认证折成 401。错误响应字段、标题与需要 `Retry-After` 或 `no-store` 的端点行为保持既有约定。
 - OpenAPI 失败响应逐操作按操作结构派生：500 与 405 挂在所有操作，401/403 只挂在非匿名操作，413/415 只挂在带请求体的操作；端点特有的业务失败状态（400 校验、404、409、429、503 等）在端点映射处用 `.ProducesProblem(status)` 声明，描述与组件取自闭合声明表；声明的状态不在声明表时文档生成失败。
 

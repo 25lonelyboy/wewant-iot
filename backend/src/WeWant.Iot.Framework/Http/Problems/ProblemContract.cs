@@ -1,0 +1,126 @@
+using Microsoft.AspNetCore.Http;
+using WeWant.Iot.Kernel.Results;
+
+namespace WeWant.Iot.Framework.Http.Problems;
+
+/// <summary>
+/// Problem 契约的唯一事实源：闭合声明表派生 <see cref="ErrorType"/> 到状态与 title 的映射、
+/// ProblemDetails wire 形状的成员与必需项以及共享失败响应组件；运行时写出与 OpenAPI 文档都只读这张表。
+/// </summary>
+internal static class ProblemContract
+{
+    internal const string StatusMember = "status";
+    internal const string TitleMember = "title";
+    internal const string CodeMember = "code";
+    internal const string TraceIdMember = "traceId";
+    internal const string ErrorsMember = "errors";
+
+    internal const string SchemaDescription = "RFC 9457 problem response shared by every platform endpoint.";
+    internal const string CodeDescription = "Stable <module>.<scenario> code; never reused and never localized.";
+    internal const string TraceIdDescription = "W3C trace id of the request; use it to correlate server logs.";
+    internal const string TraceIdPattern = "^[0-9a-f]{32}$";
+    internal const string ErrorsDescription = "Field name to messages; present on validation failures.";
+
+    /// <summary>
+    /// 闭合声明表：每行一个 HTTP 失败状态及其平台级规范码；行序即 OpenAPI 失败响应组件的声明顺序。
+    /// </summary>
+    internal static readonly IReadOnlyList<ProblemDeclaration> Declarations = Array.AsReadOnly(new ProblemDeclaration[]
+    {
+        new(
+            ErrorType.Validation,
+            StatusCodes.Status400BadRequest,
+            PlatformProblemCodes.ValidationFailed,
+            "Bad Request",
+            "Bad Request: validation failure; field-level messages are listed in errors.",
+            HasErrors: true),
+        new(
+            ErrorType.Unauthorized,
+            StatusCodes.Status401Unauthorized,
+            PlatformProblemCodes.Unauthenticated,
+            "Unauthorized",
+            "Unauthorized: the caller could not be authenticated.",
+            HasErrors: false),
+        new(
+            ErrorType.Forbidden,
+            StatusCodes.Status403Forbidden,
+            PlatformProblemCodes.PasswordChangeRequired,
+            "Forbidden",
+            "Forbidden: the caller is authenticated but not allowed to perform the operation.",
+            HasErrors: false),
+        new(
+            ErrorType.NotFound,
+            StatusCodes.Status404NotFound,
+            Code: null,
+            "Not Found",
+            "Not Found: the addressed resource does not exist.",
+            HasErrors: false),
+        new(
+            ErrorType.Conflict,
+            StatusCodes.Status409Conflict,
+            Code: null,
+            "Conflict",
+            "Conflict: the request conflicts with the current state of the resource.",
+            HasErrors: false),
+        new(
+            ErrorType.TooManyRequests,
+            StatusCodes.Status429TooManyRequests,
+            PlatformProblemCodes.TooManyAttempts,
+            "Too Many Requests",
+            "Too Many Requests: the caller exceeded the rate limit; Retry-After says when to retry.",
+            HasErrors: false),
+        new(
+            ErrorType.Unexpected,
+            StatusCodes.Status500InternalServerError,
+            PlatformProblemCodes.Unexpected,
+            "Internal Server Error",
+            "Internal Server Error: an unexpected failure occurred; internals are never exposed.",
+            HasErrors: false),
+        new(
+            ErrorType.Unavailable,
+            StatusCodes.Status503ServiceUnavailable,
+            Code: null,
+            "Service Unavailable",
+            "Service Unavailable: a required dependency is temporarily unavailable.",
+            HasErrors: false),
+    });
+
+    private static readonly IReadOnlyDictionary<ErrorType, ProblemDeclaration> ByErrorType =
+        Declarations.ToDictionary(declaration => declaration.ErrorType);
+
+    /// <summary>
+    /// ProblemDetails wire 的必需成员：状态与 title 之外，所有平台 Problem 都带稳定 code 与 traceId。
+    /// </summary>
+    internal static readonly IReadOnlyList<string> RequiredMembers = Array.AsReadOnly(new[]
+    {
+        StatusMember,
+        TitleMember,
+        CodeMember,
+        TraceIdMember,
+    });
+
+    /// <summary>
+    /// ProblemDetails wire 的扩展成员：code 与 traceId 始终存在，字段级 errors 仅当声明表有行声明时出现。
+    /// </summary>
+    internal static IReadOnlyList<string> ExtensionMembers { get; } = BuildExtensionMembers();
+
+    internal static bool IncludesErrors => Declarations.Any(declaration => declaration.HasErrors);
+
+    internal static ProblemDeclaration For(ErrorType errorType) =>
+        ByErrorType.TryGetValue(errorType, out var declaration)
+            ? declaration
+            : throw new ArgumentOutOfRangeException(
+                nameof(errorType),
+                errorType,
+                "错误语义类别在 Problem 闭合声明表中没有对应行。");
+
+    private static IReadOnlyList<string> BuildExtensionMembers()
+    {
+        var members = new List<string> { CodeMember, TraceIdMember };
+        if (IncludesErrors)
+        {
+            members.Add(ErrorsMember);
+        }
+
+        return members.AsReadOnly();
+    }
+}

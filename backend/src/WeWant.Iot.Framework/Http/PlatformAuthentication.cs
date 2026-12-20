@@ -3,13 +3,12 @@ using System.Security.Claims;
 namespace WeWant.Iot.Framework.Http;
 
 /// <summary>
-/// 平台认证管道的公开约定：认证方案名、稳定错误码与主体声明名，供认证处理器、端点与令牌实现共用。
+/// 平台认证管道的公开约定：认证方案名与主体声明名，供认证处理器、端点与令牌实现共用；
+/// 稳定错误码的单一定义见 <see cref="Problems.PlatformProblemCodes"/>。
 /// </summary>
 public static class PlatformAuthentication
 {
     public const string Scheme = "PlatformBearer";
-    public const string UnauthenticatedErrorCode = "platform.unauthenticated";
-    public const string PasswordChangeRequiredErrorCode = "platform.password-change-required";
     public const string AccountIdClaim = "sub";
     public const string TenantIdClaim = "tenant_id";
     public const string SessionIdClaim = "session_id";

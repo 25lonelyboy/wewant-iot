@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WeWant.Iot.Framework.Http;
-using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.ChangePassword;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Login;
@@ -30,7 +29,4 @@ internal static class AuthEndpoints
     }
 
     public static void NoStore(HttpContext http) => http.Response.Headers.CacheControl = "no-store";
-
-    public static IResult Problem(HttpContext http, Error error) =>
-        Results.Problem(ErrorMapper.ToProblemDetails(error, http));
 }

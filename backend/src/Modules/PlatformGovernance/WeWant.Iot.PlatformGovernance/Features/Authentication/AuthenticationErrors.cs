@@ -1,16 +1,18 @@
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Kernel.Results;
 
 namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 /// <summary>
-/// 认证错误码：平台级认证失败的稳定错误码，与后端规约的注册表保持一致。
+/// 认证错误码：平台级认证失败的稳定错误码，与后端规约的注册表保持一致；
+/// 平台级 Problem 规范码引用 Framework 的同一定义。
 /// </summary>
 internal static class AuthenticationErrors
 {
     public const string InvalidCredentials = "platform.invalid-credentials";
-    public const string Unauthenticated = "platform.unauthenticated";
-    public const string ValidationFailed = "platform.validation-failed";
-    public const string TooManyAttempts = "platform.too-many-attempts";
+    public const string Unauthenticated = PlatformProblemCodes.Unauthenticated;
+    public const string ValidationFailed = PlatformProblemCodes.ValidationFailed;
+    public const string TooManyAttempts = PlatformProblemCodes.TooManyAttempts;
     public const string CurrentPasswordIncorrect = "platform.current-password-incorrect";
     public const string PasswordTooShort = "platform.password-too-short";
     public const string PasswordTooLong = "platform.password-too-long";

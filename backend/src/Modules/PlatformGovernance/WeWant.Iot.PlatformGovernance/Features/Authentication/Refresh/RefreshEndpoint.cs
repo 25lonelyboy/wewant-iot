@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
 
@@ -31,7 +32,7 @@ internal static class RefreshEndpoint
         AuthEndpoints.NoStore(http);
         if (!AuthOrigin.IsAllowed(http, configuration))
         {
-            return AuthEndpoints.Problem(http, AuthenticationErrors.UnauthenticatedError());
+            return AuthenticationErrors.UnauthenticatedError().ToProblemResult(http);
         }
 
         var result = await refresh.ExecuteAsync(
@@ -39,7 +40,7 @@ internal static class RefreshEndpoint
             cancellationToken);
         if (result.IsFailure)
         {
-            return AuthEndpoints.Problem(http, result.Error!);
+            return result.Error!.ToProblemResult(http);
         }
 
         AuthCookie.Write(http, result.Value.RefreshToken, policy.RefreshTokenIdleLifetime);
