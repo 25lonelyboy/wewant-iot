@@ -1,8 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using Konscious.Security.Cryptography;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Passwords;
-using WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Passwords;
+using WeWant.Iot.PlatformGovernance.Domain.Passwords;
+using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Adapters;
 

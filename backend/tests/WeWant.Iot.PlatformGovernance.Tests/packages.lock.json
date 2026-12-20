@@ -253,13 +253,7 @@
       "wewant.iot.kernel": {
         "type": "Project"
       },
-      "wewant.iot.platformgovernance.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformgovernance.infrastructure": {
+      "wewant.iot.platformgovernance": {
         "type": "Project",
         "dependencies": {
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
@@ -268,7 +262,7 @@
           "Microsoft.IdentityModel.JsonWebTokens": "[8.25.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PlatformGovernance.Core": "[1.0.0, )"
+          "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
       "Konscious.Security.Cryptography.Argon2": {

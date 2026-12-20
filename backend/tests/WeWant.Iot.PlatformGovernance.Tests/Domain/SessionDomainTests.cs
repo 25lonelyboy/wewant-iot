@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using WeWant.Iot.PlatformGovernance.Core.Domain.Sessions;
+using WeWant.Iot.PlatformGovernance.Domain.Sessions;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Domain;
 

@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
-using WeWant.Iot.PlatformGovernance.Infrastructure.Persistence;
+using WeWant.Iot.PlatformGovernance.Persistence;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Persistence;
 

@@ -3,8 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WeWant.Iot.Framework.Platform;
-using WeWant.Iot.PlatformGovernance.Infrastructure;
-using WeWant.Iot.PlatformGovernance.Infrastructure.Persistence;
+using WeWant.Iot.PlatformGovernance;
+using WeWant.Iot.PlatformGovernance.Persistence;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Support;
 

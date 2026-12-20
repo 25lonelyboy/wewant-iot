@@ -108,17 +108,11 @@
       "wewant.iot.kernel": {
         "type": "Project"
       },
-      "wewant.iot.platformsupport.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformsupport.infrastructure": {
+      "wewant.iot.platformsupport": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PlatformSupport.Core": "[1.0.0, )"
+          "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
       "Microsoft.AspNetCore.OpenApi": {

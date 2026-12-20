@@ -69,17 +69,11 @@
         "resolved": "10.0.4",
         "contentHash": "m2VCpcU9MKD8lLxTn+YaNIRWd+Gz3y/9wIaM+2ifDF24xZ2Kvvjx4CDB2BIgobr1Gj6a/gsdmfz1sQ+kmd7liw=="
       },
-      "wewant.iot.deviceassets.core": {
+      "wewant.iot.deviceassets": {
         "type": "Project",
         "dependencies": {
+          "WeWant.Iot.Framework": "[1.0.0, )",
           "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.deviceassets.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.DeviceAssets.Core": "[1.0.0, )",
-          "WeWant.Iot.Framework": "[1.0.0, )"
         }
       },
       "wewant.iot.framework": {
@@ -89,42 +83,24 @@
           "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
-      "wewant.iot.integrationedge.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.integrationedge.infrastructure": {
+      "wewant.iot.integrationedge": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.IntegrationEdge.Core": "[1.0.0, )"
+          "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
       "wewant.iot.kernel": {
         "type": "Project"
       },
-      "wewant.iot.performanceanalytics.core": {
-        "type": "Project",
-        "dependencies": {
-          "WeWant.Iot.Kernel": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.performanceanalytics.infrastructure": {
+      "wewant.iot.performanceanalytics": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PerformanceAnalytics.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformgovernance.core": {
-        "type": "Project",
-        "dependencies": {
           "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
-      "wewant.iot.platformgovernance.infrastructure": {
+      "wewant.iot.platformgovernance": {
         "type": "Project",
         "dependencies": {
           "Konscious.Security.Cryptography.Argon2": "[1.3.1, )",
@@ -133,46 +109,28 @@
           "Microsoft.IdentityModel.JsonWebTokens": "[8.25.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PlatformGovernance.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.platformsupport.core": {
-        "type": "Project",
-        "dependencies": {
           "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
-      "wewant.iot.platformsupport.infrastructure": {
+      "wewant.iot.platformsupport": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.PlatformSupport.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.productioncoordination.core": {
-        "type": "Project",
-        "dependencies": {
           "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
-      "wewant.iot.productioncoordination.infrastructure": {
+      "wewant.iot.productioncoordination": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.ProductionCoordination.Core": "[1.0.0, )"
-        }
-      },
-      "wewant.iot.realtimemonitoring.core": {
-        "type": "Project",
-        "dependencies": {
           "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
-      "wewant.iot.realtimemonitoring.infrastructure": {
+      "wewant.iot.realtimemonitoring": {
         "type": "Project",
         "dependencies": {
           "WeWant.Iot.Framework": "[1.0.0, )",
-          "WeWant.Iot.RealtimeMonitoring.Core": "[1.0.0, )"
+          "WeWant.Iot.Kernel": "[1.0.0, )"
         }
       },
       "Konscious.Security.Cryptography.Argon2": {

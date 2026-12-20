@@ -1,5 +1,5 @@
 using WeWant.Iot.Framework.Modules;
-using WeWant.Iot.PlatformSupport.Infrastructure;
+using WeWant.Iot.PlatformSupport;
 
 namespace WeWant.Iot.PlatformSupport.Tests;
 
@@ -11,6 +11,6 @@ public sealed class PlatformSupportModuleTests
         IModule module = new PlatformSupportModule();
 
         Assert.Equal("PlatformSupport", module.Name);
-        Assert.Equal("WeWant.Iot.PlatformSupport.Infrastructure", typeof(PlatformSupportModule).Assembly.GetName().Name);
+        Assert.Equal("WeWant.Iot.PlatformSupport", typeof(PlatformSupportModule).Assembly.GetName().Name);
     }
 }

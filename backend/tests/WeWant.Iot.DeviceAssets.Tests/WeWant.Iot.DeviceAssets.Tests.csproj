@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Modules\DeviceAssets\WeWant.Iot.DeviceAssets.Infrastructure\WeWant.Iot.DeviceAssets.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\DeviceAssets\WeWant.Iot.DeviceAssets\WeWant.Iot.DeviceAssets.csproj" />
   </ItemGroup>
 
 </Project>

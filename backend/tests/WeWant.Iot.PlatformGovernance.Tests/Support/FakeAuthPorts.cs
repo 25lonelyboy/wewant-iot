@@ -1,98 +1,98 @@
-using WeWant.Iot.PlatformGovernance.Core.Application.Authentication;
+using WeWant.Iot.PlatformGovernance.Application.Authentication;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Support;
 
-internal sealed class FakeAccountRepository : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IAccountRepository
+internal sealed class FakeAccountRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IAccountRepository
 {
-    public List<WeWant.Iot.PlatformGovernance.Core.Domain.Accounts.Account> Items { get; } = [];
+    public List<WeWant.Iot.PlatformGovernance.Domain.Accounts.Account> Items { get; } = [];
 
     public Task<bool> AnyAsync(CancellationToken cancellationToken) => Task.FromResult(this.Items.Count > 0);
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Accounts.Account?> FindByUsernameAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Accounts.Account?> FindByUsernameAsync(
         Guid tenantId,
         string username,
         CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.SingleOrDefault(
             account => account.TenantId == tenantId && account.Username == username));
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Accounts.Account?> FindByIdAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Accounts.Account?> FindByIdAsync(
         Guid tenantId,
         Guid accountId,
         CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.SingleOrDefault(
             account => account.TenantId == tenantId && account.Id == accountId));
 
-    public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Accounts.Account account) => this.Items.Add(account);
+    public void Add(WeWant.Iot.PlatformGovernance.Domain.Accounts.Account account) => this.Items.Add(account);
 }
 
-internal sealed class FakeLocalCredentialRepository : WeWant.Iot.PlatformGovernance.Core.Application.Ports.ILocalCredentialRepository
+internal sealed class FakeLocalCredentialRepository : WeWant.Iot.PlatformGovernance.Application.Ports.ILocalCredentialRepository
 {
-    public List<WeWant.Iot.PlatformGovernance.Core.Domain.Credentials.LocalCredential> Items { get; } = [];
+    public List<WeWant.Iot.PlatformGovernance.Domain.Credentials.LocalCredential> Items { get; } = [];
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Credentials.LocalCredential?> FindByAccountIdAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Credentials.LocalCredential?> FindByAccountIdAsync(
         Guid tenantId,
         Guid accountId,
         CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.SingleOrDefault(
             credential => credential.TenantId == tenantId && credential.AccountId == accountId));
 
-    public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Credentials.LocalCredential credential) =>
+    public void Add(WeWant.Iot.PlatformGovernance.Domain.Credentials.LocalCredential credential) =>
         this.Items.Add(credential);
 }
 
-internal sealed class FakeAuthSessionRepository : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IAuthSessionRepository
+internal sealed class FakeAuthSessionRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IAuthSessionRepository
 {
-    public List<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession> Items { get; } = [];
+    public List<WeWant.Iot.PlatformGovernance.Domain.Sessions.AuthSession> Items { get; } = [];
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession?> FindByIdAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Sessions.AuthSession?> FindByIdAsync(
         Guid tenantId,
         Guid sessionId,
         CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.SingleOrDefault(
             session => session.TenantId == tenantId && session.Id == sessionId));
 
-    public Task<IReadOnlyList<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession>> ListByAccountIdAsync(
+    public Task<IReadOnlyList<WeWant.Iot.PlatformGovernance.Domain.Sessions.AuthSession>> ListByAccountIdAsync(
         Guid tenantId,
         Guid accountId,
         CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession>>(
+        Task.FromResult<IReadOnlyList<WeWant.Iot.PlatformGovernance.Domain.Sessions.AuthSession>>(
             this.Items.Where(session => session.TenantId == tenantId && session.AccountId == accountId).ToList());
 
-    public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.AuthSession session) => this.Items.Add(session);
+    public void Add(WeWant.Iot.PlatformGovernance.Domain.Sessions.AuthSession session) => this.Items.Add(session);
 }
 
-internal sealed class FakeRefreshTokenRepository : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IRefreshTokenRepository
+internal sealed class FakeRefreshTokenRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IRefreshTokenRepository
 {
-    public List<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.RefreshToken> Items { get; } = [];
+    public List<WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken> Items { get; } = [];
 
     public int GraceCleanupCalls { get; private set; }
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.RefreshToken?> FindByHashAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken?> FindByHashAsync(
         Guid tenantId,
         byte[] tokenHash,
         CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.SingleOrDefault(
             token => token.TenantId == tenantId && token.TokenHash.SequenceEqual(tokenHash)));
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.RefreshToken?> FindByIdAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken?> FindByIdAsync(
         Guid tenantId,
         Guid tokenId,
         CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.SingleOrDefault(
             token => token.TenantId == tenantId && token.Id == tokenId));
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.RefreshToken?> FindBySuccessorIdAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken?> FindBySuccessorIdAsync(
         Guid tenantId,
         Guid successorId,
         CancellationToken cancellationToken) =>
         Task.FromResult(this.Items.SingleOrDefault(
             token => token.TenantId == tenantId && token.SuccessorId == successorId));
 
-    public Task<IReadOnlyList<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.RefreshToken>> ListBySessionIdAsync(
+    public Task<IReadOnlyList<WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken>> ListBySessionIdAsync(
         Guid tenantId,
         Guid sessionId,
         CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.RefreshToken>>(
+        Task.FromResult<IReadOnlyList<WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken>>(
             this.Items.Where(token => token.TenantId == tenantId && token.SessionId == sessionId).ToList());
 
     public Task ClearExpiredGraceMaterialAsync(
@@ -112,10 +112,10 @@ internal sealed class FakeRefreshTokenRepository : WeWant.Iot.PlatformGovernance
         return Task.CompletedTask;
     }
 
-    public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Sessions.RefreshToken token) => this.Items.Add(token);
+    public void Add(WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken token) => this.Items.Add(token);
 }
 
-internal sealed class FakeRefreshTokenProtector : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IRefreshTokenProtector
+internal sealed class FakeRefreshTokenProtector : WeWant.Iot.PlatformGovernance.Application.Ports.IRefreshTokenProtector
 {
     public string Protect(string refreshToken) => "protected:" + refreshToken;
 
@@ -125,22 +125,22 @@ internal sealed class FakeRefreshTokenProtector : WeWant.Iot.PlatformGovernance.
             : null;
 }
 
-internal sealed class FakeSecurityEventRepository : WeWant.Iot.PlatformGovernance.Core.Application.Ports.ISecurityEventRepository
+internal sealed class FakeSecurityEventRepository : WeWant.Iot.PlatformGovernance.Application.Ports.ISecurityEventRepository
 {
-    public List<WeWant.Iot.PlatformGovernance.Core.Domain.Auditing.SecurityEvent> Items { get; } = [];
+    public List<WeWant.Iot.PlatformGovernance.Domain.Auditing.SecurityEvent> Items { get; } = [];
 
-    public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Auditing.SecurityEvent securityEvent) =>
+    public void Add(WeWant.Iot.PlatformGovernance.Domain.Auditing.SecurityEvent securityEvent) =>
         this.Items.Add(securityEvent);
 }
 
-internal sealed class FakeChangeAuditRepository : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IChangeAuditRepository
+internal sealed class FakeChangeAuditRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IChangeAuditRepository
 {
-    public List<WeWant.Iot.PlatformGovernance.Core.Domain.Auditing.ChangeAudit> Items { get; } = [];
+    public List<WeWant.Iot.PlatformGovernance.Domain.Auditing.ChangeAudit> Items { get; } = [];
 
-    public void Add(WeWant.Iot.PlatformGovernance.Core.Domain.Auditing.ChangeAudit audit) => this.Items.Add(audit);
+    public void Add(WeWant.Iot.PlatformGovernance.Domain.Auditing.ChangeAudit audit) => this.Items.Add(audit);
 }
 
-internal sealed class FakeUnitOfWork : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IUnitOfWork
+internal sealed class FakeUnitOfWork : WeWant.Iot.PlatformGovernance.Application.Ports.IUnitOfWork
 {
     public int SaveCount { get; private set; }
 
@@ -151,19 +151,19 @@ internal sealed class FakeUnitOfWork : WeWant.Iot.PlatformGovernance.Core.Applic
     }
 }
 
-internal sealed class FakeIdentityGenerator : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IIdentityGenerator
+internal sealed class FakeIdentityGenerator : WeWant.Iot.PlatformGovernance.Application.Ports.IIdentityGenerator
 {
     private int next;
 
     public Guid NewId() => new(++this.next, 0, 0, new byte[8]);
 }
 
-internal sealed class FakePasswordHasher : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IPasswordHasher
+internal sealed class FakePasswordHasher : WeWant.Iot.PlatformGovernance.Application.Ports.IPasswordHasher
 {
     public string ExpectedPassword { get; set; } = "Integration-Test-Passphrase-97-9f3a";
 
-    public WeWant.Iot.PlatformGovernance.Core.Domain.Passwords.PasswordVerificationResult Result { get; set; } =
-        WeWant.Iot.PlatformGovernance.Core.Domain.Passwords.PasswordVerificationResult.Success;
+    public WeWant.Iot.PlatformGovernance.Domain.Passwords.PasswordVerificationResult Result { get; set; } =
+        WeWant.Iot.PlatformGovernance.Domain.Passwords.PasswordVerificationResult.Success;
 
     public int HashCalls { get; private set; }
 
@@ -172,7 +172,7 @@ internal sealed class FakePasswordHasher : WeWant.Iot.PlatformGovernance.Core.Ap
     public Task<string> HashAsync(string password, CancellationToken cancellationToken) =>
         Task.FromResult($"rehashed-{++this.HashCalls}");
 
-    public Task<WeWant.Iot.PlatformGovernance.Core.Domain.Passwords.PasswordVerificationResult> VerifyAsync(
+    public Task<WeWant.Iot.PlatformGovernance.Domain.Passwords.PasswordVerificationResult> VerifyAsync(
         string password,
         string passwordHash,
         CancellationToken cancellationToken)
@@ -181,18 +181,18 @@ internal sealed class FakePasswordHasher : WeWant.Iot.PlatformGovernance.Core.Ap
         return Task.FromResult(
             password == this.ExpectedPassword
                 ? this.Result
-                : WeWant.Iot.PlatformGovernance.Core.Domain.Passwords.PasswordVerificationResult.Failed);
+                : WeWant.Iot.PlatformGovernance.Domain.Passwords.PasswordVerificationResult.Failed);
     }
 }
 
-internal sealed class FakeRefreshTokenGenerator : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IRefreshTokenGenerator
+internal sealed class FakeRefreshTokenGenerator : WeWant.Iot.PlatformGovernance.Application.Ports.IRefreshTokenGenerator
 {
     private int next;
 
     public string GenerateToken() => $"refresh-token-{++this.next}";
 }
 
-internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Core.Application.Ports.IAccessTokenIssuer
+internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Application.Ports.IAccessTokenIssuer
 {
     private int next;
 
@@ -204,7 +204,7 @@ internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Core
         TimeSpan.FromDays(7),
         TimeSpan.FromSeconds(30));
 
-    public WeWant.Iot.PlatformGovernance.Core.Application.Ports.IssuedAccessToken Issue(
+    public WeWant.Iot.PlatformGovernance.Application.Ports.IssuedAccessToken Issue(
         Guid accountId,
         Guid tenantId,
         Guid sessionId,
@@ -212,7 +212,7 @@ internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Core
         DateTimeOffset issuedAt)
     {
         this.Requests.Add(new IssuedRequest(accountId, tenantId, sessionId, passwordChangeRequired, issuedAt));
-        return new WeWant.Iot.PlatformGovernance.Core.Application.Ports.IssuedAccessToken(
+        return new WeWant.Iot.PlatformGovernance.Application.Ports.IssuedAccessToken(
             $"access-token-{++this.next}",
             issuedAt.Add(this.Policy.AccessTokenLifetime));
     }

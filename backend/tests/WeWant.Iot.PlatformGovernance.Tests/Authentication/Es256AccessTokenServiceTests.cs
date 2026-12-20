@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Configuration;
-using WeWant.Iot.PlatformGovernance.Infrastructure.Adapters.Tokens;
+using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Authentication;

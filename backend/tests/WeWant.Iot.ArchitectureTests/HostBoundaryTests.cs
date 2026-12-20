@@ -13,7 +13,7 @@ public sealed class HostBoundaryTests
     [Fact]
     public void HostDoesNotDependOnModuleDomainApplicationOrPersistenceNamespaces()
     {
-        var modules = ModuleAssemblies.LoadInfrastructure()
+        var modules = ModuleAssemblies.LoadAll()
             .Select(ModuleAssemblies.ModuleOf)
             .ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(modules);
@@ -32,7 +32,7 @@ public sealed class HostBoundaryTests
 
     /// <summary>
     /// 判定命名空间是否落在模块内部层：<c>WeWant.Iot.&lt;模块&gt;.Domain</c>、
-    /// <c>...&lt;模块&gt;.Core.Application</c>、<c>...&lt;模块&gt;.Infrastructure.Persistence</c> 及其子命名空间。
+    /// <c>...&lt;模块&gt;.Application</c>、<c>...&lt;模块&gt;.Persistence</c> 及其子命名空间。
     /// </summary>
     private static bool IsModuleInternalNamespace(string nameSpace, IReadOnlySet<string> modules)
     {

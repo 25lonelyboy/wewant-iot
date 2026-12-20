@@ -1,4 +1,4 @@
-using WeWant.Iot.PlatformGovernance.Core.Domain.Accounts;
+using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Domain;
 

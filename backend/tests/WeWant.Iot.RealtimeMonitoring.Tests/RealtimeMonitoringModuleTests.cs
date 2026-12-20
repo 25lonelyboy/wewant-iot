@@ -1,5 +1,5 @@
 using WeWant.Iot.Framework.Modules;
-using WeWant.Iot.RealtimeMonitoring.Infrastructure;
+using WeWant.Iot.RealtimeMonitoring;
 
 namespace WeWant.Iot.RealtimeMonitoring.Tests;
 
@@ -11,6 +11,6 @@ public sealed class RealtimeMonitoringModuleTests
         IModule module = new RealtimeMonitoringModule();
 
         Assert.Equal("RealtimeMonitoring", module.Name);
-        Assert.Equal("WeWant.Iot.RealtimeMonitoring.Infrastructure", typeof(RealtimeMonitoringModule).Assembly.GetName().Name);
+        Assert.Equal("WeWant.Iot.RealtimeMonitoring", typeof(RealtimeMonitoringModule).Assembly.GetName().Name);
     }
 }
