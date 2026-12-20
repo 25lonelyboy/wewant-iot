@@ -1,12 +1,12 @@
 # 数据库规范
 
-本文件规定后端持久化的默认约定：schema、命名、标识与维度列、类型、删除语义、并发、迁移、审计与真库测试。技术选型、首套 schema 与认证表模型见 [ADR-0025](../adr/0025-authentication-and-sessions.md)；模块边界见 [ADR-0012](../adr/0012-module-boundaries-and-split.md)；租户与工厂维度见 [ADR-0017](../adr/0017-tenant-factory-dimensions.md)；标识与时间见 [ADR-0020](../adr/0020-identity-and-time.md)；模块映射与分层见 [backend.md](backend.md)。领域术语以 [GLOSSARY.md](../../GLOSSARY.md) 为准。
+本文件规定后端持久化的默认约定：schema、命名、标识与维度列、类型、删除语义、并发、迁移、审计与真库测试。技术选型、首套 schema 与认证表模型见 [ADR-0025](../adr/0025-authentication-and-sessions.md)；模块边界见 [ADR-0012](../adr/0012-module-boundaries-and-split.md)；工程结构见 [ADR-0026](../adr/0026-backend-module-and-use-case-slices.md)；租户与工厂维度见 [ADR-0017](../adr/0017-tenant-factory-dimensions.md)；标识与时间见 [ADR-0020](../adr/0020-identity-and-time.md)；模块映射与分层见 [backend.md](backend.md)。领域术语以 [GLOSSARY.md](../../GLOSSARY.md) 为准。
 
 ## Schema 与迁移归属
 
 - 每个业务模块独占一个 snake_case schema，由模块名转写（如 PlatformGovernance 独占 `platform_governance`）；schema 与 DbContext 名称随模块首个持久化切片登记，不预建空壳。
-- 一个模块一个 DbContext、一套迁移，迁移只放在该模块 Infrastructure 项目内；Core 只定义领域与仓储端口，Infrastructure 实现（分层与依赖方向见 [backend.md](backend.md)）。
-- 跨模块不共享表、不建跨 schema 外键、不做跨 schema join，只传 ID 或经公开查询接口读取。
+- 一个模块一个 DbContext、一套迁移，迁移只放在该模块的 `Persistence` 目录内；模块内分层与依赖方向见 [backend.md](backend.md)；`Contracts` 不含持久化类型。
+- 跨模块不共享表、不建跨 schema 外键、不做跨 schema join，只传 ID 或经供方只读查询契约读取（契约规则见 [backend.md](backend.md#跨模块交互)）。
 - 首次落库选 PostgreSQL + EF Core/Npgsql；连接串用 `ConnectionStrings:Platform`。连接串与密钥类配置经环境变量或部署密钥注入，不在仓库提交值、不进入日志。迁移随代码提交并在启动时于 PostgreSQL advisory lock 保护下应用，失败即启动失败；`Platform:Persistence:ApplyMigrationsOnStartup` 允许部署改为外部执行迁移。
 - 不预建通用存储抽象；出现第二个消费者时按 [backend.md](backend.md) 的公共技术层准入上移，并在 PR 说明两个消费者。
 
@@ -46,7 +46,7 @@ PlatformGovernance 独占 `platform_governance` schema，一个 `PlatformGoverna
 - 迁移只追加，不改写已合入的迁移文件；迁移与模型变更同 PR 提交，模型与迁移的漂移必须由后端门 `pnpm check:backend` 拦截，模型变更未生成对应迁移即失败。
 - 破坏性变更走扩展—回填—收缩：先加新结构并回填，再切换读写，最后在后续迁移移除旧结构；不在同一迁移中一步破坏旧数据。
 - 禁止业务逻辑进入触发器、存储过程与视图；数据库只承担存储与完整性约束（主键、唯一约束、外键、检查约束、索引），业务规则留在应用层。
-- 原始 SQL 只在 Infrastructure 的持久化适配器内出现，且必须参数化，禁止拼接与插值；Core、Application 与端点不写 SQL；每处原始 SQL 在 PR 说明原因与参数化方式。
+- 原始 SQL 只在模块的 `Persistence` 或持久化适配器内出现，且必须参数化，禁止拼接与插值；`Domain`、`Features`、端点与 `Contracts` 不写 SQL；每处原始 SQL 在 PR 说明原因与参数化方式。
 
 ## 审计
 
@@ -56,13 +56,13 @@ PlatformGovernance 独占 `platform_governance` schema，一个 `PlatformGoverna
 - 主数据表不默认带操作人列（如 `created_by`、`updated_by`）；操作者由变更审计记录。业务语义上确属事实的操作人字段（如**执行事件**的操作人）按领域定义保留。
 - 变更审计以字段级前后差异为主：`changes` 为按稳定领域字段名索引的 `jsonb`，只记变更字段，字段值为 `{ "before": <值或 null>, "after": <值或 null> }`；创建事件记录全量初始字段（`before` 为 `null`）；复杂字段按整列记前后值；不存整行快照。需要“任意时点完整快照”的对象走领域版本化，不放大审计表。
 - 敏感字段（密码、密码哈希、令牌、密钥、凭据）在 `changes` 中不存值，只记脱敏标记或语义动作，例如 `{ "<field>": { "masked": true } }` 或 `{ "<field>": { "action": "password-changed" } }`；审计、日志与响应中都不出现敏感值。
-- 变更审计与安全事件分表；领域事件走独立 outbox，不与审计混表。
+- 变更审计与安全事件分表；跨模块集成事件走独立 outbox，不与审计混表。
 - 变更审计表至少包含以下列：`id`、`tenant_id`、`occurred_at`、`actor_account_id`（系统动作可为空或固定系统标识）、`object_type`、`object_id`、`action`、`changes`；工厂域对象所在模块的审计表另含 `factory_id NOT NULL`。安全事件表至少包含：`id`、`tenant_id`、`occurred_at`、`event_type`、`outcome`、`account_id`（可为空）、`source`、`detail`（不含敏感值的结构化原因或元数据，可为空）。具体表名随首套 schema 登记，列语义与上述一致。
 - 审计查询索引按对象历史（对象类型、对象 ID、时刻）、全局时间线与操作者维度先建；审计查询 API 与界面后置。
 
 ## 机器约束与真库测试
 
 - 每个持久化模块必须交付 EF 模型约定测试（首套在 `WeWant.Iot.PlatformGovernance.Tests`），断言：表都在本模块 schema；表、列、约束与索引命名符合本规范；主键为 `uuid`；租户列与工厂域工厂列非空；时刻列为 `timestamptz`；枚举列为字符串类型；无跨 schema 外键；审计表列齐全。
-- 架构测试必须覆盖：模块 Core 不引用 EF Core 与 ASP.NET Core；迁移只存在于模块 Infrastructure；公共技术层不引用业务模块；宿主不引用模块持久化命名空间。
+- 架构测试必须覆盖：模块内 `Domain` 不依赖 EF Core、Npgsql 与 ASP.NET Core，`Persistence` 与 `Adapters` 不依赖具体用例；迁移只存在于模块 `Persistence`；`Contracts` 不含持久化类型；公共技术层不引用业务模块；宿主不依赖模块内部命名空间。其余结构规则见 [backend.md](backend.md#测试与强制约束)。
 - 持久化与迁移测试必须使用 Testcontainers 真实 PostgreSQL，不用内存数据库或 SQLite 替代；覆盖迁移应用、引导幂等、失败分支与真实约束行为。测试固定输入用常量与可控 `TimeProvider`，不等待真实时间，不为测试降低生产安全默认参数；Testcontainers 真库测试纳入 `pnpm check:backend`，本机与 CI 须提供 Docker。
 - 新模块首个持久化切片必须同时交付：schema 与 DbContext、迁移、EF 模型约定测试、真库测试，并保持架构边界测试绿色。

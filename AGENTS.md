@@ -49,7 +49,7 @@ pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 - [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md) — issue、spec 与 backlog 口径
 - [docs/agents/triage-labels.md](docs/agents/triage-labels.md) — triage 标签词汇
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
-- [docs/agents/backend.md](docs/agents/backend.md) — 后端规约：模块映射、分层、契约、配置与强制约束
+- [docs/agents/backend.md](docs/agents/backend.md) — 后端规约：单项目模块、切片与跨模块规则、读模型、归属账本、契约、配置与强制约束
 - [docs/agents/database.md](docs/agents/database.md) — 数据库规范：schema 与迁移归属、命名、标识与维度列、类型、删除与并发、迁移、审计差异与真库测试
 - [docs/agents/web.md](docs/agents/web.md) — 前端规约：三层目录与放置决策树、数据获取、实时信封、契约类型、日志与测试门槛
 - [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约：目录职责、依赖方向、装配、配置键、可观测面与测试门槛
