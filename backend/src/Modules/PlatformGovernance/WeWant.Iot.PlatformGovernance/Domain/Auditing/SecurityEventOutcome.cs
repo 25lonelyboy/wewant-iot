@@ -1,3 +1,5 @@
+using WeWant.Iot.Kernel.Codes;
+
 namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 
 /// <summary>
@@ -5,6 +7,9 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 /// </summary>
 internal enum SecurityEventOutcome
 {
+    [StableCode("success")]
     Success,
+
+    [StableCode("failure")]
     Failure,
 }

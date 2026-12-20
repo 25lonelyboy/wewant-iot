@@ -1,3 +1,5 @@
+using WeWant.Iot.Kernel.Codes;
+
 namespace WeWant.Iot.PlatformGovernance.Domain.Accounts;
 
 /// <summary>
@@ -5,6 +7,9 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Accounts;
 /// </summary>
 internal enum AccountStatus
 {
+    [StableCode("active")]
     Active,
+
+    [StableCode("disabled")]
     Disabled,
 }

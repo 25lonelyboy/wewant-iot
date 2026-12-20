@@ -3,10 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Domain.Sessions;
 using WeWant.Iot.PlatformGovernance.Persistence;
+using WeWant.Iot.PlatformGovernance.Persistence.Configurations;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Persistence;
 
@@ -153,6 +155,35 @@ public sealed class PlatformGovernanceModelConventionTests
     }
 
     [Fact]
+    public void ClosedCodeDeclarationsMatchThePersistedCodes()
+    {
+        Assert.Equal(["active", "disabled"], StableCodes.Codes<AccountStatus>());
+        Assert.Equal(["failure", "success"], StableCodes.Codes<SecurityEventOutcome>());
+        Assert.Equal(["bootstrap", "external", "local", "system"], StableCodes.Codes<SecurityEventSource>());
+    }
+
+    [Fact]
+    public void ClosedCodeCheckConstraintsFollowTheStableCodeDeclarations()
+    {
+        AssertCheckConstraint<AccountStatus>(typeof(Account), "ck_accounts_status", "status");
+        AssertCheckConstraint<SecurityEventOutcome>(typeof(SecurityEvent), "ck_security_events_outcome", "outcome");
+        AssertCheckConstraint<SecurityEventSource>(typeof(SecurityEvent), "ck_security_events_source", "source");
+    }
+
+    [Fact]
+    public void ClosedCodeColumnsUseTheSharedConverterAndKeepTheirColumnShape()
+    {
+        var status = Model.FindEntityType(typeof(Account))!.FindProperty(nameof(Account.Status))!;
+        AssertStableCodeColumn<AccountStatus>(status, "status", "text", maxLength: null);
+
+        var outcome = Model.FindEntityType(typeof(SecurityEvent))!.FindProperty(nameof(SecurityEvent.Outcome))!;
+        AssertStableCodeColumn<SecurityEventOutcome>(outcome, "outcome", "character varying(16)", maxLength: 16);
+
+        var source = Model.FindEntityType(typeof(SecurityEvent))!.FindProperty(nameof(SecurityEvent.Source))!;
+        AssertStableCodeColumn<SecurityEventSource>(source, "source", "character varying(16)", maxLength: 16);
+    }
+
+    [Fact]
     public void ForeignKeysStayInsideTheModuleSchemaAndRestrictDeletes()
     {
         foreach (var entity in Model.GetEntityTypes())
@@ -254,6 +285,47 @@ public sealed class PlatformGovernanceModelConventionTests
             .Options;
         using var context = new PlatformGovernanceDbContext(options);
         return context.GetService<IDesignTimeModel>().Model;
+    }
+
+    private static void AssertStableCodeColumn<TEnum>(
+        IProperty property,
+        string column,
+        string storeType,
+        int? maxLength)
+        where TEnum : struct, Enum
+    {
+        Assert.Equal(column, property.GetColumnName());
+        Assert.Equal(typeof(TEnum), property.ClrType);
+        Assert.False(property.IsNullable);
+        Assert.Equal(storeType, property.GetRelationalTypeMapping().StoreType);
+        Assert.Equal(maxLength, property.GetMaxLength());
+
+        var converter = Assert.IsType<StableCodeValueConverter<TEnum>>(property.GetValueConverter());
+        Assert.Equal(typeof(TEnum), converter.ModelClrType);
+        Assert.Equal(typeof(string), converter.ProviderClrType);
+
+        foreach (var code in StableCodes.Codes<TEnum>())
+        {
+            Assert.True(StableCodes.TryFromCode<TEnum>(code, out var expected));
+            Assert.Equal(code, Assert.IsType<string>(converter.ConvertToProvider(expected)));
+            Assert.Equal(expected, Assert.IsType<TEnum>(converter.ConvertFromProvider(code)));
+        }
+
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            converter.ConvertFromProvider("undeclared-code");
+        });
+    }
+
+    private static void AssertCheckConstraint<TEnum>(Type entityType, string name, string column)
+        where TEnum : struct, Enum
+    {
+        var constraint = Assert.Single(
+            Model.FindEntityType(entityType)!.GetCheckConstraints(),
+            item => item.Name == name);
+        var expected = $"{column} IN ({string.Join(", ", StableCodes.Codes<TEnum>().Select(code => $"'{code}'"))})";
+
+        Assert.Equal(expected, constraint.Sql);
     }
 
     private static void AssertRequiredColumns(IEntityType entity, params string[] columns)
