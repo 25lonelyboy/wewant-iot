@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
@@ -14,10 +15,7 @@ namespace WeWant.Iot.PlatformGovernance.Features.Bootstrap;
 /// 四类写入经同一工作单元提交；并发冲突按“已初始化”幂等处理。
 /// </summary>
 internal sealed class BootstrapAdminService(
-    IAccountRepository accounts,
-    ILocalCredentialRepository credentials,
-    IChangeAuditRepository changeAudits,
-    ISecurityEventRepository securityEvents,
+    PlatformGovernanceDbContext dbContext,
     IUnitOfWork unitOfWork,
     IPasswordHasher passwordHasher,
     IIdentityGenerator identity,
@@ -28,7 +26,7 @@ internal sealed class BootstrapAdminService(
         BootstrapAdminCommand command,
         CancellationToken cancellationToken)
     {
-        if (await accounts.AnyAsync(cancellationToken))
+        if (await dbContext.Accounts.AnyAsync(cancellationToken))
         {
             return BootstrapAdminResult.Skipped();
         }
@@ -82,9 +80,9 @@ internal sealed class BootstrapAdminService(
             passwordHash,
             now);
 
-        accounts.Add(account);
-        credentials.Add(credential);
-        changeAudits.Add(ChangeAudit.Create(
+        dbContext.Accounts.Add(account);
+        dbContext.LocalCredentials.Add(credential);
+        dbContext.ChangeAudits.Add(ChangeAudit.Create(
             identity.NewId(),
             command.TenantId,
             now,
@@ -93,7 +91,7 @@ internal sealed class BootstrapAdminService(
             account.Id,
             AuditCodes.ActionCreated,
             AccountCreatedChanges(account)));
-        changeAudits.Add(ChangeAudit.Create(
+        dbContext.ChangeAudits.Add(ChangeAudit.Create(
             identity.NewId(),
             command.TenantId,
             now,
@@ -102,7 +100,7 @@ internal sealed class BootstrapAdminService(
             account.Id,
             AuditCodes.ActionCreated,
             CredentialCreatedChanges(credential)));
-        securityEvents.Add(SecurityEvent.Create(
+        dbContext.SecurityEvents.Add(SecurityEvent.Create(
             identity.NewId(),
             command.TenantId,
             now,

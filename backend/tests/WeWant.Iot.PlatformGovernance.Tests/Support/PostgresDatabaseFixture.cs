@@ -12,3 +12,9 @@ public sealed class PostgresDatabaseFixture : IAsyncLifetime
 
     public Task DisposeAsync() => this.container.DisposeAsync().AsTask();
 }
+
+[CollectionDefinition(Name)]
+public sealed class AuthenticationDatabaseCollection : ICollectionFixture<PostgresDatabaseFixture>
+{
+    public const string Name = "authentication-database";
+}

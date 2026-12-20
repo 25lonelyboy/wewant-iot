@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace WeWant.Iot.PlatformGovernance.Persistence;
 
 /// <summary>
-/// 平台治理持久化装配：DbContext、持久化配置、仓储、工作单元、健康检查与启动闸门。
+/// 平台治理持久化装配：DbContext、持久化配置、工作单元、健康检查与启动闸门。
 /// </summary>
 internal static class PlatformGovernancePersistenceExtensions
 {
@@ -24,12 +24,6 @@ internal static class PlatformGovernancePersistenceExtensions
         services.AddSingleton(provider =>
             PlatformGovernancePersistenceOptions.Load(provider.GetRequiredService<IConfiguration>()));
 
-        services.AddScoped<IAccountRepository, EfAccountRepository>();
-        services.AddScoped<ILocalCredentialRepository, EfLocalCredentialRepository>();
-        services.AddScoped<IAuthSessionRepository, EfAuthSessionRepository>();
-        services.AddScoped<IRefreshTokenRepository, EfRefreshTokenRepository>();
-        services.AddScoped<IChangeAuditRepository, EfChangeAuditRepository>();
-        services.AddScoped<ISecurityEventRepository, EfSecurityEventRepository>();
         services.AddScoped<IUnitOfWork, PlatformGovernanceUnitOfWork>();
 
         services.AddHealthChecks()

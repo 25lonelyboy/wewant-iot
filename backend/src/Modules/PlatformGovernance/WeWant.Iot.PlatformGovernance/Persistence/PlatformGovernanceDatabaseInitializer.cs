@@ -85,7 +85,6 @@ internal sealed class PlatformGovernanceDatabaseInitializer(
         PlatformGovernanceDbContext dbContext,
         CancellationToken cancellationToken)
     {
-        var accounts = services.GetRequiredService<IAccountRepository>();
         var bootstrap = services.GetRequiredService<BootstrapAdminService>();
 
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
@@ -94,7 +93,7 @@ internal sealed class PlatformGovernanceDatabaseInitializer(
             [BootstrapLockName],
             cancellationToken);
 
-        if (await accounts.AnyAsync(cancellationToken))
+        if (await dbContext.Accounts.AnyAsync(cancellationToken))
         {
             await transaction.RollbackAsync(cancellationToken);
             logger.LogInformation("账号表非空，跳过引导管理员创建。");

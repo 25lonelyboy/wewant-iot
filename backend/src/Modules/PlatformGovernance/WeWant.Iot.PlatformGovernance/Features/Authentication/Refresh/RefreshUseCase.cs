@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
@@ -13,10 +14,7 @@ namespace WeWant.Iot.PlatformGovernance.Features.Authentication.Refresh;
 /// 账号停用、凭据停用或会话过期一律按未认证失败。
 /// </summary>
 internal sealed class RefreshUseCase(
-    IAccountRepository accounts,
-    ILocalCredentialRepository credentials,
-    IAuthSessionRepository sessions,
-    IRefreshTokenRepository refreshTokens,
+    PlatformGovernanceDbContext dbContext,
     IRefreshTokenProtector refreshTokenProtector,
     IUnitOfWork unitOfWork,
     AuthTokenPolicy policy,
@@ -46,17 +44,28 @@ internal sealed class RefreshUseCase(
 
         var tenantId = command.TenantId;
         var now = timeProvider.GetUtcNow();
-        await refreshTokens.ClearExpiredGraceMaterialAsync(tenantId, now, cancellationToken);
-        var currentToken = await refreshTokens.FindByHashAsync(
-            tenantId,
-            RefreshTokenHash.Compute(command.RefreshToken),
+        await dbContext.RefreshTokens
+            .Where(token => token.TenantId == tenantId
+                && token.GraceTokenCiphertext != null
+                && token.GraceExpiresAt != null
+                && token.GraceExpiresAt <= now)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(token => token.GraceTokenCiphertext, (string?)null)
+                    .SetProperty(token => token.GraceExpiresAt, (DateTimeOffset?)null),
+                cancellationToken);
+        var tokenHash = RefreshTokenHash.Compute(command.RefreshToken);
+        var currentToken = await dbContext.RefreshTokens.SingleOrDefaultAsync(
+            token => token.TenantId == tenantId && token.TokenHash == tokenHash,
             cancellationToken);
         if (currentToken is null)
         {
             return Result.Fail<RefreshResult>(AuthenticationErrors.UnauthenticatedError());
         }
 
-        var session = await sessions.FindByIdAsync(tenantId, currentToken.SessionId, cancellationToken);
+        var session = await dbContext.AuthSessions.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.Id == currentToken.SessionId,
+            cancellationToken);
         if (session is null)
         {
             return Result.Fail<RefreshResult>(AuthenticationErrors.UnauthenticatedError());
@@ -111,7 +120,9 @@ internal sealed class RefreshUseCase(
             policy.RefreshReuseGrace);
         session.MarkRefreshed(now, policy.RefreshTokenIdleLifetime);
 
-        var predecessor = await refreshTokens.FindBySuccessorIdAsync(tenantId, currentToken.Id, cancellationToken);
+        var predecessor = await dbContext.RefreshTokens.SingleOrDefaultAsync(
+            token => token.TenantId == tenantId && token.SuccessorId == currentToken.Id,
+            cancellationToken);
         predecessor?.ClearGraceMaterial();
 
         return await this.CompleteGrantAsync(
@@ -133,7 +144,9 @@ internal sealed class RefreshUseCase(
         CancellationToken cancellationToken)
     {
         var successor = currentToken.SuccessorId is { } successorId
-            ? await refreshTokens.FindByIdAsync(tenantId, successorId, cancellationToken)
+            ? await dbContext.RefreshTokens.SingleOrDefaultAsync(
+                token => token.TenantId == tenantId && token.Id == successorId,
+                cancellationToken)
             : null;
         if (currentToken.HasUsableGraceAt(now) && successor is not null && successor.IsUsableAt(now))
         {
@@ -238,13 +251,17 @@ internal sealed class RefreshUseCase(
         Guid accountId,
         CancellationToken cancellationToken)
     {
-        var account = await accounts.FindByIdAsync(tenantId, accountId, cancellationToken);
+        var account = await dbContext.Accounts.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.Id == accountId,
+            cancellationToken);
         if (account is null || account.Status != AccountStatus.Active)
         {
             return (null, false);
         }
 
-        var credential = await credentials.FindByAccountIdAsync(tenantId, accountId, cancellationToken);
+        var credential = await dbContext.LocalCredentials.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.AccountId == accountId,
+            cancellationToken);
         if (credential is { DisabledAt: not null })
         {
             return (null, false);

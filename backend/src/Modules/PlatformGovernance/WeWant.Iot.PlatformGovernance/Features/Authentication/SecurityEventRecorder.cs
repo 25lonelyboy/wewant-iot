@@ -9,7 +9,7 @@ namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 /// 认证安全事件写入协作者：事件标识由平台标识契约生成，与业务写入经同一工作单元提交。
 /// </summary>
 internal sealed class SecurityEventRecorder(
-    ISecurityEventRepository securityEvents,
+    PlatformGovernanceDbContext dbContext,
     IIdentityGenerator identity)
 {
     public void Add(
@@ -20,7 +20,7 @@ internal sealed class SecurityEventRecorder(
         Guid? accountId,
         SecurityEventSource source,
         string? detail = null) =>
-        securityEvents.Add(SecurityEvent.Create(
+        dbContext.SecurityEvents.Add(SecurityEvent.Create(
             identity.NewId(),
             tenantId,
             now,

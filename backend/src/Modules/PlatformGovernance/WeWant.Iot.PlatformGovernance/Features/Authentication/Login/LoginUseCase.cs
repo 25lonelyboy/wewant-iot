@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
@@ -16,10 +17,7 @@ namespace WeWant.Iot.PlatformGovernance.Features.Authentication.Login;
 /// 登录用例：校验本地登录名与密码，失败统一为凭据无效并记录原因；成功后建立会话、写入 refresh 令牌哈希并签发 access 令牌。
 /// </summary>
 internal sealed class LoginUseCase(
-    IAccountRepository accounts,
-    ILocalCredentialRepository credentials,
-    IAuthSessionRepository sessions,
-    IRefreshTokenRepository refreshTokens,
+    PlatformGovernanceDbContext dbContext,
     IPasswordHasher passwordHasher,
     IIdentityGenerator identity,
     IUnitOfWork unitOfWork,
@@ -72,9 +70,20 @@ internal sealed class LoginUseCase(
             return Result.Fail<LoginResult>(AuthenticationErrors.InvalidCredentialsError());
         }
 
-        await refreshTokens.ClearExpiredGraceMaterialAsync(tenantId, now, cancellationToken);
+        await dbContext.RefreshTokens
+            .Where(token => token.TenantId == tenantId
+                && token.GraceTokenCiphertext != null
+                && token.GraceExpiresAt != null
+                && token.GraceExpiresAt <= now)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(token => token.GraceTokenCiphertext, (string?)null)
+                    .SetProperty(token => token.GraceExpiresAt, (DateTimeOffset?)null),
+                cancellationToken);
 
-        var account = await accounts.FindByUsernameAsync(tenantId, normalizedUsername, cancellationToken);
+        var account = await dbContext.Accounts.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.Username == normalizedUsername,
+            cancellationToken);
         if (account is null)
         {
             await this.VerifyDummyAsync(command.Password!, cancellationToken);
@@ -97,7 +106,9 @@ internal sealed class LoginUseCase(
                 cancellationToken);
         }
 
-        var credential = await credentials.FindByAccountIdAsync(tenantId, account.Id, cancellationToken);
+        var credential = await dbContext.LocalCredentials.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.AccountId == account.Id,
+            cancellationToken);
         if (credential is null)
         {
             await this.VerifyDummyAsync(command.Password!, cancellationToken);
@@ -145,7 +156,7 @@ internal sealed class LoginUseCase(
             account.Id,
             now,
             policy.RefreshTokenAbsoluteLifetime);
-        sessions.Add(session);
+        dbContext.AuthSessions.Add(session);
         var (_, rawRefreshToken) = refreshTokenIssuer.Issue(tenantId, session, now);
         securityEvents.Add(
             tenantId,
