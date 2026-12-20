@@ -17,7 +17,7 @@ namespace WeWant.Iot.Host.Tests;
 [Collection(PostgresDatabaseCollection.Name)]
 public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<Program>>
 {
-    private static readonly string[] FailureStatuses = ["400", "401", "403", "404", "409", "429", "500", "503"];
+    private static readonly string[] FailureStatuses = ["400", "401", "403", "404", "405", "409", "413", "415", "429", "500", "503"];
     private static readonly string[] HttpMethodNames = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 
     private readonly WebApplicationFactory<Program> factory;

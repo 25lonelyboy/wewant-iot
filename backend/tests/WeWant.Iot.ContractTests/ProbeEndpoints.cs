@@ -18,13 +18,17 @@ internal static class ProbeEndpoints
     internal const string ConflictRoute = Route + "/conflict";
     internal const string FailureRoute = Route + "/boom";
     internal const string ThrottledRoute = Route + "/throttled";
+    internal const string RejectedBodyRouteTemplate = Route + "/rejected/{status:int}";
     internal const string AckRouteTemplate = Route + "/{id:guid}/ack";
     internal const string ProtectedRoute = Route + "/protected";
+    internal const string ProtectedPostRoute = Route + "/protected-post";
     internal const string PasswordChangeAllowedRoute = Route + "/password-change-allowed";
     internal const string DefaultPolicyRoute = Route + "/default-policy";
     internal const string AnonymousRoute = Route + "/anonymous";
 
     internal static string AckPath(Guid id) => $"{Route}/{id}/ack";
+
+    internal static string RejectedBodyPath(int statusCode) => $"{Route}/rejected/{statusCode}";
 
     internal static readonly Guid CreatedProbeId = Guid.Parse("4a7c9e1b-2d6f-4b8a-9c3d-5e1f7a2b3c4d");
 
@@ -58,6 +62,8 @@ internal static class ProbeEndpoints
                 "Code is required.",
                 new Dictionary<string, string[]> { ["name"] = ["Code is required."] })).ToResponse(http)).AllowAnonymous();
         app.MapGet(FailureRoute, (HttpContext _) => throw new InvalidOperationException("probe backend exploded")).AllowAnonymous();
+        Func<int, Task> rejectBody = status => Task.FromException(new BadHttpRequestException("probe rejected body", status));
+        app.MapPost(RejectedBodyRouteTemplate, rejectBody).AllowAnonymous();
         app.MapGet(ThrottledRoute, (HttpContext http) =>
         {
             http.Response.Headers.RetryAfter = "7";
@@ -67,6 +73,7 @@ internal static class ProbeEndpoints
                 "Probe requests are throttled.")).ToResponse(http);
         }).AllowAnonymous();
         app.MapGet(ProtectedRoute, () => Results.Ok(new ProtectedProbe("protected")));
+        app.MapPost(ProtectedPostRoute, (ProbeRequest request) => Results.Ok(new ProtectedProbe(request.Name)));
         app.MapGet(PasswordChangeAllowedRoute, () => Results.Ok(new ProtectedProbe("password-change-allowed")))
             .AllowDuringPasswordChange();
         app.MapGet(DefaultPolicyRoute, () => Results.Ok(new ProtectedProbe("default-policy")))

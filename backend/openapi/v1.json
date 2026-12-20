@@ -56,8 +56,17 @@
           "404": {
             "$ref": "#/components/responses/404"
           },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
           "409": {
             "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -112,8 +121,17 @@
           "404": {
             "$ref": "#/components/responses/404"
           },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
           "409": {
             "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -161,8 +179,17 @@
           "404": {
             "$ref": "#/components/responses/404"
           },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
           "409": {
             "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -217,8 +244,17 @@
           "404": {
             "$ref": "#/components/responses/404"
           },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
           "409": {
             "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -287,8 +323,17 @@
           "404": {
             "$ref": "#/components/responses/404"
           },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
           "409": {
             "$ref": "#/components/responses/409"
+          },
+          "413": {
+            "$ref": "#/components/responses/413"
+          },
+          "415": {
+            "$ref": "#/components/responses/415"
           },
           "429": {
             "$ref": "#/components/responses/429"
@@ -563,7 +608,7 @@
     },
     "responses": {
       "400": {
-        "description": "Bad Request: validation failure; field-level messages are listed in errors.",
+        "description": "Bad Request: validation failure; field-level messages are listed in errors. Bad Request: the request body is malformed and could not be parsed.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -593,7 +638,17 @@
         }
       },
       "404": {
-        "description": "Not Found: the addressed resource does not exist.",
+        "description": "Not Found: the addressed resource does not exist. Not Found: no route matches the request path.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "405": {
+        "description": "Method Not Allowed: the request method is not supported by the route.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -604,6 +659,26 @@
       },
       "409": {
         "description": "Conflict: the request conflicts with the current state of the resource.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "413": {
+        "description": "Payload Too Large: the request body exceeds the maximum allowed size.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "415": {
+        "description": "Unsupported Media Type: the request media type is not supported by the route.",
         "content": {
           "application/problem+json": {
             "schema": {

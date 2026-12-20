@@ -120,6 +120,8 @@
 |------|------|------|
 | `platform.unexpected` | 未预期异常，响应不含内部细节 | 500 |
 | `platform.unauthenticated` | 认证缺失、请求来源校验失败，或 access/refresh 令牌无效、过期、吊销、重放 | 401 |
+| `platform.malformed-request` | 请求体无法读取或解析，不带字段级 `errors`，与 `platform.validation-failed` 分开 | 400 |
+| `platform.request-rejected` | 路由级失败共用，由 HTTP 状态区分未匹配路由或约束不匹配 404、方法不允许 405、请求体过大 413、媒体类型不支持 415 | 404/405/413/415 |
 | `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、密码错误或账号停用 | 401 |
 | `platform.too-many-attempts` | 登录尝试超过频率限制，带 `Retry-After` 指示等待时长 | 429 |
 | `platform.validation-failed` | 请求字段校验失败，带字段级 `errors` | 400 |

@@ -4,7 +4,7 @@ using WeWant.Iot.Kernel.Results;
 namespace WeWant.Iot.Framework.Http.Problems;
 
 /// <summary>
-/// Problem 契约的唯一事实源：闭合声明表派生 <see cref="ErrorType"/> 到状态与 title 的映射、
+/// Problem 契约的唯一事实源：闭合声明表派生 <see cref="ErrorType"/> 到状态与 title 的映射、协议级失败到行的映射、
 /// ProblemDetails wire 形状的成员与必需项以及共享失败响应组件；运行时写出与 OpenAPI 文档都只读这张表。
 /// </summary>
 internal static class ProblemContract
@@ -22,7 +22,8 @@ internal static class ProblemContract
     internal const string ErrorsDescription = "Field name to messages; present on validation failures.";
 
     /// <summary>
-    /// 闭合声明表：每行一个 HTTP 失败状态及其平台级规范码；行序即 OpenAPI 失败响应组件的声明顺序。
+    /// 闭合声明表：每行一个 HTTP 失败状态及其平台级规范码，按状态升序排列，同一状态先错误语义行后协议级失败行；
+    /// 行序即共享失败响应组件的声明顺序，同一状态多行时组件描述按行序连接。
     /// </summary>
     internal static readonly IReadOnlyList<ProblemDeclaration> Declarations = Array.AsReadOnly(new ProblemDeclaration[]
     {
@@ -33,6 +34,14 @@ internal static class ProblemContract
             "Bad Request",
             "Bad Request: validation failure; field-level messages are listed in errors.",
             HasErrors: true),
+        new(
+            ErrorType: null,
+            StatusCodes.Status400BadRequest,
+            PlatformProblemCodes.MalformedRequest,
+            "Bad Request",
+            "Bad Request: the request body is malformed and could not be parsed.",
+            HasErrors: false,
+            Detail: "The request body could not be parsed."),
         new(
             ErrorType.Unauthorized,
             StatusCodes.Status401Unauthorized,
@@ -55,12 +64,44 @@ internal static class ProblemContract
             "Not Found: the addressed resource does not exist.",
             HasErrors: false),
         new(
+            ErrorType: null,
+            StatusCodes.Status404NotFound,
+            PlatformProblemCodes.RequestRejected,
+            "Not Found",
+            "Not Found: no route matches the request path.",
+            HasErrors: false,
+            Detail: "No route matches the request path."),
+        new(
+            ErrorType: null,
+            StatusCodes.Status405MethodNotAllowed,
+            PlatformProblemCodes.RequestRejected,
+            "Method Not Allowed",
+            "Method Not Allowed: the request method is not supported by the route.",
+            HasErrors: false,
+            Detail: "The request method is not supported by the route."),
+        new(
             ErrorType.Conflict,
             StatusCodes.Status409Conflict,
             Code: null,
             "Conflict",
             "Conflict: the request conflicts with the current state of the resource.",
             HasErrors: false),
+        new(
+            ErrorType: null,
+            StatusCodes.Status413PayloadTooLarge,
+            PlatformProblemCodes.RequestRejected,
+            "Payload Too Large",
+            "Payload Too Large: the request body exceeds the maximum allowed size.",
+            HasErrors: false,
+            Detail: "The request body exceeds the maximum allowed size."),
+        new(
+            ErrorType: null,
+            StatusCodes.Status415UnsupportedMediaType,
+            PlatformProblemCodes.RequestRejected,
+            "Unsupported Media Type",
+            "Unsupported Media Type: the request media type is not supported by the route.",
+            HasErrors: false,
+            Detail: "The request media type is not supported by the route."),
         new(
             ErrorType.TooManyRequests,
             StatusCodes.Status429TooManyRequests,
@@ -85,7 +126,14 @@ internal static class ProblemContract
     });
 
     private static readonly IReadOnlyDictionary<ErrorType, ProblemDeclaration> ByErrorType =
-        Declarations.ToDictionary(declaration => declaration.ErrorType);
+        Declarations
+            .Where(declaration => declaration.ErrorType is not null)
+            .ToDictionary(declaration => declaration.ErrorType!.Value);
+
+    private static readonly IReadOnlyDictionary<int, ProblemDeclaration> ProtocolByStatus =
+        Declarations
+            .Where(declaration => declaration.ErrorType is null)
+            .ToDictionary(declaration => declaration.StatusCode);
 
     /// <summary>
     /// ProblemDetails wire 的必需成员：状态与 title 之外，所有平台 Problem 都带稳定 code 与 traceId。
@@ -112,6 +160,17 @@ internal static class ProblemContract
                 nameof(errorType),
                 errorType,
                 "错误语义类别在 Problem 闭合声明表中没有对应行。");
+
+    internal static ProblemDeclaration ForProtocolFailure(int statusCode) =>
+        TryForProtocolFailure(statusCode, out var declaration)
+            ? declaration
+            : throw new ArgumentOutOfRangeException(
+                nameof(statusCode),
+                statusCode,
+                "协议级失败状态在 Problem 闭合声明表中没有对应协议行。");
+
+    internal static bool TryForProtocolFailure(int statusCode, out ProblemDeclaration declaration) =>
+        ProtocolByStatus.TryGetValue(statusCode, out declaration!);
 
     private static IReadOnlyList<string> BuildExtensionMembers()
     {
