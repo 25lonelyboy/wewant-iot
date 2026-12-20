@@ -18,10 +18,11 @@
 - 只允许 squash 合并，关闭 merge commit 与 rebase merge：每个 PR 在主干上正好对应一个提交。
 - 仓库不启用自动合并（auto-merge），合并只能由人发起；Agent 同样不得合并。
 - 主干保护（已开启）：必须走 PR、必须过主干保护配置列出的必需状态检查、禁止强推与删除分支；管理员同样受限；不要求分支与主干同步。
+- 堆叠 PR 由人自底向上逐票 squash 合并；底票合并后，上票分支按 `.qoder/commands/wewant-orchestration.md`「堆叠 PR 规程」用 `git rebase --onto origin/main <底票旧 tip> <上票分支>` 重放到主干，再 `git push --force-with-lease origin HEAD:<上票分支>` 并 `gh pr edit <PR> --base main`。
 
 ## 禁止事项
 
-- 不直接向 `main` 推送，不强推（force push），不删除主干。
+- 不直接向 `main` 推送，不强推（force push），不删除主干。例外：堆叠 PR 的底票被 squash 合并后，允许用 `git rebase --onto` 重写自己的未合并票分支并以 `git push --force-with-lease` 推送该分支；禁止用 `git merge origin/main` 加 `--ours/--theirs` 掩盖堆叠冲突。
 - 不绕过钩子（如 `--no-verify`）提交或推送。本地钩子可被绕过，但 CI 是唯一权威，绕过的提交在 PR 上仍会被拦下。
 - Agent 不自行合并 PR、不启用自动合并（auto-merge）。合并动作永远由人完成。
 - 不把与本 issue 无关的问题顺手修进当前分支：发现范围外问题先记录并提议，确认后另开 issue，留待排期（详见 [issue-tracker.md](issue-tracker.md#backlog-口径)）。
