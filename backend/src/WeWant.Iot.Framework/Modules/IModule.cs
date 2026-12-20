@@ -6,7 +6,7 @@ namespace WeWant.Iot.Framework.Modules;
 
 /// <summary>
 /// 一个业务模块的组合契约：声明模块名、注册自身服务、映射自身端点。
-/// 由宿主经显式模块目录调用，顺序即目录顺序；实现类放在模块的 Infrastructure 项目。
+/// 由宿主经显式模块目录调用，顺序即目录顺序；实现类放在模块项目根目录。
 /// </summary>
 public interface IModule
 {

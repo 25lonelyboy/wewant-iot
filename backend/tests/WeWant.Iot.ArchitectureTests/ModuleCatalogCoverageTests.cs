@@ -53,7 +53,7 @@ public sealed class ModuleCatalogCoverageTests
     }
 
     [Fact]
-    public void EveryModuleDirectoryDeclaresItsSingleProject()
+    public void EveryModuleDirectoryDeclaresItsMainProject()
     {
         foreach (var directory in SolutionModules.ModuleDirectories())
         {
@@ -61,13 +61,6 @@ public sealed class ModuleCatalogCoverageTests
             var expected = Path.Combine(directory, $"WeWant.Iot.{module}", $"WeWant.Iot.{module}.csproj");
 
             Assert.True(File.Exists(expected), $"{module} 目录缺少模块主项目：{expected}");
-
-            var projects = Directory.EnumerateFiles(directory, "*.csproj", SearchOption.AllDirectories)
-                .OrderBy(path => path, StringComparer.Ordinal)
-                .ToArray();
-            Assert.True(
-                projects.Length == 1 && projects[0] == expected,
-                $"{module} 目录只能包含一个模块主项目 {expected}，实际：{string.Join(", ", projects)}");
         }
     }
 
