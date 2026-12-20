@@ -165,9 +165,18 @@ public sealed class PlatformGovernanceModelConventionTests
     [Fact]
     public void ClosedCodeCheckConstraintsFollowTheStableCodeDeclarations()
     {
-        AssertCheckConstraint<AccountStatus>(typeof(Account), "ck_accounts_status", "status");
-        AssertCheckConstraint<SecurityEventOutcome>(typeof(SecurityEvent), "ck_security_events_outcome", "outcome");
-        AssertCheckConstraint<SecurityEventSource>(typeof(SecurityEvent), "ck_security_events_source", "source");
+        AssertCheckConstraint(
+            typeof(Account),
+            "ck_accounts_status",
+            "status IN ('active', 'disabled')");
+        AssertCheckConstraint(
+            typeof(SecurityEvent),
+            "ck_security_events_outcome",
+            "outcome IN ('failure', 'success')");
+        AssertCheckConstraint(
+            typeof(SecurityEvent),
+            "ck_security_events_source",
+            "source IN ('bootstrap', 'external', 'local', 'system')");
     }
 
     [Fact]
@@ -317,15 +326,13 @@ public sealed class PlatformGovernanceModelConventionTests
         });
     }
 
-    private static void AssertCheckConstraint<TEnum>(Type entityType, string name, string column)
-        where TEnum : struct, Enum
+    private static void AssertCheckConstraint(Type entityType, string name, string expectedSql)
     {
         var constraint = Assert.Single(
             Model.FindEntityType(entityType)!.GetCheckConstraints(),
             item => item.Name == name);
-        var expected = $"{column} IN ({string.Join(", ", StableCodes.Codes<TEnum>().Select(code => $"'{code}'"))})";
 
-        Assert.Equal(expected, constraint.Sql);
+        Assert.Equal(expectedSql, constraint.Sql);
     }
 
     private static void AssertRequiredColumns(IEntityType entity, params string[] columns)
