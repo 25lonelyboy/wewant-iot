@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using WeWant.Iot.Framework.Http;
 
 namespace WeWant.Iot.ContractTests;
 
@@ -44,4 +45,33 @@ public sealed class JsonContractTests
         Assert.Equal("2026-03-05", root.GetProperty("productionDay").GetString());
         Assert.Equal("08:30:15", root.GetProperty("shiftStart").GetString());
     }
+
+    [Fact]
+    public void UnannotatedEnumFailsInsteadOfFallingBackToMemberNames()
+    {
+        var options = new JsonSerializerOptions();
+        PlatformJson.Configure(options);
+
+        var writeException = Assert.Throws<JsonException>(() => JsonSerializer.Serialize(UnannotatedProbeState.Idle, options));
+        var readException = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<UnannotatedProbeState>("\"Idle\"", options));
+
+        Assert.IsType<InvalidOperationException>(writeException.InnerException);
+        Assert.IsType<InvalidOperationException>(readException.InnerException);
+    }
+
+    [Fact]
+    public void UndeclaredEnumValueCannotBeSerialized()
+    {
+        var options = new JsonSerializerOptions();
+        PlatformJson.Configure(options);
+
+        var exception = Assert.Throws<JsonException>(() => JsonSerializer.Serialize((ProbeState)99, options));
+
+        Assert.IsType<InvalidOperationException>(exception.InnerException);
+    }
+}
+
+internal enum UnannotatedProbeState
+{
+    Idle,
 }

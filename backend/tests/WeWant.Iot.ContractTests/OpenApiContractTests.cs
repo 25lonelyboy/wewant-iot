@@ -3,13 +3,13 @@ using System.Text.Json;
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// OpenAPI 共享约定在真实端点上的行为：枚举以 wire 名字符串声明，operationId 由方法与路由稳定生成，
+/// OpenAPI 共享约定在真实端点上的行为：枚举以稳定代码字符串声明并按代码 Ordinal 排序，operationId 由方法与路由稳定生成，
 /// 可选 traceparent 头出现，文档声明 bearerAuth 并按端点元数据标注受保护与显式匿名。
 /// </summary>
 public sealed class OpenApiContractTests
 {
     [Fact]
-    public async Task EnumsAreDocumentedAsTheirWireNameStrings()
+    public async Task EnumsAreDocumentedAsTheirStableCodeStrings()
     {
         await using var host = await ContractTestHost.StartAsync();
         using var document = JsonDocument.Parse(await host.Client.GetStringAsync("/openapi/v1.json"));
@@ -18,7 +18,7 @@ public sealed class OpenApiContractTests
 
         Assert.Equal("string", state.GetProperty("type").GetString());
         Assert.Equal(
-            new[] { "Idle", "running", "Faulted" },
+            new[] { "faulted", "idle", "running" },
             state.GetProperty("enum").EnumerateArray().Select(value => value.GetString()).ToArray());
     }
 

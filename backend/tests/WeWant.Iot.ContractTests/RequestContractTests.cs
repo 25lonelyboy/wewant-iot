@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// 请求侧契约：创建走 201 与 Location、无资源命令走 204、入站时间必须带时区、枚举只接受显式 wire 名，
+/// 请求侧契约：创建走 201 与 Location、无资源命令走 204、入站时间必须带时区、枚举只接受已声明的稳定代码，
 /// 未知字段忽略以保持前向兼容。
 /// </summary>
 public sealed class RequestContractTests
@@ -53,7 +53,7 @@ public sealed class RequestContractTests
     public async Task EpochMillisecondsAreAnAcceptedInboundInstant()
     {
         await using var host = await ContractTestHost.StartAsync();
-        var body = """{"name":"DEV-0001","state":"Idle","sampledAt":1772670615000}""";
+        var body = """{"name":"DEV-0001","state":"idle","sampledAt":1772670615000}""";
 
         var response = await host.Client.PostAsync(ProbeEndpoints.Route, Json(body));
         var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
@@ -64,9 +64,10 @@ public sealed class RequestContractTests
 
     [Theory]
     [InlineData("""{"name":"DEV-0001","state":"Exploding","sampledAt":"2026-03-05T00:30:15.000Z"}""")]
+    [InlineData("""{"name":"DEV-0001","state":"Idle","sampledAt":"2026-03-05T00:30:15.000Z"}""")]
     [InlineData("""{"name":"DEV-0001","state":7,"sampledAt":"2026-03-05T00:30:15.000Z"}""")]
-    [InlineData("""{"name":"DEV-0001","state":"Idle","sampledAt":"2026-03-05T00:30:15"}""")]
-    public async Task UnknownEnumValueOrOffsetlessInstantIsRejected(string body)
+    [InlineData("""{"name":"DEV-0001","state":"idle","sampledAt":"2026-03-05T00:30:15"}""")]
+    public async Task UnknownEnumCodeOrOffsetlessInstantIsRejected(string body)
     {
         await using var host = await ContractTestHost.StartAsync();
 

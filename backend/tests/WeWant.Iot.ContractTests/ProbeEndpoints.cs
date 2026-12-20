@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 
 namespace WeWant.Iot.ContractTests;
@@ -94,27 +95,30 @@ internal sealed record ProbeRequest(string Name, ProbeState State, DateTimeOffse
 internal static class ProbePayloads
 {
     internal const string Valid = """
-        {"name":"DEV-0001","state":"Idle","sampledAt":"2026-03-05T00:30:15.000Z"}
+        {"name":"DEV-0001","state":"idle","sampledAt":"2026-03-05T00:30:15.000Z"}
         """;
 
     internal const string WithUnknownField = """
-        {"name":"DEV-0001","state":"Idle","sampledAt":"2026-03-05T00:30:15.000Z","futureField":{"a":1}}
+        {"name":"DEV-0001","state":"idle","sampledAt":"2026-03-05T00:30:15.000Z","futureField":{"a":1}}
         """;
 
     internal static string WithName(string name) => $$"""
-        {"name":"{{name}}","state":"Idle","sampledAt":"2026-03-05T00:30:15.000Z"}
+        {"name":"{{name}}","state":"idle","sampledAt":"2026-03-05T00:30:15.000Z"}
         """;
 }
 
 internal enum ProbeState
 {
+    [StableCode("idle")]
     Idle,
 
     /// <summary>
-    /// 用与成员名不同的 wire 名，证明契约取显式声明而不是 C# 标识符。
+    /// 用与成员名不同的稳定代码，证明契约取显式声明而不是 C# 标识符。
     /// </summary>
-    [EnumWireName("running")]
+    [StableCode("running")]
     Running,
+
+    [StableCode("faulted")]
     Faulted,
 }
 
