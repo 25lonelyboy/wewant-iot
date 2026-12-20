@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
 
@@ -37,7 +38,7 @@ internal static class LoginEndpoint
                 1L,
                 (long)Math.Ceiling(decision.RetryAfter.TotalSeconds));
             http.Response.Headers.RetryAfter = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
-            return AuthEndpoints.Problem(http, AuthenticationErrors.TooManyAttemptsError());
+            return AuthenticationErrors.TooManyAttemptsError().ToProblemResult(http);
         }
 
         var result = await login.ExecuteAsync(
@@ -45,7 +46,7 @@ internal static class LoginEndpoint
             cancellationToken);
         if (result.IsFailure)
         {
-            return AuthEndpoints.Problem(http, result.Error!);
+            return result.Error!.ToProblemResult(http);
         }
 
         AuthCookie.Write(http, result.Value.RefreshToken, policy.RefreshTokenIdleLifetime);

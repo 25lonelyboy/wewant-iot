@@ -1,16 +1,19 @@
+using System.Globalization;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.Framework.Http;
 
 /// <summary>
-/// OpenAPI 共享约定（ADR-0024、ADR-0025）：文档名、operationId、可选 traceparent 头、健康检查路径、
-/// bearerAuth 安全方案、默认 Bearer 要求与显式匿名，以及 ProblemDetails、分页信封与 201/202/204 组件
-/// 都由这里一次表达，端点与模块不重复声明。
+/// OpenAPI 共享约定（ADR-0024、ADR-0025、ADR-0028）：文档名、operationId、可选 traceparent 头、健康检查路径、
+/// bearerAuth 安全方案、默认 Bearer 要求与显式匿名，以及 ProblemDetails、分页信封与 201/202/204 组件；
+/// ProblemDetails schema、共享失败响应组件与描述从 <see cref="ProblemContract"/> 闭合声明表派生，端点与模块不重复声明。
 /// </summary>
 internal static class PlatformOpenApi
 {
@@ -159,13 +162,14 @@ internal static class PlatformOpenApi
     }
 
     /// <summary>
-    /// 每个操作共用全部失败状态码的 ProblemDetails 响应引用，端点不重复声明。
+    /// 每个操作引用闭合声明表声明的全部失败状态码组件，端点不重复声明。
     /// </summary>
     internal static void ApplySharedFailureResponses(OpenApiOperation operation, OpenApiDocument document)
     {
         operation.Responses ??= new OpenApiResponses();
-        foreach (var (status, _) in FailureResponses)
+        foreach (var declaration in ProblemContract.Declarations)
         {
+            var status = StatusKey(declaration);
             operation.Responses.TryAdd(status, new OpenApiResponseReference(status, document));
         }
     }
@@ -190,10 +194,11 @@ internal static class PlatformOpenApi
             BearerFormat = "JWT",
             Description = "Short-lived ES256 access token sent as Authorization: Bearer <token>.",
         });
-        foreach (var (status, description) in FailureResponses)
+        foreach (var declaration in ProblemContract.Declarations)
         {
-            var response = ProblemResponse(document, description);
-            if (status == "429")
+            var status = StatusKey(declaration);
+            var response = ProblemResponse(document, declaration.OpenApiDescription);
+            if (declaration.StatusCode == StatusCodes.Status429TooManyRequests)
             {
                 response.Headers = new Dictionary<string, IOpenApiHeader>
                 {
@@ -221,17 +226,8 @@ internal static class PlatformOpenApi
         });
     }
 
-    private static readonly (string Status, string Description)[] FailureResponses =
-    [
-        ("400", "Bad Request: validation failure; field-level messages are listed in errors."),
-        ("401", "Unauthorized: the caller could not be authenticated."),
-        ("403", "Forbidden: the caller is authenticated but not allowed to perform the operation."),
-        ("404", "Not Found: the addressed resource does not exist."),
-        ("409", "Conflict: the request conflicts with the current state of the resource."),
-        ("429", "Too Many Requests: the caller exceeded the rate limit; Retry-After says when to retry."),
-        ("500", "Internal Server Error: an unexpected failure occurred; internals are never exposed."),
-        ("503", "Service Unavailable: a required dependency is temporarily unavailable."),
-    ];
+    private static string StatusKey(ProblemDeclaration declaration) =>
+        declaration.StatusCode.ToString(CultureInfo.InvariantCulture);
 
     private static OpenApiResponse TextResponse(string example, string description) => new()
     {
@@ -276,40 +272,54 @@ internal static class PlatformOpenApi
         },
     };
 
-    private static OpenApiSchema ProblemDetailsSchema() => new()
+    private static OpenApiSchema ProblemDetailsSchema()
     {
-        Type = JsonSchemaType.Object,
-        Description = "RFC 9457 problem response shared by every platform endpoint.",
-        Properties = new Dictionary<string, IOpenApiSchema>
+        var properties = new Dictionary<string, IOpenApiSchema>
         {
             ["type"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uri" },
-            ["title"] = new OpenApiSchema { Type = JsonSchemaType.String },
-            ["status"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
+            [ProblemContract.TitleMember] = new OpenApiSchema { Type = JsonSchemaType.String },
+            [ProblemContract.StatusMember] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32" },
             ["detail"] = new OpenApiSchema { Type = JsonSchemaType.String },
             ["instance"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "uri" },
-            ["code"] = new OpenApiSchema
+        };
+        foreach (var member in ProblemContract.ExtensionMembers)
+        {
+            properties[member] = ProblemExtensionSchema(member);
+        }
+
+        return new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Description = ProblemContract.SchemaDescription,
+            Properties = properties,
+            Required = new HashSet<string>(ProblemContract.RequiredMembers, StringComparer.Ordinal),
+        };
+    }
+
+    private static IOpenApiSchema ProblemExtensionSchema(string member) => member switch
+    {
+        ProblemContract.CodeMember => new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Description = ProblemContract.CodeDescription,
+        },
+        ProblemContract.TraceIdMember => new OpenApiSchema
+        {
+            Type = JsonSchemaType.String,
+            Pattern = ProblemContract.TraceIdPattern,
+            Description = ProblemContract.TraceIdDescription,
+        },
+        ProblemContract.ErrorsMember => new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Description = ProblemContract.ErrorsDescription,
+            AdditionalProperties = new OpenApiSchema
             {
-                Type = JsonSchemaType.String,
-                Description = "Stable <module>.<scenario> code; never reused and never localized.",
-            },
-            ["traceId"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.String,
-                Pattern = "^[0-9a-f]{32}$",
-                Description = "W3C trace id of the request; use it to correlate server logs.",
-            },
-            ["errors"] = new OpenApiSchema
-            {
-                Type = JsonSchemaType.Object,
-                Description = "Field name to messages; present on validation failures.",
-                AdditionalProperties = new OpenApiSchema
-                {
-                    Type = JsonSchemaType.Array,
-                    Items = new OpenApiSchema { Type = JsonSchemaType.String },
-                },
+                Type = JsonSchemaType.Array,
+                Items = new OpenApiSchema { Type = JsonSchemaType.String },
             },
         },
-        Required = new HashSet<string> { "status", "title", "code", "traceId" },
+        _ => throw new InvalidOperationException($"Problem wire 成员 {member} 没有 OpenAPI schema 声明。"),
     };
 
     private static OpenApiSchema PageSchema() => new()

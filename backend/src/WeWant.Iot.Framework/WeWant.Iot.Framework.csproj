@@ -9,6 +9,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="WeWant.Iot.ContractTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\WeWant.Iot.Kernel\WeWant.Iot.Kernel.csproj" />
   </ItemGroup>
 

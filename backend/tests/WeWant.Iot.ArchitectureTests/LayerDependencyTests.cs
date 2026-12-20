@@ -132,6 +132,47 @@ public sealed class LayerDependencyTests
             $"Persistence 与 Adapters 不得依赖具体用例，实际：{string.Join("; ", offenders.Distinct(StringComparer.Ordinal))}");
     }
 
+    [Fact]
+    public void ModulesDoNotDependOnProblemDetailsOrErrorMapper()
+    {
+        var modules = ModuleAssemblies.LoadAll();
+        var architecture = new ArchLoader()
+            .LoadAssembliesIncludingDependencies(modules.ToArray(), recursive: false)
+            .Build();
+        var offenders = new List<string>();
+
+        foreach (var assembly in modules)
+        {
+            foreach (var type in assembly.GetTypes().Where(type => !type.Name.StartsWith('<')))
+            {
+                var architectureType = architecture.Types
+                    .FirstOrDefault(candidate => candidate.FullName == type.FullName);
+                if (architectureType is null)
+                {
+                    continue;
+                }
+
+                foreach (var dependency in architectureType.Dependencies)
+                {
+                    var target = dependency.Target;
+                    if (IsForbiddenProblemTarget(target))
+                    {
+                        offenders.Add($"{type.FullName} -> {target.FullName}");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            offenders.Count == 0,
+            $"模块不得依赖 ProblemDetails 或 ErrorMapper，失败响应只经 Error.ToProblemResult 出口产生，实际：{string.Join("; ", offenders.Distinct(StringComparer.Ordinal))}");
+    }
+
+    private static bool IsForbiddenProblemTarget(IType target) =>
+        target.FullName == "Microsoft.AspNetCore.Mvc.ProblemDetails"
+        || (target.Assembly.Name == "WeWant.Iot.Framework"
+            && target.FullName.EndsWith(".ErrorMapper", StringComparison.Ordinal));
+
     private static bool IsAllowedDomainDependency(IType target, string moduleAssembly, string domainNamespace)
     {
         var targetAssembly = target.Assembly.Name;

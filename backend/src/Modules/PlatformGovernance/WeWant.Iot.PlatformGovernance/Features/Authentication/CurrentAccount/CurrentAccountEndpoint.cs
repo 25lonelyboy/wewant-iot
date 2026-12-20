@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 using CurrentAccountContract = WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts.CurrentAccount;
 
@@ -30,7 +31,7 @@ internal static class CurrentAccountEndpoint
         var principal = PlatformAuthentication.ReadPrincipal(http.User);
         if (principal is null || principal.TenantId != platform.TenantId)
         {
-            return AuthEndpoints.Problem(http, AuthenticationErrors.UnauthenticatedError());
+            return AuthenticationErrors.UnauthenticatedError().ToProblemResult(http);
         }
 
         var result = await currentAccount.ExecuteAsync(
@@ -41,7 +42,7 @@ internal static class CurrentAccountEndpoint
             cancellationToken);
         if (result.IsFailure)
         {
-            return AuthEndpoints.Problem(http, result.Error!);
+            return result.Error!.ToProblemResult(http);
         }
 
         return Results.Ok(AuthContractMapper.ToCurrentAccount(result.Value));

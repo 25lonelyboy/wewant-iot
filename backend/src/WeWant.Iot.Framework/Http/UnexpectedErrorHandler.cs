@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Kernel.Results;
 
 namespace WeWant.Iot.Framework.Http;
@@ -14,20 +15,18 @@ public sealed class UnexpectedErrorHandler(ILogger<UnexpectedErrorHandler> logge
     /// <summary>
     /// 未预期异常的固定错误码。
     /// </summary>
-    public const string UnexpectedErrorCode = "platform.unexpected";
+    public const string UnexpectedErrorCode = PlatformProblemCodes.Unexpected;
 
     public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken cancellationToken)
     {
         logger.LogError(exception, "请求 {Method} {Path} 发生未预期异常，已按 500 返回。", http.Request.Method, http.Request.Path);
 
-        var problem = ErrorMapper.ToProblemDetails(
+        await ErrorMapper.WriteAsync(
             new Error(
                 ErrorType.Unexpected,
                 UnexpectedErrorCode,
                 "The request could not be completed due to an unexpected server error."),
             http);
-
-        await Results.Problem(problem).ExecuteAsync(http);
         return true;
     }
 }

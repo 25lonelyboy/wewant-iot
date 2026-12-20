@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
 
@@ -32,7 +33,7 @@ internal static class ChangePasswordEndpoint
         var principal = PlatformAuthentication.ReadPrincipal(http.User);
         if (principal is null || principal.TenantId != platform.TenantId)
         {
-            return AuthEndpoints.Problem(http, AuthenticationErrors.UnauthenticatedError());
+            return AuthenticationErrors.UnauthenticatedError().ToProblemResult(http);
         }
 
         var result = await changePassword.ExecuteAsync(
@@ -45,7 +46,7 @@ internal static class ChangePasswordEndpoint
             cancellationToken);
         if (result.IsFailure)
         {
-            return AuthEndpoints.Problem(http, result.Error!);
+            return result.Error!.ToProblemResult(http);
         }
 
         AuthCookie.Write(http, result.Value.RefreshToken, policy.RefreshTokenIdleLifetime);
