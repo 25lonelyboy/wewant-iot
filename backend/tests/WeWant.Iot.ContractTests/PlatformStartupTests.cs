@@ -59,7 +59,7 @@ public sealed class PlatformStartupTests
         var scope = Assert.Single(
             host.Logs.Snapshot(),
             record => record.Category.EndsWith(
-                nameof(WeWant.Iot.Framework.Http.PlatformRequestLogScopeMiddleware),
+                nameof(WeWant.Iot.Framework.Http.RequestContext.PlatformRequestLogScopeMiddleware),
                 StringComparison.Ordinal)).Scope();
         Assert.Equal(ContractTestHost.TenantId, scope["tenantId"]?.ToString());
         Assert.Equal(ContractTestHost.FactoryId, scope["factoryId"]?.ToString());

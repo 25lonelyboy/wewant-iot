@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.Json;
 
 /// <summary>
 /// 瞬时时间的 JSON 约定：出站统一 UTC 且以 <c>Z</c> 结尾，毫秒精度；

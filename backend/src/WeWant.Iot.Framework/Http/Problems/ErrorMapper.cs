@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using WeWant.Iot.Framework.Http.RequestContext;
 using WeWant.Iot.Kernel.Results;
 
 namespace WeWant.Iot.Framework.Http.Problems;

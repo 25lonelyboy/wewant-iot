@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.OpenApi;
 
 /// <summary>
 /// 操作级约定：每个端点都由方法与路由得到稳定 operationId，声明可选入站 traceparent 头、

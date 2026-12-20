@@ -1,6 +1,6 @@
 using System.Net;
 using System.Text.Json;
-using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Json;
 
 namespace WeWant.Iot.ContractTests;
 

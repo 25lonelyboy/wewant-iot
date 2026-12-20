@@ -28,7 +28,7 @@ public sealed class RequestLogTests
 
         var completion = Assert.Single(
             host.Logs.Snapshot(),
-            record => record.Category.EndsWith(nameof(WeWant.Iot.Framework.Http.PlatformRequestLogScopeMiddleware), StringComparison.Ordinal));
+            record => record.Category.EndsWith(nameof(WeWant.Iot.Framework.Http.RequestContext.PlatformRequestLogScopeMiddleware), StringComparison.Ordinal));
         var scope = completion.Scope();
 
         Assert.Equal(traceId, scope["traceId"]?.ToString());

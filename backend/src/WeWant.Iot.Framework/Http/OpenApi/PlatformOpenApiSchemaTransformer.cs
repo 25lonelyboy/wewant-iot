@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using WeWant.Iot.Kernel.Codes;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.OpenApi;
 
 /// <summary>
 /// schema 级约定：枚举在文档中是稳定代码字符串，与运行时 JSON 序列化读取同一份声明与解析，

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Http;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.RequestContext;
 
 /// <summary>
 /// 一次请求的关联标识：W3C traceId，供错误响应、日志作用域与跨系统排障使用（ADR-0020）。

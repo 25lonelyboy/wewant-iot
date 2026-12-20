@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 

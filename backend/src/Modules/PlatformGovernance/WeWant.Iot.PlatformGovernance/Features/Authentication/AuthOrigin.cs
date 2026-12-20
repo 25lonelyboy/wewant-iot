@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
-using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Security;
 
 namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 

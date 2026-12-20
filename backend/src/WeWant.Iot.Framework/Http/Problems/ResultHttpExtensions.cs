@@ -1,8 +1,7 @@
 using Microsoft.AspNetCore.Http;
-using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Kernel.Results;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.Problems;
 
 /// <summary>
 /// 用例结果到 HTTP 响应的映射端点约定（ADR-0019）：成功直接返回资源本身或 204，
