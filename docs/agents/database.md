@@ -30,7 +30,8 @@ PlatformGovernance 独占 `platform_governance` schema，一个 `PlatformGoverna
 
 - 时刻列用 `timestamptz`，以 UTC 存储并由应用经 `TimeProvider` 写入；不用数据库默认当前时间，不用无时区时间类型表达时刻。
 - 日期列用 `date`；墙钟时间用 `time` 并配合 IANA 时区列表达重复口径；区间一律半开（[ADR-0020](../adr/0020-identity-and-time.md)）。
-- 枚举存稳定英文代码字符串并加检查约束；不用 PostgreSQL 原生 enum，不用整数编码。
+- 封闭代码枚举列：存稳定英文代码字符串，检查约束取值由领域枚举成员上的稳定代码声明派生，与 HTTP wire 代码同源（见 [backend.md](backend.md#代码约定)）；不用 PostgreSQL 原生 enum，不用整数编码。
+- 追加开放的词表列：存稳定代码字符串，不加检查约束、不做 EF 枚举转换；新增取值不需要迁移，旧实例读到新代码不会失败，实际入库取值由持久化字面量契约测试钉住。
 - 精确数值用 `numeric`；不用浮点表达货币、计数等精确值。
 - `jsonb` 仅用于无固定结构的载荷；有固定字段的数据用列建模。
 
