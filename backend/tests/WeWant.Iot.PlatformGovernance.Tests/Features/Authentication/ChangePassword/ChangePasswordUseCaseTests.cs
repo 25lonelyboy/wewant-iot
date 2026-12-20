@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
@@ -73,7 +74,7 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
         Assert.Null(currentSession.RevokedAt);
         Assert.Equal(Now.AddMinutes(5), currentSession.LastRefreshedAt);
         Assert.Equal(Now.AddMinutes(5), otherSession.RevokedAt);
-        Assert.Equal("password-changed", otherSession.RevocationReason);
+        Assert.Equal(StableCodes.ToCode(SessionRevocationReason.PasswordChanged), otherSession.RevocationReason);
 
         var tokens = await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync());
         Assert.Equal(3, tokens.Count);
@@ -97,16 +98,16 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
         Assert.Equal(3, events.Count);
         AssertEvent(
             events[^1],
-            AuditCodes.EventPasswordChanged,
+            SecurityEventType.PasswordChanged,
             SecurityEventOutcome.Success,
             AccountId,
             SecurityEventSource.Local,
             reason: null);
 
         var audit = Assert.Single(await this.auth.QueryAsync(db => db.ChangeAudits.ToListAsync()));
-        Assert.Equal(AuditCodes.ObjectLocalCredential, audit.ObjectType);
+        Assert.Equal(StableCodes.ToCode(ChangeAuditObjectType.LocalCredential), audit.ObjectType);
         Assert.Equal(AccountId, audit.ObjectId);
-        Assert.Equal(AuditCodes.ActionUpdated, audit.Action);
+        Assert.Equal(StableCodes.ToCode(ChangeAuditAction.Updated), audit.Action);
         Assert.Equal(AccountId, audit.ActorAccountId);
         Assert.Equal(Now.AddMinutes(5), audit.OccurredAt);
         Assert.DoesNotContain(Password, audit.Changes, StringComparison.Ordinal);

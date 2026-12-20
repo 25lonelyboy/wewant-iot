@@ -29,8 +29,6 @@ internal sealed class ChangePasswordUseCase(
     SessionRevoker sessionRevoker,
     SecurityEventRecorder securityEvents) : IChangePasswordUseCase
 {
-    private const string PasswordChangeRevocationReason = "password-changed";
-
     public Task<Result<ChangePasswordResult>> ExecuteAsync(
         ChangePasswordCommand command,
         CancellationToken cancellationToken) =>
@@ -124,7 +122,7 @@ internal sealed class ChangePasswordUseCase(
                 tenantId,
                 otherSession,
                 now,
-                PasswordChangeRevocationReason,
+                SessionRevocationReason.PasswordChanged,
                 cancellationToken);
         }
 
@@ -138,14 +136,14 @@ internal sealed class ChangePasswordUseCase(
             tenantId,
             now,
             account.Id,
-            AuditCodes.ObjectLocalCredential,
+            ChangeAuditObjectType.LocalCredential,
             credential.AccountId,
-            AuditCodes.ActionUpdated,
+            ChangeAuditAction.Updated,
             PasswordChangedChanges(credential, previousPasswordChangedAt, previousMustChangePassword)));
         securityEvents.Add(
             tenantId,
             now,
-            AuditCodes.EventPasswordChanged,
+            SecurityEventType.PasswordChanged,
             SecurityEventOutcome.Success,
             account.Id,
             SecurityEventSource.Local,

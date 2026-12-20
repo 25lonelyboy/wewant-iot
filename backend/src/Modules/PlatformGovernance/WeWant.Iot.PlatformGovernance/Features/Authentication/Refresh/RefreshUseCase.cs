@@ -24,8 +24,6 @@ internal sealed class RefreshUseCase(
     SessionRevoker sessionRevoker,
     SecurityEventRecorder securityEvents) : IRefreshUseCase
 {
-    private const string ReplayRevocationReason = "refresh-replay";
-
     public Task<Result<RefreshResult>> ExecuteAsync(
         RefreshCommand command,
         CancellationToken cancellationToken) =>
@@ -132,7 +130,7 @@ internal sealed class RefreshUseCase(
             account,
             passwordChangeRequired,
             rotatedRawToken,
-            AuditCodes.EventTokenRotated,
+            SecurityEventType.TokenRotated,
             cancellationToken);
     }
 
@@ -171,7 +169,7 @@ internal sealed class RefreshUseCase(
                     account,
                     passwordChangeRequired,
                     graceRefreshToken,
-                    AuditCodes.EventTokenGraceReused,
+                    SecurityEventType.TokenGraceReused,
                     cancellationToken);
             }
         }
@@ -186,7 +184,7 @@ internal sealed class RefreshUseCase(
         Account account,
         bool passwordChangeRequired,
         string rawRefreshToken,
-        string securityEventType,
+        SecurityEventType securityEventType,
         CancellationToken cancellationToken)
     {
         securityEvents.Add(
@@ -218,16 +216,16 @@ internal sealed class RefreshUseCase(
             tenantId,
             session,
             now,
-            ReplayRevocationReason,
+            SessionRevocationReason.RefreshReplay,
             cancellationToken);
         securityEvents.Add(
             tenantId,
             now,
-            AuditCodes.EventTokenReplayDetected,
+            SecurityEventType.TokenReplayDetected,
             SecurityEventOutcome.Failure,
             session.AccountId,
             SecurityEventSource.System,
-            SecurityEventRecorder.ReasonDetail(SecurityEventReasons.RefreshReplay));
+            SecurityEventRecorder.ReasonDetail(SecurityEventReason.RefreshReplay));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Fail<RefreshResult>(AuthenticationErrors.UnauthenticatedError());
     }

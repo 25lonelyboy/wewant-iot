@@ -88,24 +88,24 @@ internal sealed class BootstrapAdminService(
             command.TenantId,
             now,
             actorAccountId: null,
-            AuditCodes.ObjectAccount,
+            ChangeAuditObjectType.Account,
             account.Id,
-            AuditCodes.ActionCreated,
+            ChangeAuditAction.Created,
             AccountCreatedChanges(account)));
         dbContext.ChangeAudits.Add(ChangeAudit.Create(
             identity.NewId(),
             command.TenantId,
             now,
             actorAccountId: null,
-            AuditCodes.ObjectLocalCredential,
+            ChangeAuditObjectType.LocalCredential,
             account.Id,
-            AuditCodes.ActionCreated,
+            ChangeAuditAction.Created,
             CredentialCreatedChanges(credential)));
         dbContext.SecurityEvents.Add(SecurityEvent.Create(
             identity.NewId(),
             command.TenantId,
             now,
-            AuditCodes.EventBootstrapAdminCreated,
+            SecurityEventType.BootstrapAdminCreated,
             SecurityEventOutcome.Success,
             account.Id,
             SecurityEventSource.Bootstrap));

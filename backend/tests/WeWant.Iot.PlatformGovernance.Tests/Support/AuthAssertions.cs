@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 
@@ -8,13 +9,13 @@ internal static class AuthAssertions
 {
     public static SecurityEvent AssertEvent(
         SecurityEvent securityEvent,
-        string eventType,
+        SecurityEventType eventType,
         SecurityEventOutcome outcome,
         Guid? accountId,
         SecurityEventSource source,
-        string? reason)
+        SecurityEventReason? reason)
     {
-        Assert.Equal(eventType, securityEvent.EventType);
+        Assert.Equal(StableCodes.ToCode(eventType), securityEvent.EventType);
         Assert.Equal(outcome, securityEvent.Outcome);
         Assert.Equal(accountId, securityEvent.AccountId);
         Assert.Equal(source, securityEvent.Source);
@@ -25,7 +26,7 @@ internal static class AuthAssertions
         else
         {
             using var detail = JsonDocument.Parse(securityEvent.Detail!);
-            Assert.Equal(reason, detail.RootElement.GetProperty("reason").GetString());
+            Assert.Equal(StableCodes.ToCode(reason.Value), detail.RootElement.GetProperty("reason").GetString());
         }
 
         return securityEvent;
