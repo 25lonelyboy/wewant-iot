@@ -1,3 +1,4 @@
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.ChangePassword;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
@@ -72,7 +73,7 @@ internal static class AuthContractMapper
         Id = id,
         Username = username,
         DisplayName = displayName,
-        Status = AccountStatusCodes.ToCode(status),
+        Status = StableCodes.ToCode(status),
         PasswordChangeRequired = passwordChangeRequired,
     };
 }

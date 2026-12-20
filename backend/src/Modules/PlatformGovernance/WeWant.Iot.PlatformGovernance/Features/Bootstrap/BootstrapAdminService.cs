@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
@@ -126,7 +127,7 @@ internal sealed class BootstrapAdminService(
         {
             ["username"] = FieldChange(null, account.Username),
             ["displayName"] = FieldChange(null, account.DisplayName),
-            ["status"] = FieldChange(null, AccountStatusCodes.ToCode(account.Status)),
+            ["status"] = FieldChange(null, StableCodes.ToCode(account.Status)),
             ["disabledAt"] = FieldChange(null, account.DisabledAt),
             ["createdAt"] = FieldChange(null, account.CreatedAt),
             ["updatedAt"] = FieldChange(null, account.UpdatedAt),

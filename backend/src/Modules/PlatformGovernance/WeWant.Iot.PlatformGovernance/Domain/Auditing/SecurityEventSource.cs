@@ -1,3 +1,5 @@
+using WeWant.Iot.Kernel.Codes;
+
 namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 
 /// <summary>
@@ -5,8 +7,15 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 /// </summary>
 internal enum SecurityEventSource
 {
+    [StableCode("bootstrap")]
     Bootstrap,
+
+    [StableCode("local")]
     Local,
+
+    [StableCode("external")]
     External,
+
+    [StableCode("system")]
     System,
 }
