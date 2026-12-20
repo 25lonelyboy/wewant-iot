@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
 
 namespace WeWant.Iot.PlatformGovernance.Persistence;
 

@@ -6,7 +6,7 @@ namespace WeWant.Iot.PlatformGovernance.Persistence;
 /// <summary>
 /// 平台治理持久化的 Npgsql 选项：迁移历史表随模块 schema 隔离，迁移程序集固定在模块主程序集。
 /// </summary>
-public static class NpgsqlDbContextOptionsBuilderExtensions
+internal static class NpgsqlDbContextOptionsBuilderExtensions
 {
     public const string MigrationsHistoryTable = "__ef_migrations_history";
 

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
 using WeWant.Iot.Framework.Platform;
-using WeWant.Iot.PlatformGovernance.Application.Authentication;
+using WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 namespace WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 
@@ -10,7 +10,7 @@ namespace WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 /// 认证配置：<c>Platform:Auth</c> 下的令牌时长、签名密钥与已轮换公钥；缺失或非法时启动失败。
 /// 密钥材料不进入异常消息、日志或序列化输出。
 /// </summary>
-public sealed class PlatformAuthOptions : IDisposable
+internal sealed class PlatformAuthOptions : IDisposable
 {
     public const string AccessTokenLifetimeKey = "Platform:Auth:AccessTokenLifetime";
     public const string RefreshTokenIdleLifetimeKey = "Platform:Auth:RefreshTokenIdleLifetime";

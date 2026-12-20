@@ -8,7 +8,7 @@ namespace WeWant.Iot.PlatformGovernance.Persistence;
 /// 平台治理持久化配置：连接串与启动迁移开关；缺失或非法时启动失败。
 /// 不使用记录类型，避免连接串经隐式 ToString 进入日志。
 /// </summary>
-public sealed class PlatformGovernancePersistenceOptions
+internal sealed class PlatformGovernancePersistenceOptions
 {
     public const string ConnectionStringName = "Platform";
     public const string ConnectionStringKey = "ConnectionStrings:Platform";

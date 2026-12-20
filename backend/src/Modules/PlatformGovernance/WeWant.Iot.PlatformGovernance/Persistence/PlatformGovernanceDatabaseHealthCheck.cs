@@ -7,7 +7,7 @@ namespace WeWant.Iot.PlatformGovernance.Persistence;
 /// <summary>
 /// 就绪检查：平台治理数据库不可连接时返回不健康，让部署探活能发现依赖故障。
 /// </summary>
-public sealed class PlatformGovernanceDatabaseHealthCheck(IServiceScopeFactory scopeFactory)
+internal sealed class PlatformGovernanceDatabaseHealthCheck(IServiceScopeFactory scopeFactory)
     : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(

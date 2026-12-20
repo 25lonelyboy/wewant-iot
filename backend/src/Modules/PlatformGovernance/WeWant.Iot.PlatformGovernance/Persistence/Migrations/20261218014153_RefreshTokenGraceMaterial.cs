@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace WeWant.Iot.PlatformGovernance.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class RefreshTokenGraceMaterial : Migration
+    internal partial class RefreshTokenGraceMaterial : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

@@ -9,7 +9,7 @@ namespace WeWant.Iot.PlatformGovernance.Persistence;
 /// <summary>
 /// 平台治理模块自有的 DbContext：独占 <c>platform_governance</c> schema 与一套迁移。
 /// </summary>
-public sealed class PlatformGovernanceDbContext(DbContextOptions<PlatformGovernanceDbContext> options)
+internal sealed class PlatformGovernanceDbContext(DbContextOptions<PlatformGovernanceDbContext> options)
     : DbContext(options)
 {
     public DbSet<Account> Accounts => this.Set<Account>();

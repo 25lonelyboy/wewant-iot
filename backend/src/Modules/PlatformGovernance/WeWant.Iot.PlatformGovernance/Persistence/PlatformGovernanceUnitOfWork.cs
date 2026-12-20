@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
 
 namespace WeWant.Iot.PlatformGovernance.Persistence;
 

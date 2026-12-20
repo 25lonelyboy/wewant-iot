@@ -5,7 +5,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Passwords;
 /// <summary>
 /// 仓库内置的离线常见弱密码清单；资源缺失即失败，避免安全基线静默退化。
 /// </summary>
-public sealed class WeakPasswordBlocklist
+internal sealed class WeakPasswordBlocklist
 {
     private const string ResourceName =
         "WeWant.Iot.PlatformGovernance.Domain.Passwords.common-passwords.txt";

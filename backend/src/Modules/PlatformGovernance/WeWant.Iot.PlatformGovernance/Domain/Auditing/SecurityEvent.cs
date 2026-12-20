@@ -4,7 +4,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 /// 安全事件：登录、退避、凭据停用、改密、登出与令牌重放等认证动作的只追加记录；
 /// 失败原因等细节只记在这里，不进入调用方响应。
 /// </summary>
-public sealed class SecurityEvent
+internal sealed class SecurityEvent
 {
     private SecurityEvent()
     {

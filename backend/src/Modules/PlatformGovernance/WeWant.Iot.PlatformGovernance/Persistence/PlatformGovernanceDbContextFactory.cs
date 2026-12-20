@@ -6,7 +6,7 @@ namespace WeWant.Iot.PlatformGovernance.Persistence;
 /// <summary>
 /// 设计时工厂：迁移生成不连接数据库，连接串只需形态合法；真实连接串由部署配置注入。
 /// </summary>
-public sealed class PlatformGovernanceDbContextFactory : IDesignTimeDbContextFactory<PlatformGovernanceDbContext>
+internal sealed class PlatformGovernanceDbContextFactory : IDesignTimeDbContextFactory<PlatformGovernanceDbContext>
 {
     private const string DesignTimeConnectionString = "Host=localhost;Database=wewant_design";
 

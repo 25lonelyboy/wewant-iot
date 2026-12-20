@@ -3,7 +3,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Accounts;
 /// <summary>
 /// 平台账号：授权唯一主体，租户级数据，不物理删除；本地凭据与将来外部登录方式都挂在账号上。
 /// </summary>
-public sealed class Account
+internal sealed class Account
 {
     private Account()
     {

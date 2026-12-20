@@ -4,7 +4,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Sessions;
 /// refresh 令牌链的一环：库中只保存 SHA-256 哈希；轮换后旧令牌标已用并指向后继，
 /// 历史行保留用于重放检测与整族吊销。
 /// </summary>
-public sealed class RefreshToken
+internal sealed class RefreshToken
 {
     private RefreshToken()
     {

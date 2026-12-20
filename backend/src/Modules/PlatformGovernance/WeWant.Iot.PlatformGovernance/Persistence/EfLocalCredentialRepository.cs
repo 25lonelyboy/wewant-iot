@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
 using WeWant.Iot.PlatformGovernance.Domain.Credentials;
 
 namespace WeWant.Iot.PlatformGovernance.Persistence;

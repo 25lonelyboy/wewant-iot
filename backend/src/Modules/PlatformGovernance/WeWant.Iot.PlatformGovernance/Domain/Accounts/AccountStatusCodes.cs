@@ -3,7 +3,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Accounts;
 /// <summary>
 /// 账号状态的稳定字符串代码，数据库与审计共用同一套取值。
 /// </summary>
-public static class AccountStatusCodes
+internal static class AccountStatusCodes
 {
     public const string Active = "active";
     public const string Disabled = "disabled";

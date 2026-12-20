@@ -3,7 +3,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 /// <summary>
 /// 安全事件失败的稳定原因代码，只写入审计 detail，不进入调用方响应。
 /// </summary>
-public static class SecurityEventReasons
+internal static class SecurityEventReasons
 {
     public const string InvalidUsername = "invalid-username";
     public const string UnknownAccount = "unknown-account";

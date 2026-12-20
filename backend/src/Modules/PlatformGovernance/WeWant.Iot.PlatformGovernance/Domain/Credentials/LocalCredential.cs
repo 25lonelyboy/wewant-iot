@@ -4,7 +4,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Credentials;
 /// 本地凭据：与账号一对一的密码凭据；外部开通的账号可以没有本地凭据。
 /// 密码只以自描述 Argon2id 哈希保存，连续失败、退避与凭据停用状态也在这里持久化。
 /// </summary>
-public sealed class LocalCredential
+internal sealed class LocalCredential
 {
     public const int BackoffThreshold = 5;
     public const int DisableThreshold = 100;

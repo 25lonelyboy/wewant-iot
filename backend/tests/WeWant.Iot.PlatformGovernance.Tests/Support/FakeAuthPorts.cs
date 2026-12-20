@@ -1,8 +1,8 @@
-using WeWant.Iot.PlatformGovernance.Application.Authentication;
+using WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Support;
 
-internal sealed class FakeAccountRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IAccountRepository
+internal sealed class FakeAccountRepository : WeWant.Iot.PlatformGovernance.Persistence.IAccountRepository
 {
     public List<WeWant.Iot.PlatformGovernance.Domain.Accounts.Account> Items { get; } = [];
 
@@ -25,7 +25,7 @@ internal sealed class FakeAccountRepository : WeWant.Iot.PlatformGovernance.Appl
     public void Add(WeWant.Iot.PlatformGovernance.Domain.Accounts.Account account) => this.Items.Add(account);
 }
 
-internal sealed class FakeLocalCredentialRepository : WeWant.Iot.PlatformGovernance.Application.Ports.ILocalCredentialRepository
+internal sealed class FakeLocalCredentialRepository : WeWant.Iot.PlatformGovernance.Persistence.ILocalCredentialRepository
 {
     public List<WeWant.Iot.PlatformGovernance.Domain.Credentials.LocalCredential> Items { get; } = [];
 
@@ -40,7 +40,7 @@ internal sealed class FakeLocalCredentialRepository : WeWant.Iot.PlatformGoverna
         this.Items.Add(credential);
 }
 
-internal sealed class FakeAuthSessionRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IAuthSessionRepository
+internal sealed class FakeAuthSessionRepository : WeWant.Iot.PlatformGovernance.Persistence.IAuthSessionRepository
 {
     public List<WeWant.Iot.PlatformGovernance.Domain.Sessions.AuthSession> Items { get; } = [];
 
@@ -61,7 +61,7 @@ internal sealed class FakeAuthSessionRepository : WeWant.Iot.PlatformGovernance.
     public void Add(WeWant.Iot.PlatformGovernance.Domain.Sessions.AuthSession session) => this.Items.Add(session);
 }
 
-internal sealed class FakeRefreshTokenRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IRefreshTokenRepository
+internal sealed class FakeRefreshTokenRepository : WeWant.Iot.PlatformGovernance.Persistence.IRefreshTokenRepository
 {
     public List<WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken> Items { get; } = [];
 
@@ -115,7 +115,7 @@ internal sealed class FakeRefreshTokenRepository : WeWant.Iot.PlatformGovernance
     public void Add(WeWant.Iot.PlatformGovernance.Domain.Sessions.RefreshToken token) => this.Items.Add(token);
 }
 
-internal sealed class FakeRefreshTokenProtector : WeWant.Iot.PlatformGovernance.Application.Ports.IRefreshTokenProtector
+internal sealed class FakeRefreshTokenProtector : WeWant.Iot.PlatformGovernance.Adapters.Tokens.IRefreshTokenProtector
 {
     public string Protect(string refreshToken) => "protected:" + refreshToken;
 
@@ -125,7 +125,7 @@ internal sealed class FakeRefreshTokenProtector : WeWant.Iot.PlatformGovernance.
             : null;
 }
 
-internal sealed class FakeSecurityEventRepository : WeWant.Iot.PlatformGovernance.Application.Ports.ISecurityEventRepository
+internal sealed class FakeSecurityEventRepository : WeWant.Iot.PlatformGovernance.Persistence.ISecurityEventRepository
 {
     public List<WeWant.Iot.PlatformGovernance.Domain.Auditing.SecurityEvent> Items { get; } = [];
 
@@ -133,14 +133,14 @@ internal sealed class FakeSecurityEventRepository : WeWant.Iot.PlatformGovernanc
         this.Items.Add(securityEvent);
 }
 
-internal sealed class FakeChangeAuditRepository : WeWant.Iot.PlatformGovernance.Application.Ports.IChangeAuditRepository
+internal sealed class FakeChangeAuditRepository : WeWant.Iot.PlatformGovernance.Persistence.IChangeAuditRepository
 {
     public List<WeWant.Iot.PlatformGovernance.Domain.Auditing.ChangeAudit> Items { get; } = [];
 
     public void Add(WeWant.Iot.PlatformGovernance.Domain.Auditing.ChangeAudit audit) => this.Items.Add(audit);
 }
 
-internal sealed class FakeUnitOfWork : WeWant.Iot.PlatformGovernance.Application.Ports.IUnitOfWork
+internal sealed class FakeUnitOfWork : WeWant.Iot.PlatformGovernance.Persistence.IUnitOfWork
 {
     public int SaveCount { get; private set; }
 
@@ -151,14 +151,14 @@ internal sealed class FakeUnitOfWork : WeWant.Iot.PlatformGovernance.Application
     }
 }
 
-internal sealed class FakeIdentityGenerator : WeWant.Iot.PlatformGovernance.Application.Ports.IIdentityGenerator
+internal sealed class FakeIdentityGenerator : WeWant.Iot.PlatformGovernance.Adapters.Identity.IIdentityGenerator
 {
     private int next;
 
     public Guid NewId() => new(++this.next, 0, 0, new byte[8]);
 }
 
-internal sealed class FakePasswordHasher : WeWant.Iot.PlatformGovernance.Application.Ports.IPasswordHasher
+internal sealed class FakePasswordHasher : WeWant.Iot.PlatformGovernance.Adapters.Passwords.IPasswordHasher
 {
     public string ExpectedPassword { get; set; } = "Integration-Test-Passphrase-97-9f3a";
 
@@ -185,14 +185,14 @@ internal sealed class FakePasswordHasher : WeWant.Iot.PlatformGovernance.Applica
     }
 }
 
-internal sealed class FakeRefreshTokenGenerator : WeWant.Iot.PlatformGovernance.Application.Ports.IRefreshTokenGenerator
+internal sealed class FakeRefreshTokenGenerator : WeWant.Iot.PlatformGovernance.Adapters.Tokens.IRefreshTokenGenerator
 {
     private int next;
 
     public string GenerateToken() => $"refresh-token-{++this.next}";
 }
 
-internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Application.Ports.IAccessTokenIssuer
+internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Adapters.Tokens.IAccessTokenIssuer
 {
     private int next;
 
@@ -204,7 +204,7 @@ internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Appl
         TimeSpan.FromDays(7),
         TimeSpan.FromSeconds(30));
 
-    public WeWant.Iot.PlatformGovernance.Application.Ports.IssuedAccessToken Issue(
+    public WeWant.Iot.PlatformGovernance.Adapters.Tokens.IssuedAccessToken Issue(
         Guid accountId,
         Guid tenantId,
         Guid sessionId,
@@ -212,7 +212,7 @@ internal sealed class FakeAccessTokenIssuer : WeWant.Iot.PlatformGovernance.Appl
         DateTimeOffset issuedAt)
     {
         this.Requests.Add(new IssuedRequest(accountId, tenantId, sessionId, passwordChangeRequired, issuedAt));
-        return new WeWant.Iot.PlatformGovernance.Application.Ports.IssuedAccessToken(
+        return new WeWant.Iot.PlatformGovernance.Adapters.Tokens.IssuedAccessToken(
             $"access-token-{++this.next}",
             issuedAt.Add(this.Policy.AccessTokenLifetime));
     }

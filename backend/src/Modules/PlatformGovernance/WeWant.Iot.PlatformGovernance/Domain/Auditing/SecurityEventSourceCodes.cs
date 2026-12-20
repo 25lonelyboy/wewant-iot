@@ -3,7 +3,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 /// <summary>
 /// 安全事件来源的稳定字符串代码，数据库与审计共用同一套取值。
 /// </summary>
-public static class SecurityEventSourceCodes
+internal static class SecurityEventSourceCodes
 {
     public const string Bootstrap = "bootstrap";
     public const string Local = "local";

@@ -17,10 +17,10 @@ public sealed class PersistenceBoundaryTests
         "Microsoft.AspNetCore",
     ];
 
-    private static readonly string[] IsolatedLayers = ["Domain", "Application"];
+    private static readonly string[] IsolatedLayers = ["Domain"];
 
     [Fact]
-    public void DomainAndApplicationNamespacesDoNotDependOnDataAccessOrWebAssemblies()
+    public void DomainNamespacesDoNotDependOnDataAccessOrWebAssemblies()
     {
         var modules = ModuleAssemblies.LoadAll();
         var architecture = new ArchLoader()
@@ -55,7 +55,7 @@ public sealed class PersistenceBoundaryTests
 
         Assert.True(
             failures.Count == 0,
-            $"模块 Domain 与 Application 命名空间不得依赖 EF Core、Npgsql 或 ASP.NET Core，实际：{string.Join(Environment.NewLine, failures)}");
+            $"模块 Domain 命名空间不得依赖 EF Core、Npgsql 或 ASP.NET Core，实际：{string.Join(Environment.NewLine, failures)}");
     }
 
     [Fact]

@@ -2,7 +2,6 @@ using System.Globalization;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using WeWant.Iot.Framework.Http;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
 using Claim = System.Security.Claims.Claim;
 using ClaimsIdentity = System.Security.Claims.ClaimsIdentity;
 
@@ -12,7 +11,7 @@ namespace WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 /// ES256 access 令牌实现：固定签发者/受众、P-256 密钥与 30 秒时钟偏差；签发使用当前密钥，
 /// 验签同时接受当前密钥与已轮换公钥，主体只含账号、租户、会话与强制改密声明。
 /// </summary>
-public sealed class Es256AccessTokenService : IAccessTokenIssuer, IAccessTokenAuthenticator
+internal sealed class Es256AccessTokenService : IAccessTokenIssuer, IAccessTokenAuthenticator
 {
     internal const string IssuerName = "wewant-iot";
     internal const string AudienceName = "wewant-iot-api";
