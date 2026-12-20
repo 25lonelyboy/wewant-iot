@@ -8,7 +8,7 @@ namespace WeWant.Iot.Framework.Http.RequestContext;
 /// 一次请求的关联标识：W3C traceId，供错误响应、日志作用域与跨系统排障使用（ADR-0020）。
 /// 已有链路上下文时沿用其 traceId，其次沿用入站 traceparent，都没有时按 W3C 格式新生成。
 /// </summary>
-public static class RequestTrace
+internal static class RequestTrace
 {
     /// <summary>
     /// W3C Trace Context 的入站请求头名。

@@ -10,7 +10,7 @@ namespace WeWant.Iot.Framework.Http.RequestContext;
 /// 让该请求内的所有日志含边界异常日志共享同一组关联字段。只记元信息，
 /// 请求体、响应体与请求头一律不进日志。
 /// </summary>
-public sealed class PlatformRequestLogScopeMiddleware(
+internal sealed class PlatformRequestLogScopeMiddleware(
     RequestDelegate next,
     ILogger<PlatformRequestLogScopeMiddleware> logger,
     IOptions<PlatformOptions> platform,

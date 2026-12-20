@@ -9,7 +9,7 @@ namespace WeWant.Iot.Framework.Http.Problems;
 /// 统一异常出口（ADR-0019、ADR-0028）：请求体绑定或反序列化失败按状态映射为协议级 Problem（400 malformed、413/415 request-rejected）；
 /// 其余未预期异常对外只有 500、稳定 code 与 traceId，内部异常消息与堆栈不进响应体，完整异常只在这里记录一次。
 /// </summary>
-public sealed class UnexpectedErrorHandler(ILogger<UnexpectedErrorHandler> logger) : IExceptionHandler
+internal sealed class UnexpectedErrorHandler(ILogger<UnexpectedErrorHandler> logger) : IExceptionHandler
 {
     /// <summary>
     /// 未预期异常的固定错误码。

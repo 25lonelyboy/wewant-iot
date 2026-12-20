@@ -8,7 +8,7 @@ namespace WeWant.Iot.Framework.Http.Json;
 /// 墙钟时间的 JSON 约定：统一输出 <c>HH:mm:ss</c>，入站接受 <c>HH:mm</c> 与 <c>HH:mm:ss</c>。
 /// 班次窗口与休息段按工厂时区的本地墙钟表达，亚秒不进契约（ADR-0020）。
 /// </summary>
-public sealed class WallClockJsonConverter : JsonConverter<TimeOnly>
+internal sealed class WallClockJsonConverter : JsonConverter<TimeOnly>
 {
     private const string WireFormat = "HH:mm:ss";
 
