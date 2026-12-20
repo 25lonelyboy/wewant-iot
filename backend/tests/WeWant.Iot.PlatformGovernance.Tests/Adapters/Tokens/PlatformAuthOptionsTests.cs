@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
-using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 
@@ -43,7 +42,7 @@ public sealed class PlatformAuthOptionsTests
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
 
-        var exception = Assert.Throws<PlatformConfigurationException>(() => PlatformAuthOptions.Load(configuration));
+        var exception = Assert.Throws<PlatformGovernanceConfigurationException>(() => PlatformAuthOptions.Load(configuration));
 
         Assert.Contains(PlatformAuthOptions.SigningKeyIdKey, exception.Message, StringComparison.Ordinal);
         Assert.Contains(PlatformAuthOptions.SigningKeyKey, exception.Message, StringComparison.Ordinal);
@@ -60,7 +59,7 @@ public sealed class PlatformAuthOptionsTests
             [PlatformAuthOptions.AccessTokenLifetimeKey] = raw,
         });
 
-        var exception = Assert.Throws<PlatformConfigurationException>(() => PlatformAuthOptions.Load(configuration));
+        var exception = Assert.Throws<PlatformGovernanceConfigurationException>(() => PlatformAuthOptions.Load(configuration));
 
         Assert.Contains(PlatformAuthOptions.AccessTokenLifetimeKey, exception.Message, StringComparison.Ordinal);
     }
@@ -74,7 +73,7 @@ public sealed class PlatformAuthOptionsTests
             [PlatformAuthOptions.RefreshTokenIdleLifetimeKey] = "08:00:00",
         });
 
-        var exception = Assert.Throws<PlatformConfigurationException>(() => PlatformAuthOptions.Load(configuration));
+        var exception = Assert.Throws<PlatformGovernanceConfigurationException>(() => PlatformAuthOptions.Load(configuration));
 
         Assert.Contains(PlatformAuthOptions.AccessTokenLifetimeKey, exception.Message, StringComparison.Ordinal);
         Assert.Contains(PlatformAuthOptions.RefreshTokenIdleLifetimeKey, exception.Message, StringComparison.Ordinal);
@@ -89,7 +88,7 @@ public sealed class PlatformAuthOptionsTests
             [PlatformAuthOptions.RefreshTokenAbsoluteLifetimeKey] = "7.00:00:00",
         });
 
-        var exception = Assert.Throws<PlatformConfigurationException>(() => PlatformAuthOptions.Load(configuration));
+        var exception = Assert.Throws<PlatformGovernanceConfigurationException>(() => PlatformAuthOptions.Load(configuration));
 
         Assert.Contains(PlatformAuthOptions.RefreshTokenIdleLifetimeKey, exception.Message, StringComparison.Ordinal);
         Assert.Contains(PlatformAuthOptions.RefreshTokenAbsoluteLifetimeKey, exception.Message, StringComparison.Ordinal);
@@ -104,10 +103,11 @@ public sealed class PlatformAuthOptionsTests
             [PlatformAuthOptions.SigningKeyKey] = invalidKey,
         });
 
-        var exception = Assert.Throws<PlatformConfigurationException>(() => PlatformAuthOptions.Load(configuration));
+        var exception = Assert.Throws<PlatformGovernanceConfigurationException>(() => PlatformAuthOptions.Load(configuration));
 
         Assert.Contains(PlatformAuthOptions.SigningKeyKey, exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(invalidKey, exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(invalidKey, exception.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public sealed class PlatformAuthOptionsTests
             [$"{PlatformAuthOptions.RetiredSigningKeysKey}:active-key"] = retired.PublicKey,
         }).Build();
 
-        var exception = Assert.Throws<PlatformConfigurationException>(() => PlatformAuthOptions.Load(duplicate));
+        var exception = Assert.Throws<PlatformGovernanceConfigurationException>(() => PlatformAuthOptions.Load(duplicate));
         Assert.Contains($"{PlatformAuthOptions.RetiredSigningKeysKey}:active-key", exception.Message, StringComparison.Ordinal);
     }
 

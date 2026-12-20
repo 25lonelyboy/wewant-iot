@@ -2,7 +2,6 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
@@ -182,7 +181,7 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
             bootstrapPassword: null);
         await using var provider = TestServices.Build(configuration, new FixedTimeProvider(Now));
 
-        var exception = await Assert.ThrowsAsync<PlatformConfigurationException>(
+        var exception = await Assert.ThrowsAsync<PlatformGovernanceConfigurationException>(
             () => TestServices.RunInitializerAsync(provider));
 
         Assert.Contains("username-missing", exception.Message, StringComparison.Ordinal);
@@ -198,7 +197,7 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
             bootstrapPassword: TestConfiguration.BootstrapUsername);
         await using var provider = TestServices.Build(configuration, new FixedTimeProvider(Now));
 
-        var exception = await Assert.ThrowsAsync<PlatformConfigurationException>(
+        var exception = await Assert.ThrowsAsync<PlatformGovernanceConfigurationException>(
             () => TestServices.RunInitializerAsync(provider));
 
         Assert.Contains("password-blocked", exception.Message, StringComparison.Ordinal);
@@ -214,7 +213,7 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
             bootstrapUsername: "bad name");
         await using var provider = TestServices.Build(configuration, new FixedTimeProvider(Now));
 
-        var exception = await Assert.ThrowsAsync<PlatformConfigurationException>(
+        var exception = await Assert.ThrowsAsync<PlatformGovernanceConfigurationException>(
             () => TestServices.RunInitializerAsync(provider));
 
         Assert.Contains("username-invalid", exception.Message, StringComparison.Ordinal);
@@ -255,7 +254,7 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
         var exception = await Record.ExceptionAsync(() => TestServices.RunInitializerAsync(provider));
 
         Assert.NotNull(exception);
-        Assert.IsNotType<PlatformConfigurationException>(exception);
+        Assert.IsNotType<PlatformGovernanceConfigurationException>(exception);
     }
 
     [Fact]
@@ -264,7 +263,7 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
         var configuration = TestConfiguration.Create(connectionString: null);
         await using var provider = TestServices.Build(configuration, new FixedTimeProvider(Now));
 
-        var exception = await Assert.ThrowsAsync<PlatformConfigurationException>(
+        var exception = await Assert.ThrowsAsync<PlatformGovernanceConfigurationException>(
             () => TestServices.RunInitializerAsync(provider));
 
         Assert.Contains(
@@ -279,13 +278,14 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
         var configuration = TestConfiguration.Create(connectionString: "not a connection string");
         await using var provider = TestServices.Build(configuration, new FixedTimeProvider(Now));
 
-        var exception = await Assert.ThrowsAsync<PlatformConfigurationException>(
+        var exception = await Assert.ThrowsAsync<PlatformGovernanceConfigurationException>(
             () => TestServices.RunInitializerAsync(provider));
 
         Assert.Contains(
             PlatformGovernancePersistenceOptions.ConnectionStringKey,
             exception.Message,
             StringComparison.Ordinal);
+        Assert.DoesNotContain("not a connection string", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
             applyMigrationsOnStartup: "maybe");
         await using var provider = TestServices.Build(configuration, new FixedTimeProvider(Now));
 
-        var exception = await Assert.ThrowsAsync<PlatformConfigurationException>(
+        var exception = await Assert.ThrowsAsync<PlatformGovernanceConfigurationException>(
             () => TestServices.RunInitializerAsync(provider));
 
         Assert.Contains(

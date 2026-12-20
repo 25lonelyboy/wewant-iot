@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Testcontainers.PostgreSql;
 using WeWant.Iot.Framework.Platform;
 
@@ -68,8 +69,9 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
     {
         using var factory = new WebApplicationFactory<Program>();
 
-        var failure = Assert.Throws<PlatformConfigurationException>(() => factory.CreateClient());
+        var failure = Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
 
+        Assert.Equal(3, failure.Failures.Count());
         Assert.Contains(PlatformConfiguration.TenantIdKey, failure.Message, StringComparison.Ordinal);
         Assert.Contains(PlatformConfiguration.FactoryIdKey, failure.Message, StringComparison.Ordinal);
         Assert.Contains(PlatformConfiguration.FactoryTimeZoneKey, failure.Message, StringComparison.Ordinal);
@@ -85,8 +87,9 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(settings)));
 
-        var failure = Assert.Throws<PlatformConfigurationException>(() => factory.CreateClient());
+        var failure = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
 
+        Assert.Equal("WeWant.Iot.PlatformGovernance", failure.GetType().Namespace);
         Assert.Contains("username-missing", failure.Message, StringComparison.Ordinal);
     }
 

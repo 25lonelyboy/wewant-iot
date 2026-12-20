@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.Framework.Http;
@@ -12,7 +13,7 @@ namespace WeWant.Iot.Framework.Http;
 public sealed class PlatformRequestLogScopeMiddleware(
     RequestDelegate next,
     ILogger<PlatformRequestLogScopeMiddleware> logger,
-    PlatformOptions platform,
+    IOptions<PlatformOptions> platform,
     TimeProvider clock)
 {
     public async Task InvokeAsync(HttpContext http)
@@ -24,11 +25,12 @@ public sealed class PlatformRequestLogScopeMiddleware(
         }
 
         var started = clock.GetTimestamp();
+        var site = platform.Value;
         using (logger.BeginScope(new Dictionary<string, object?>
         {
             ["traceId"] = RequestTrace.Resolve(http),
-            ["tenantId"] = platform.TenantId,
-            ["factoryId"] = platform.FactoryId,
+            ["tenantId"] = site.TenantId,
+            ["factoryId"] = site.FactoryId,
             ["method"] = http.Request.Method,
             ["path"] = http.Request.Path,
         }))

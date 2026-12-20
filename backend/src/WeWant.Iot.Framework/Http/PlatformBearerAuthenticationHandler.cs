@@ -19,7 +19,7 @@ internal sealed class PlatformBearerAuthenticationHandler(
     ILoggerFactory logger,
     UrlEncoder encoder,
     IAccessTokenAuthenticator authenticator,
-    PlatformOptions platform) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    IOptions<PlatformOptions> platform) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -37,7 +37,7 @@ internal sealed class PlatformBearerAuthenticationHandler(
         }
 
         var result = await authenticator.AuthenticateAsync(accessToken, this.Context.RequestAborted);
-        if (!result.Succeeded || result.Principal is null || result.Principal.TenantId != platform.TenantId)
+        if (!result.Succeeded || result.Principal is null || result.Principal.TenantId != platform.Value.TenantId)
         {
             return AuthenticateResult.Fail("Access token is invalid.");
         }

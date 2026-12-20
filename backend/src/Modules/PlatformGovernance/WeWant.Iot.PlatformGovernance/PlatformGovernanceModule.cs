@@ -21,8 +21,8 @@ public sealed class PlatformGovernanceModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddPlatformGovernancePersistence();
         services.AddPlatformGovernanceAuthentication();
+        services.AddPlatformGovernancePersistence();
 
         services.AddSingleton<UuidV7Generator>();
         services.AddSingleton<IIdentityGenerator>(provider =>

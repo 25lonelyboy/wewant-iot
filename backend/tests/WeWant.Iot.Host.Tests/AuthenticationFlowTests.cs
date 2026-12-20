@@ -9,7 +9,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
-using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.Host.Tests;
 
@@ -270,10 +269,43 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(settings)));
 
-        var exception = Assert.Throws<PlatformConfigurationException>(() => factory.CreateClient());
+        var exception = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
 
+        Assert.Equal("WeWant.Iot.PlatformGovernance", exception.GetType().Namespace);
         Assert.Contains("Platform:Auth:SigningKeyId", exception.Message, StringComparison.Ordinal);
         Assert.Contains("Platform:Auth:SigningKey", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InvalidSigningKeyFailsStartupWithoutLeakingMaterial()
+    {
+        const string invalidKey = "not-a-valid-ec-key-marker";
+        var settings = PlatformTestSettings.Create(this.database.ConnectionString);
+        settings["Platform:Auth:SigningKey"] = invalidKey;
+        using var factory = this.baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(settings)));
+
+        var exception = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Equal("WeWant.Iot.PlatformGovernance", exception.GetType().Namespace);
+        Assert.Contains("Platform:Auth:SigningKey", exception.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(invalidKey, exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void InvalidTokenLifetimeFailsStartup()
+    {
+        var settings = PlatformTestSettings.Create(this.database.ConnectionString);
+        settings["Platform:Auth:AccessTokenLifetime"] = "00:00:00";
+        using var factory = this.baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(settings)));
+
+        var exception = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Equal("WeWant.Iot.PlatformGovernance", exception.GetType().Namespace);
+        Assert.Contains("Platform:Auth:AccessTokenLifetime", exception.Message, StringComparison.Ordinal);
     }
 
     private WebApplicationFactory<Program> CreateFactory(

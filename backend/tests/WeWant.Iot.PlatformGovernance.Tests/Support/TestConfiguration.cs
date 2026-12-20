@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Support;
 
@@ -14,6 +16,12 @@ internal static class TestConfiguration
     private static readonly Lazy<string> GeneratedSigningKey = new(GenerateSigningKey);
 
     internal static string SigningKey => GeneratedSigningKey.Value;
+
+    internal static IOptions<PlatformOptions> CreatePlatformOptions() =>
+        Options.Create(new PlatformOptions(
+            Guid.Parse(TenantId),
+            Guid.Parse(FactoryId),
+            FactoryTimeZone));
 
     internal static IConfiguration Create(
         string? connectionString,

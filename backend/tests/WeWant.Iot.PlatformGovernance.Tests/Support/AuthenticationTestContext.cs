@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
@@ -133,7 +132,7 @@ internal sealed class AuthenticationTestContext
         services.AddLogging();
         services.AddSingleton(configuration);
         services.AddSingleton<TimeProvider>(this.Clock);
-        services.AddSingleton(PlatformConfiguration.Load(configuration));
+        services.AddSingleton(TestConfiguration.CreatePlatformOptions());
         new PlatformGovernanceModule().RegisterServices(services, configuration);
 
         services.RemoveAll<IPasswordHasher>();

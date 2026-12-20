@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Features.Bootstrap;
@@ -16,8 +17,7 @@ namespace WeWant.Iot.PlatformGovernance.Persistence;
 internal sealed class PlatformGovernanceDatabaseInitializer(
     IServiceScopeFactory scopeFactory,
     IConfiguration configuration,
-    PlatformGovernancePersistenceOptions persistence,
-    PlatformOptions platform,
+    IOptions<PlatformOptions> platform,
     ILogger<PlatformGovernanceDatabaseInitializer> logger) : IHostedService
 {
     public const string BootstrapAdminUsernameKey = "Platform:Auth:BootstrapAdmin:Username";
@@ -30,6 +30,7 @@ internal sealed class PlatformGovernanceDatabaseInitializer(
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
+        var persistence = scope.ServiceProvider.GetRequiredService<PlatformGovernancePersistenceOptions>();
         var dbContext = scope.ServiceProvider.GetRequiredService<PlatformGovernanceDbContext>();
 
         if (persistence.ApplyMigrationsOnStartup)
@@ -101,7 +102,7 @@ internal sealed class PlatformGovernanceDatabaseInitializer(
         }
 
         var command = new BootstrapAdminCommand(
-            platform.TenantId,
+            platform.Value.TenantId,
             configuration[BootstrapAdminUsernameKey],
             configuration[BootstrapAdminPasswordKey],
             configuration[BootstrapAdminDisplayNameKey]);
@@ -109,7 +110,7 @@ internal sealed class PlatformGovernanceDatabaseInitializer(
         var result = await bootstrap.EnsureCreatedAsync(command, cancellationToken);
         if (result.Status == BootstrapAdminStatus.Invalid)
         {
-            throw new PlatformConfigurationException(
+            throw new PlatformGovernanceConfigurationException(
                 $"引导管理员配置校验失败：{result.Reason}。");
         }
 
