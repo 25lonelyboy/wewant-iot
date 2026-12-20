@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.ContractTests;
 

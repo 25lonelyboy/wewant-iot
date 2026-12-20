@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using WeWant.Iot.Kernel.Codes;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.Json;
 
 /// <summary>
 /// 按 <see cref="StableCodes"/> 解析枚举的 JSON 转换器工厂：运行期 JSON 与 OpenAPI 文档读同一份稳定代码声明，

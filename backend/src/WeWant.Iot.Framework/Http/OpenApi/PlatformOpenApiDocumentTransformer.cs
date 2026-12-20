@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.OpenApi;
 
 /// <summary>
 /// 文档级约定：固定文档元数据，补上宿主实际映射的健康检查操作与所有端点共用的形状组件。

@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using WeWant.Iot.Framework.Http.Problems;
+using WeWant.Iot.Framework.Http.RequestContext;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.OpenApi;
 
 /// <summary>
 /// OpenAPI 共享约定（ADR-0024、ADR-0028）：文档名、operationId、可选 traceparent 头、健康检查路径、

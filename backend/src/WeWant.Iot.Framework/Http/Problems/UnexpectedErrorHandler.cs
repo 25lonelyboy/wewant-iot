@@ -1,10 +1,9 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Kernel.Results;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.Problems;
 
 /// <summary>
 /// 统一异常出口（ADR-0019、ADR-0028）：请求体绑定或反序列化失败按状态映射为协议级 Problem（400 malformed、413/415 request-rejected）；

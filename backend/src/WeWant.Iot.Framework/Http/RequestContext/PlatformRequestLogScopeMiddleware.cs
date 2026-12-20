@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Platform;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.RequestContext;
 
 /// <summary>
 /// 请求日志作用域（ADR-0019）：为一次请求挂上 traceId、租户、工厂、方法与路径，

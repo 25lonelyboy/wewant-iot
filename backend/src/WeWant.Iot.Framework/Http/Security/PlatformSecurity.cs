@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.Security;
 
 /// <summary>
 /// 跨域与请求体上限的配置入口：来源白名单为空即不放行任何跨域来源，上限有保守默认值（ADR-0019）。

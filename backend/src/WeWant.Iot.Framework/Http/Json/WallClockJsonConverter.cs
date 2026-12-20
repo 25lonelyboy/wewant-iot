@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.Framework.Http.Json;
 
 /// <summary>
 /// 墙钟时间的 JSON 约定：统一输出 <c>HH:mm:ss</c>，入站接受 <c>HH:mm</c> 与 <c>HH:mm:ss</c>。
