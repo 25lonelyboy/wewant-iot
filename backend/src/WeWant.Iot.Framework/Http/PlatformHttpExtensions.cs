@@ -19,7 +19,8 @@ namespace WeWant.Iot.Framework.Http;
 public static class PlatformHttpExtensions
 {
     /// <summary>
-    /// 注册平台级 HTTP 契约：JSON 约定、请求日志作用域、错误映射、站点身份与安全基线。
+    /// 注册平台级通用 HTTP 契约：JSON 约定、请求日志作用域、Problem 契约、站点身份与安全基线；
+    /// 认证授权只做基础接线，方案、要求与默认策略由业务模块随组合入口注册（ADR-0028）。
     /// </summary>
     public static WebApplicationBuilder AddPlatformHttp(this WebApplicationBuilder builder)
     {
@@ -40,27 +41,9 @@ public static class PlatformHttpExtensions
             .ValidateOnStart();
         builder.Services.AddSingleton<IValidateOptions<PlatformOptions>, PlatformOptionsValidator>();
 
-        // 业务端点默认要求认证，健康检查与认证入口用 AllowAnonymous 显式放开（ADR-0025）。
-        builder.Services
-            .AddAuthentication(options =>
-            {
-                options.DefaultAuthenticateScheme = PlatformAuthentication.Scheme;
-                options.DefaultChallengeScheme = PlatformAuthentication.Scheme;
-                options.DefaultForbidScheme = PlatformAuthentication.Scheme;
-            })
-            .AddScheme<AuthenticationSchemeOptions, PlatformBearerAuthenticationHandler>(
-                PlatformAuthentication.Scheme,
-                _ => { });
-        builder.Services.AddAuthorization(options =>
-        {
-            var defaultPolicy = new AuthorizationPolicyBuilder()
-                .RequireAuthenticatedUser()
-                .AddRequirements(new PasswordChangeCompletedRequirement())
-                .Build();
-            options.DefaultPolicy = defaultPolicy;
-            options.FallbackPolicy = defaultPolicy;
-        });
-        builder.Services.AddSingleton<IAuthorizationHandler, PasswordChangeCompletedHandler>();
+        // 认证与授权只保留基础接线：方案、授权要求、默认与回退策略归业务模块，不注册业务模块时仍可组合（ADR-0028）。
+        builder.Services.AddAuthentication();
+        builder.Services.AddAuthorization();
 
         // 框架自产的问题响应（路由拒绝、状态码错误等）同样带平台 traceId，而不是默认的请求标识。
         builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ctx =>

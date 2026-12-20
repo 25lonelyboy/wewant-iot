@@ -12,8 +12,8 @@ using WeWant.Iot.Framework.Http.Problems;
 namespace WeWant.Iot.Framework.Http;
 
 /// <summary>
-/// OpenAPI 共享约定（ADR-0024、ADR-0025、ADR-0028）：文档名、operationId、可选 traceparent 头、健康检查路径、
-/// bearerAuth 安全方案、默认 Bearer 要求与显式匿名，以及 ProblemDetails、分页信封与 201/202/204 组件；
+/// OpenAPI 共享约定（ADR-0024、ADR-0028）：文档名、operationId、可选 traceparent 头、健康检查路径、
+/// 通用 bearerAuth 安全方案、默认 Bearer 要求与显式匿名，以及 ProblemDetails、分页信封与 201/202/204 组件；
 /// ProblemDetails schema、共享失败响应组件与描述从 <see cref="ProblemContract"/> 闭合声明表派生，
 /// 逐操作失败响应按操作结构派生并与端点声明合并，端点不重复声明描述或 schema。
 /// </summary>
@@ -295,7 +295,7 @@ internal static class PlatformOpenApi
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
             BearerFormat = "JWT",
-            Description = "Short-lived ES256 access token sent as Authorization: Bearer <token>.",
+            Description = "Access token sent as Authorization: Bearer <token>.",
         });
         // 同一状态有多行（错误语义行与协议级失败行）时，组件描述按声明表行序以单个空格连接，不另写副本。
         foreach (var rows in ProblemContract.Declarations.GroupBy(declaration => declaration.StatusCode))

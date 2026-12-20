@@ -8,6 +8,7 @@ const problemCopyByCode = new Map<string, string>([
   ['platform.invalid-credentials', '登录名或密码不正确'],
   ['platform.too-many-attempts', '尝试太频繁，请稍后再试'],
   ['platform.validation-failed', '填写内容有误，请检查后重试'],
+  ['platform.forbidden', '没有权限执行此操作'],
   ['platform.password-change-required', '请先修改密码后再继续'],
   ['platform.current-password-incorrect', '当前密码不正确'],
   ['platform.password-too-short', '新密码太短，请再长一些'],

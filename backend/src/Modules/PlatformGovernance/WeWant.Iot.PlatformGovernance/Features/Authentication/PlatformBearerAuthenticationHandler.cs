@@ -6,13 +6,12 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
-using WeWant.Iot.Kernel.Results;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 /// <summary>
-/// 平台内置 Bearer 认证处理器：只从 Authorization: Bearer 读取 access 令牌，业务端点不认 Cookie；
-/// 令牌租户必须与站点租户一致，认证失败统一输出 401 ProblemDetails（platform.unauthenticated）。
+/// 平台治理的 Bearer 认证处理器：只从 Authorization: Bearer 读取 access 令牌，业务端点不认 Cookie；
+/// 令牌租户必须与站点租户一致，认证失败与直接拒绝经 Problem 契约出口输出并带 no-store（ADR-0025）。
 /// </summary>
 internal sealed class PlatformBearerAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -45,10 +44,10 @@ internal sealed class PlatformBearerAuthenticationHandler(
         var principal = result.Principal;
         var identity = new ClaimsIdentity(
             [
-                new System.Security.Claims.Claim(PlatformAuthentication.AccountIdClaim, principal.AccountId.ToString("D")),
-                new System.Security.Claims.Claim(PlatformAuthentication.TenantIdClaim, principal.TenantId.ToString("D")),
-                new System.Security.Claims.Claim(PlatformAuthentication.SessionIdClaim, principal.SessionId.ToString("D")),
-                new System.Security.Claims.Claim(
+                new Claim(PlatformAuthentication.AccountIdClaim, principal.AccountId.ToString("D")),
+                new Claim(PlatformAuthentication.TenantIdClaim, principal.TenantId.ToString("D")),
+                new Claim(PlatformAuthentication.SessionIdClaim, principal.SessionId.ToString("D")),
+                new Claim(
                     PlatformAuthentication.PasswordChangeRequiredClaim,
                     principal.PasswordChangeRequired ? "true" : "false"),
             ],
@@ -59,23 +58,13 @@ internal sealed class PlatformBearerAuthenticationHandler(
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
         this.Context.Response.Headers.CacheControl = "no-store";
-        await ErrorMapper.WriteAsync(
-            new Error(
-                ErrorType.Unauthorized,
-                PlatformProblemCodes.Unauthenticated,
-                "The request is not authenticated or the access token is invalid or expired."),
-            this.Context);
+        await AuthenticationErrors.UnauthenticatedError().ToProblemResult(this.Context).ExecuteAsync(this.Context);
     }
 
     protected override async Task HandleForbiddenAsync(AuthenticationProperties properties)
     {
-        // 权限切片注册 platform.forbidden 前，当前唯一授权拒绝原因是强制改密态。
+        // 授权要求自带的拒绝原因由授权结果处理器写出；处理器之外直接 forbid 时回退授权拒绝兜底平台码。
         this.Context.Response.Headers.CacheControl = "no-store";
-        await ErrorMapper.WriteAsync(
-            new Error(
-                ErrorType.Forbidden,
-                PlatformProblemCodes.PasswordChangeRequired,
-                "The account must change its password before accessing this resource."),
-            this.Context);
+        await AuthenticationErrors.ForbiddenError().ToProblemResult(this.Context).ExecuteAsync(this.Context);
     }
 }

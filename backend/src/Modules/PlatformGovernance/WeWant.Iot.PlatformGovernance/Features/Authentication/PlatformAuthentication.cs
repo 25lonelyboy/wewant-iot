@@ -1,12 +1,13 @@
 using System.Security.Claims;
+using WeWant.Iot.Framework.Http.Problems;
 
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 /// <summary>
-/// 平台认证管道的公开约定：认证方案名与主体声明名，供认证处理器、端点与令牌实现共用；
-/// 稳定错误码的单一定义见 <see cref="Problems.PlatformProblemCodes"/>。
+/// 平台认证管道的模块内约定：认证方案名与主体声明名，供认证处理器、端点与令牌实现共用；
+/// 稳定错误码的单一定义见 <see cref="PlatformProblemCodes"/>。
 /// </summary>
-public static class PlatformAuthentication
+internal static class PlatformAuthentication
 {
     public const string Scheme = "PlatformBearer";
     public const string AccountIdClaim = "sub";

@@ -544,7 +544,7 @@
         }
       },
       "403": {
-        "description": "Forbidden: the caller is authenticated but not allowed to perform the operation.",
+        "description": "Forbidden: the caller is authenticated but not allowed to perform the operation. Forbidden: the account must change its password before accessing this resource.",
         "content": {
           "application/problem+json": {
             "schema": {
@@ -670,7 +670,7 @@
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
-        "description": "Short-lived ES256 access token sent as Authorization: Bearer <token>.",
+        "description": "Access token sent as Authorization: Bearer <token>.",
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }

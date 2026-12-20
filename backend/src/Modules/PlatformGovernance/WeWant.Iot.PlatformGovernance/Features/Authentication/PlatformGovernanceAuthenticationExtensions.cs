@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using WeWant.Iot.Framework.Http;
 using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.ChangePassword;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
@@ -12,12 +14,35 @@ using WeWant.Iot.PlatformGovernance.Features.Authentication.Refresh;
 namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 /// <summary>
-/// 认证装配：令牌配置与策略、ES256 签发验签、refresh 随机源、认证用例与认证响应缓存约束。
+/// 认证装配：认证方案与默认策略、令牌配置与策略、ES256 签发验签、refresh 随机源、认证用例与认证响应缓存约束。
 /// </summary>
 internal static class PlatformGovernanceAuthenticationExtensions
 {
     public static IServiceCollection AddPlatformGovernanceAuthentication(this IServiceCollection services)
     {
+        // 认证方案、默认与回退策略、强制改密授权要求与 401/403 拒绝响应由平台治理模块随其组合入口注册（ADR-0028）。
+        services
+            .AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = PlatformAuthentication.Scheme;
+                options.DefaultChallengeScheme = PlatformAuthentication.Scheme;
+                options.DefaultForbidScheme = PlatformAuthentication.Scheme;
+            })
+            .AddScheme<AuthenticationSchemeOptions, PlatformBearerAuthenticationHandler>(
+                PlatformAuthentication.Scheme,
+                _ => { });
+        services.AddAuthorization(options =>
+        {
+            var defaultPolicy = new AuthorizationPolicyBuilder()
+                .RequireAuthenticatedUser()
+                .AddRequirements(new PasswordChangeCompletedRequirement())
+                .Build();
+            options.DefaultPolicy = defaultPolicy;
+            options.FallbackPolicy = defaultPolicy;
+        });
+        services.AddSingleton<IAuthorizationHandler, PasswordChangeCompletedHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationMiddlewareResultHandler>();
+
         services.AddSingleton(provider =>
             PlatformAuthOptions.Load(provider.GetRequiredService<IConfiguration>()));
         services.AddSingleton(provider => provider.GetRequiredService<PlatformAuthOptions>().Policy);

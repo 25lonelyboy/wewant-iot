@@ -235,7 +235,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemDetails"];
             };
         };
-        /** @description Forbidden: the caller is authenticated but not allowed to perform the operation. */
+        /** @description Forbidden: the caller is authenticated but not allowed to perform the operation. Forbidden: the account must change its password before accessing this resource. */
         403: {
             headers: {
                 [name: string]: unknown;

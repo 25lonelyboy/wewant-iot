@@ -96,6 +96,10 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
 
         var retryAfter = components.GetProperty("responses").GetProperty("429").GetProperty("headers").GetProperty("Retry-After");
         Assert.True(retryAfter.GetProperty("required").GetBoolean(), "429 的 Retry-After 头必须必填。");
+        Assert.Equal(
+            "Forbidden: the caller is authenticated but not allowed to perform the operation. "
+                + "Forbidden: the account must change its password before accessing this resource.",
+            components.GetProperty("responses").GetProperty("403").GetProperty("description").GetString());
     }
 
     [Fact]
@@ -129,6 +133,8 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
         Assert.Equal("http", scheme.GetProperty("type").GetString());
         Assert.Equal("bearer", scheme.GetProperty("scheme").GetString());
         Assert.Equal("JWT", scheme.GetProperty("bearerFormat").GetString());
+        Assert.Equal("Access token sent as Authorization: Bearer <token>.", scheme.GetProperty("description").GetString());
+        Assert.DoesNotContain("ES256", scheme.GetProperty("description").GetString()!, StringComparison.Ordinal);
 
         foreach (var (path, method) in new[]
         {

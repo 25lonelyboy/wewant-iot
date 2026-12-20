@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
-using WeWant.Iot.Framework.Http;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 using CurrentAccountContract = WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts.CurrentAccount;

@@ -10,6 +10,7 @@ public static class PlatformProblemCodes
     public const string MalformedRequest = "platform.malformed-request";
     public const string RequestRejected = "platform.request-rejected";
     public const string Unauthenticated = "platform.unauthenticated";
+    public const string Forbidden = "platform.forbidden";
     public const string PasswordChangeRequired = "platform.password-change-required";
     public const string TooManyAttempts = "platform.too-many-attempts";
     public const string Unexpected = "platform.unexpected";

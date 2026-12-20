@@ -10,7 +10,8 @@ using WeWant.Iot.Framework.Http;
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// 独立测试宿主：复用生产的共享 HTTP 管道，只在这里注册仅测试端点，生产宿主不含任何测试端点。
+/// 独立测试宿主：复用生产的共享通用 HTTP 管道，只在这里注册仅测试端点，生产宿主不含任何测试端点；
+/// 不注册业务模块与业务认证方案，覆盖框架通用 HTTP 契约与匿名端点（ADR-0028）。
 /// </summary>
 internal sealed class ContractTestHost : IAsyncDisposable
 {
@@ -63,7 +64,6 @@ internal sealed class ContractTestHost : IAsyncDisposable
 
         builder.AddPlatformHttp();
         configureBuilder?.Invoke(builder);
-        builder.Services.AddSingleton<IAccessTokenAuthenticator>(new TestAccessTokenAuthenticator());
 
         var app = builder.Build();
         app.UsePlatformHttp();

@@ -25,7 +25,7 @@ public sealed class SecurityBaselineTests
     public async Task CorsPreflightForAllowListedOriginStaysHandledAheadOfRouteFailures()
     {
         await using var host = await ContractTestHost.StartAsync();
-        var request = new HttpRequestMessage(HttpMethod.Options, ProbeEndpoints.ProtectedRoute);
+        var request = new HttpRequestMessage(HttpMethod.Options, ProbeEndpoints.NonAnonymousRoute);
         request.Headers.TryAddWithoutValidation("Origin", ContractTestHost.AllowedOrigin);
         request.Headers.TryAddWithoutValidation("Access-Control-Request-Method", "GET");
 

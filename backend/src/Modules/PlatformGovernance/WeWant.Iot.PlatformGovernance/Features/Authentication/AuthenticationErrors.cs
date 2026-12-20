@@ -29,6 +29,16 @@ internal static class AuthenticationErrors
         Unauthenticated,
         "The request is not authenticated or the session is invalid or expired.");
 
+    public static Error PasswordChangeRequiredError() => new(
+        ErrorType.Forbidden,
+        PlatformProblemCodes.PasswordChangeRequired,
+        "The account must change its password before accessing this resource.");
+
+    public static Error ForbiddenError() => new(
+        ErrorType.Forbidden,
+        PlatformProblemCodes.Forbidden,
+        "The caller is not allowed to perform the operation.");
+
     public static Error ValidationFailedError(IReadOnlyDictionary<string, string[]> errors) => new(
         ErrorType.Validation,
         ValidationFailed,
