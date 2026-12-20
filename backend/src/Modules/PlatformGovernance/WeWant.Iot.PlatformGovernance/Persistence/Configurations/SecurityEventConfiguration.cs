@@ -15,10 +15,10 @@ internal sealed class SecurityEventConfiguration : IEntityTypeConfiguration<Secu
             {
                 table.HasCheckConstraint(
                     "ck_security_events_source",
-                    "source IN ('bootstrap', 'local', 'external', 'system')");
+                    StableCodeColumn.CheckConstraint<SecurityEventSource>("source"));
                 table.HasCheckConstraint(
                     "ck_security_events_outcome",
-                    "outcome IN ('success', 'failure')");
+                    StableCodeColumn.CheckConstraint<SecurityEventOutcome>("outcome"));
             });
 
         builder.HasKey(securityEvent => securityEvent.Id).HasName("pk_security_events");
@@ -38,17 +38,13 @@ internal sealed class SecurityEventConfiguration : IEntityTypeConfiguration<Secu
             .IsRequired();
         builder.Property(securityEvent => securityEvent.Outcome)
             .HasColumnName("outcome")
-            .HasConversion(
-                outcome => SecurityEventOutcomeCodes.ToCode(outcome),
-                code => SecurityEventOutcomeCodes.FromCode(code))
+            .HasConversion(StableCodeColumn.Converter<SecurityEventOutcome>())
             .HasMaxLength(16)
             .IsRequired();
         builder.Property(securityEvent => securityEvent.AccountId).HasColumnName("account_id");
         builder.Property(securityEvent => securityEvent.Source)
             .HasColumnName("source")
-            .HasConversion(
-                source => SecurityEventSourceCodes.ToCode(source),
-                code => SecurityEventSourceCodes.FromCode(code))
+            .HasConversion(StableCodeColumn.Converter<SecurityEventSource>())
             .HasMaxLength(16)
             .IsRequired();
         builder.Property(securityEvent => securityEvent.Detail)

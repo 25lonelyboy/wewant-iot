@@ -184,9 +184,9 @@ namespace WeWant.Iot.PlatformGovernance.Persistence.Migrations
 
                     b.ToTable("security_events", "platform_governance", t =>
                         {
-                            t.HasCheckConstraint("ck_security_events_outcome", "outcome IN ('success', 'failure')");
+                            t.HasCheckConstraint("ck_security_events_outcome", "outcome IN ('failure', 'success')");
 
-                            t.HasCheckConstraint("ck_security_events_source", "source IN ('bootstrap', 'local', 'external', 'system')");
+                            t.HasCheckConstraint("ck_security_events_source", "source IN ('bootstrap', 'external', 'local', 'system')");
                         });
                 });
 

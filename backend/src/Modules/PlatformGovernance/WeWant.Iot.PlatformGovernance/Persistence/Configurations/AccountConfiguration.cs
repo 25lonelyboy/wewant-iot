@@ -12,7 +12,9 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.ToTable(
             "accounts",
             PlatformGovernanceSchema.Name,
-            table => table.HasCheckConstraint("ck_accounts_status", "status IN ('active', 'disabled')"));
+            table => table.HasCheckConstraint(
+                "ck_accounts_status",
+                StableCodeColumn.CheckConstraint<AccountStatus>("status")));
 
         builder.HasKey(account => account.Id).HasName("pk_accounts");
         builder.HasAlternateKey(account => new { account.TenantId, account.Username })
@@ -35,9 +37,7 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
             .IsRequired();
         builder.Property(account => account.Status)
             .HasColumnName("status")
-            .HasConversion(
-                status => AccountStatusCodes.ToCode(status),
-                code => AccountStatusCodes.FromCode(code))
+            .HasConversion(StableCodeColumn.Converter<AccountStatus>())
             .IsRequired();
         builder.Property(account => account.DisabledAt).HasColumnName("disabled_at");
         builder.Property(account => account.CreatedAt).HasColumnName("created_at").IsRequired();
