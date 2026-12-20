@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Http;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
@@ -26,7 +27,7 @@ internal static class LogoutEndpoint
     private static async Task<IResult> LogoutAsync(
         HttpContext http,
         ILogoutUseCase logout,
-        PlatformOptions platform,
+        IOptions<PlatformOptions> platform,
         IConfiguration configuration,
         CancellationToken cancellationToken)
     {
@@ -37,7 +38,7 @@ internal static class LogoutEndpoint
         }
 
         var result = await logout.ExecuteAsync(
-            new LogoutCommand(platform.TenantId, AuthCookie.Read(http)),
+            new LogoutCommand(platform.Value.TenantId, AuthCookie.Read(http)),
             cancellationToken);
         if (result.IsFailure)
         {

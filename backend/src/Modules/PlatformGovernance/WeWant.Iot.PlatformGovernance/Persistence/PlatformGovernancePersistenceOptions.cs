@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Configuration;
 using Npgsql;
-using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.PlatformGovernance.Persistence;
 
@@ -47,7 +46,7 @@ internal sealed class PlatformGovernancePersistenceOptions
 
         if (problems.Count > 0)
         {
-            throw new PlatformConfigurationException(
+            throw new PlatformGovernanceConfigurationException(
                 $"平台治理持久化配置校验失败：{string.Join("；", problems)}。");
         }
 

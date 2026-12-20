@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
@@ -25,7 +26,7 @@ internal static class RefreshEndpoint
     private static async Task<IResult> RefreshAsync(
         HttpContext http,
         IRefreshUseCase refresh,
-        PlatformOptions platform,
+        IOptions<PlatformOptions> platform,
         AuthTokenPolicy policy,
         IConfiguration configuration,
         CancellationToken cancellationToken)
@@ -37,7 +38,7 @@ internal static class RefreshEndpoint
         }
 
         var result = await refresh.ExecuteAsync(
-            new RefreshCommand(platform.TenantId, AuthCookie.Read(http)),
+            new RefreshCommand(platform.Value.TenantId, AuthCookie.Read(http)),
             cancellationToken);
         if (result.IsFailure)
         {

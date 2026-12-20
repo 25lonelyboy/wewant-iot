@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Http;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
@@ -24,19 +25,19 @@ internal static class CurrentAccountEndpoint
     private static async Task<IResult> MeAsync(
         HttpContext http,
         ICurrentAccountUseCase currentAccount,
-        PlatformOptions platform,
+        IOptions<PlatformOptions> platform,
         CancellationToken cancellationToken)
     {
         AuthEndpoints.NoStore(http);
         var principal = PlatformAuthentication.ReadPrincipal(http.User);
-        if (principal is null || principal.TenantId != platform.TenantId)
+        if (principal is null || principal.TenantId != platform.Value.TenantId)
         {
             return AuthenticationErrors.UnauthenticatedError().ToProblemResult(http);
         }
 
         var result = await currentAccount.ExecuteAsync(
             new CurrentAccountQuery(
-                platform.TenantId,
+                platform.Value.TenantId,
                 principal.AccountId,
                 principal.PasswordChangeRequired),
             cancellationToken);

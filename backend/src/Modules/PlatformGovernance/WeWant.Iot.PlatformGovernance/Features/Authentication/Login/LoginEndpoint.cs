@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
@@ -28,7 +29,7 @@ internal static class LoginEndpoint
         HttpContext http,
         ILoginUseCase login,
         LoginRateLimiter rateLimiter,
-        PlatformOptions platform,
+        IOptions<PlatformOptions> platform,
         AuthTokenPolicy policy,
         CancellationToken cancellationToken)
     {
@@ -44,7 +45,7 @@ internal static class LoginEndpoint
         }
 
         var result = await login.ExecuteAsync(
-            new LoginCommand(platform.TenantId, request.Username, request.Password),
+            new LoginCommand(platform.Value.TenantId, request.Username, request.Password),
             cancellationToken);
         if (result.IsFailure)
         {

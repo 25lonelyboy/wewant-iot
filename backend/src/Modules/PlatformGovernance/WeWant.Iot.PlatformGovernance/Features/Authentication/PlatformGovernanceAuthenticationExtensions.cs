@@ -21,6 +21,7 @@ internal static class PlatformGovernanceAuthenticationExtensions
         services.AddSingleton(provider =>
             PlatformAuthOptions.Load(provider.GetRequiredService<IConfiguration>()));
         services.AddSingleton(provider => provider.GetRequiredService<PlatformAuthOptions>().Policy);
+        services.AddHostedService<PlatformGovernanceAuthenticationStartupValidator>();
 
         services.AddSingleton<IRefreshTokenGenerator, RandomRefreshTokenGenerator>();
         services.AddSingleton<IRefreshTokenProtector, AesGcmRefreshTokenProtector>();

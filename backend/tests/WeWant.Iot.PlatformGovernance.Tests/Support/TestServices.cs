@@ -2,7 +2,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance;
 using WeWant.Iot.PlatformGovernance.Persistence;
 
@@ -16,7 +15,7 @@ internal static class TestServices
         services.AddLogging();
         services.AddSingleton(configuration);
         services.AddSingleton(timeProvider);
-        services.AddSingleton(PlatformConfiguration.Load(configuration));
+        services.AddSingleton(TestConfiguration.CreatePlatformOptions());
         new PlatformGovernanceModule().RegisterServices(services, configuration);
 
         return services.BuildServiceProvider(new ServiceProviderOptions

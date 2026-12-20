@@ -1,9 +1,11 @@
+using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// 站点身份启动校验：租户、工厂与工厂时区缺失或非法时宿主启动即失败，不提供可用默认值（ADR-0020）。
+/// 站点身份启动校验：租户、工厂与工厂时区缺失或非法时由 Options 校验在宿主启动即失败并一次列出全部问题，
+/// 不提供可用默认值（ADR-0020）。
 /// </summary>
 public sealed class PlatformStartupTests
 {
@@ -16,10 +18,34 @@ public sealed class PlatformStartupTests
     [InlineData(PlatformConfiguration.FactoryTimeZoneKey, "Mars/Olympus_Mons")]
     public async Task MissingOrInvalidPlatformIdentityFailsStartup(string key, string value)
     {
-        var failure = await Assert.ThrowsAsync<PlatformConfigurationException>(
+        var failure = await Assert.ThrowsAsync<OptionsValidationException>(
             () => ContractTestHost.StartAsync(settings => settings[key] = value));
 
         Assert.Contains(key, failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task InvalidPlatformIdentityListsEveryProblemInOneStartupFailure()
+    {
+        var failure = await Assert.ThrowsAsync<OptionsValidationException>(
+            () => ContractTestHost.StartAsync(settings =>
+            {
+                settings[PlatformConfiguration.TenantIdKey] = "not-a-uuid";
+                settings[PlatformConfiguration.FactoryIdKey] = "";
+                settings[PlatformConfiguration.FactoryTimeZoneKey] = "Mars/Olympus_Mons";
+            }));
+
+        var failures = failure.Failures.ToArray();
+        Assert.Equal(3, failures.Length);
+        Assert.Contains(
+            failures,
+            message => message.Contains(PlatformConfiguration.TenantIdKey, StringComparison.Ordinal));
+        Assert.Contains(
+            failures,
+            message => message.Contains(PlatformConfiguration.FactoryIdKey, StringComparison.Ordinal));
+        Assert.Contains(
+            failures,
+            message => message.Contains(PlatformConfiguration.FactoryTimeZoneKey, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -30,9 +56,12 @@ public sealed class PlatformStartupTests
         using var response = await host.Client.GetAsync(ProbeEndpoints.ConflictRoute);
 
         Assert.Equal(System.Net.HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Contains(
+        var scope = Assert.Single(
             host.Logs.Snapshot(),
-            record => record.Message.Contains($"租户 {ContractTestHost.TenantId}", StringComparison.Ordinal)
-                && record.Message.Contains($"工厂时区 {ContractTestHost.FactoryTimeZone}", StringComparison.Ordinal));
+            record => record.Category.EndsWith(
+                nameof(WeWant.Iot.Framework.Http.PlatformRequestLogScopeMiddleware),
+                StringComparison.Ordinal)).Scope();
+        Assert.Equal(ContractTestHost.TenantId, scope["tenantId"]?.ToString());
+        Assert.Equal(ContractTestHost.FactoryId, scope["factoryId"]?.ToString());
     }
 }

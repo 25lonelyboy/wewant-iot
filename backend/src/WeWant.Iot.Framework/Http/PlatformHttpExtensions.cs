@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 
@@ -30,9 +32,13 @@ public static class PlatformHttpExtensions
         // 请求体绑定或反序列化失败在所有环境都抛 BadHttpRequestException，由统一异常出口按状态映射为协议级 Problem。
         builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
-        // 站点身份在宿主启动时构造并校验，配置缺失或非法让宿主起不来，而不是静默跑在错误站点。
-        builder.Services.AddSingleton(_ => PlatformConfiguration.Load(builder.Configuration));
-        builder.Services.AddHostedService<PlatformStartupValidator>();
+        // 站点身份走标准 Options 校验并在宿主启动时验证，配置缺失或非法让宿主起不来，而不是静默跑在错误站点。
+        builder.Services
+            .AddOptions<PlatformOptions>()
+            .Configure<IConfiguration>((options, configuration) =>
+                PlatformConfiguration.Configure(options, configuration))
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<PlatformOptions>, PlatformOptionsValidator>();
 
         // 业务端点默认要求认证，健康检查与认证入口用 AllowAnonymous 显式放开（ADR-0025）。
         builder.Services

@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
-using WeWant.Iot.Framework.Platform;
 using WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 namespace WeWant.Iot.PlatformGovernance.Adapters.Tokens;
@@ -134,7 +133,7 @@ internal sealed class PlatformAuthOptions : IDisposable
         if (problems.Count > 0)
         {
             DisposeKeys(signingKey, retiredSigningKeys);
-            throw new PlatformConfigurationException(
+            throw new PlatformGovernanceConfigurationException(
                 $"平台认证配置校验失败：{string.Join("；", problems)}。");
         }
 
