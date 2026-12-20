@@ -5,8 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using WeWant.Iot.Framework.Platform;
-using WeWant.Iot.PlatformGovernance.Application.Bootstrap;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
+using WeWant.Iot.PlatformGovernance.Features.Bootstrap;
 
 namespace WeWant.Iot.PlatformGovernance.Persistence;
 
@@ -14,7 +13,7 @@ namespace WeWant.Iot.PlatformGovernance.Persistence;
 /// 平台治理数据库启动闸门：在 advisory lock 下应用迁移，再在引导锁内按账号表是否为空创建唯一引导管理员；
 /// 迁移、配置校验或引导失败都让宿主启动失败。
 /// </summary>
-public sealed class PlatformGovernanceDatabaseInitializer(
+internal sealed class PlatformGovernanceDatabaseInitializer(
     IServiceScopeFactory scopeFactory,
     IConfiguration configuration,
     PlatformGovernancePersistenceOptions persistence,

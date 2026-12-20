@@ -3,7 +3,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 /// <summary>
 /// 变更审计：只追加的字段级前后差异；创建事件记录全量初始字段，敏感字段只记脱敏标记。
 /// </summary>
-public sealed class ChangeAudit
+internal sealed class ChangeAudit
 {
     private ChangeAudit()
     {

@@ -3,7 +3,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 /// <summary>
 /// 安全事件结果的稳定字符串代码，数据库与审计共用同一套取值。
 /// </summary>
-public static class SecurityEventOutcomeCodes
+internal static class SecurityEventOutcomeCodes
 {
     public const string Success = "success";
     public const string Failure = "failure";

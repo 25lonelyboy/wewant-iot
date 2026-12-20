@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Konscious.Security.Cryptography;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
 using WeWant.Iot.PlatformGovernance.Domain.Passwords;
 
 namespace WeWant.Iot.PlatformGovernance.Adapters.Passwords;
@@ -11,7 +10,7 @@ namespace WeWant.Iot.PlatformGovernance.Adapters.Passwords;
 /// Argon2id 密码哈希适配器：使用 OWASP 下限参数 m=19 MiB、t=2、p=1，输出含算法与参数的 PHC 自描述哈希；
 /// 校验时按哈希内参数重算，参数升级后返回需要重新哈希。
 /// </summary>
-public sealed class Argon2idPasswordHasher : IPasswordHasher
+internal sealed class Argon2idPasswordHasher : IPasswordHasher
 {
     public const int MemoryKib = 19 * 1024;
     public const int Iterations = 2;

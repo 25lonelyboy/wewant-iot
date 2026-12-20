@@ -8,10 +8,10 @@ public sealed class HostBoundaryTests
     private const string HostAssembly = "WeWant.Iot.Host.dll";
 
     private static readonly HashSet<string> ForbiddenLayers =
-        new(["Domain", "Application", "Persistence"], StringComparer.Ordinal);
+        new(["Domain", "Features", "Persistence", "Adapters"], StringComparer.Ordinal);
 
     [Fact]
-    public void HostDoesNotDependOnModuleDomainApplicationOrPersistenceNamespaces()
+    public void HostDoesNotDependOnModuleInternalNamespaces()
     {
         var modules = ModuleAssemblies.LoadAll()
             .Select(ModuleAssemblies.ModuleOf)
@@ -27,12 +27,12 @@ public sealed class HostBoundaryTests
 
         Assert.True(
             offenders.Length == 0,
-            $"宿主不得依赖模块 Domain/Application/Persistence 命名空间，实际引用：{string.Join(", ", offenders)}");
+            $"宿主不得依赖模块内部命名空间，实际引用：{string.Join(", ", offenders)}");
     }
 
     /// <summary>
     /// 判定命名空间是否落在模块内部层：<c>WeWant.Iot.&lt;模块&gt;.Domain</c>、
-    /// <c>...&lt;模块&gt;.Application</c>、<c>...&lt;模块&gt;.Persistence</c> 及其子命名空间。
+    /// <c>...&lt;模块&gt;.Features</c>、<c>...&lt;模块&gt;.Persistence</c>、<c>...&lt;模块&gt;.Adapters</c> 及其子命名空间。
     /// </summary>
     private static bool IsModuleInternalNamespace(string nameSpace, IReadOnlySet<string> modules)
     {

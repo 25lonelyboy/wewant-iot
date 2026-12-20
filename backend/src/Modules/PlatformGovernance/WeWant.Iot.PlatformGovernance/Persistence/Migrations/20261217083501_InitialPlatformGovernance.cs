@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace WeWant.Iot.PlatformGovernance.Persistence.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialPlatformGovernance : Migration
+    internal partial class InitialPlatformGovernance : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)

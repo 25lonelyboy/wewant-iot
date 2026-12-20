@@ -3,13 +3,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WeWant.Iot.Framework.Identity;
 using WeWant.Iot.Framework.Modules;
-using WeWant.Iot.PlatformGovernance.Application.Bootstrap;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
-using WeWant.Iot.PlatformGovernance.Domain.Passwords;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
-using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
-using WeWant.Iot.PlatformGovernance.Api;
+using WeWant.Iot.PlatformGovernance.Domain.Passwords;
+using WeWant.Iot.PlatformGovernance.Features.Authentication;
+using WeWant.Iot.PlatformGovernance.Features.Bootstrap;
 using WeWant.Iot.PlatformGovernance.Persistence;
 
 namespace WeWant.Iot.PlatformGovernance;

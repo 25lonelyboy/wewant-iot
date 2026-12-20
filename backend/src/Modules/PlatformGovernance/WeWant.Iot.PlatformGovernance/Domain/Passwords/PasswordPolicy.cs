@@ -4,7 +4,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Passwords;
 /// 单因子密码策略：15–128 个 Unicode 码点、NFC 规范化、密码整值比对离线弱密码清单与上下文词；
 /// 不强制组合规则与周期改密。
 /// </summary>
-public sealed class PasswordPolicy(WeakPasswordBlocklist blocklist)
+internal sealed class PasswordPolicy(WeakPasswordBlocklist blocklist)
 {
     public const int MinimumCodePoints = 15;
     public const int MaximumCodePoints = 128;

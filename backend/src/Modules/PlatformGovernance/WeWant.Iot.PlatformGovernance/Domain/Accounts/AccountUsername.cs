@@ -3,7 +3,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Accounts;
 /// <summary>
 /// 登录名的规范化与校验：租户内唯一、不可变、大小写不敏感，只允许 ASCII 字母数字与 <c>._-@</c>。
 /// </summary>
-public static class AccountUsername
+internal static class AccountUsername
 {
     public const int MinimumLength = 3;
     public const int MaximumLength = 64;

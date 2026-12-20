@@ -4,7 +4,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Sessions;
 /// 会话族：一次登录建立、可经 refresh 令牌轮换续期的登录关系；关系库是事实源。
 /// 空闲期从最近一次刷新起算，绝对过期时刻在建立时固定，已吊销会话不能再续期。
 /// </summary>
-public sealed class AuthSession
+internal sealed class AuthSession
 {
     private AuthSession()
     {

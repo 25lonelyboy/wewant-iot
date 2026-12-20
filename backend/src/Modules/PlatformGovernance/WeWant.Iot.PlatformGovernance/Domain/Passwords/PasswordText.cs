@@ -5,7 +5,7 @@ namespace WeWant.Iot.PlatformGovernance.Domain.Passwords;
 /// <summary>
 /// 密码文本处理：NFC 规范化、码点计数与弱密码比对用的紧凑形式。
 /// </summary>
-public static class PasswordText
+internal static class PasswordText
 {
     public static string Normalize(string value) => value.Normalize(NormalizationForm.FormC);
 

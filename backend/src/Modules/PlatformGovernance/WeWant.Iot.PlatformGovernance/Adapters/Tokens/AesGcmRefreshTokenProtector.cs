@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using WeWant.Iot.PlatformGovernance.Application.Ports;
 
 namespace WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 
@@ -8,7 +7,7 @@ namespace WeWant.Iot.PlatformGovernance.Adapters.Tokens;
 /// refresh 宽限材料保护器：从当前签名私钥经 HKDF-SHA256 派生独立 AES-256-GCM 密钥，
 /// 只加密保存后继 refresh 令牌；解密失败按无宽限材料处理，密钥与明文不进入日志。
 /// </summary>
-public sealed class AesGcmRefreshTokenProtector : IRefreshTokenProtector, IDisposable
+internal sealed class AesGcmRefreshTokenProtector : IRefreshTokenProtector, IDisposable
 {
     private const int NonceBytes = 12;
     private const int TagBytes = 16;
