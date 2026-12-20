@@ -1,3 +1,5 @@
+using WeWant.Iot.Kernel.Codes;
+
 namespace WeWant.Iot.PlatformGovernance.Domain.Sessions;
 
 /// <summary>
@@ -91,15 +93,14 @@ internal sealed class AuthSession
         this.LastRefreshedAt = now;
     }
 
-    public void Revoke(DateTimeOffset now, string reason)
+    public void Revoke(DateTimeOffset now, SessionRevocationReason reason)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         if (this.RevokedAt is not null)
         {
             return;
         }
 
         this.RevokedAt = now;
-        this.RevocationReason = reason;
+        this.RevocationReason = StableCodes.ToCode(reason);
     }
 }

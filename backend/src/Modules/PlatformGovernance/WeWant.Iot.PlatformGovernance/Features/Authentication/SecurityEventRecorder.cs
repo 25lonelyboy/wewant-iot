@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Persistence;
@@ -15,7 +16,7 @@ internal sealed class SecurityEventRecorder(
     public void Add(
         Guid tenantId,
         DateTimeOffset now,
-        string eventType,
+        SecurityEventType eventType,
         SecurityEventOutcome outcome,
         Guid? accountId,
         SecurityEventSource source,
@@ -30,6 +31,6 @@ internal sealed class SecurityEventRecorder(
             source,
             detail));
 
-    public static string ReasonDetail(string reason) =>
-        JsonSerializer.Serialize(new Dictionary<string, object?> { ["reason"] = reason });
+    public static string ReasonDetail(SecurityEventReason reason) =>
+        JsonSerializer.Serialize(new Dictionary<string, object?> { ["reason"] = StableCodes.ToCode(reason) });
 }

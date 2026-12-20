@@ -1,3 +1,5 @@
+using WeWant.Iot.Kernel.Codes;
+
 namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 
 /// <summary>
@@ -50,15 +52,21 @@ internal sealed class ChangeAudit
         Guid tenantId,
         DateTimeOffset occurredAt,
         Guid? actorAccountId,
-        string objectType,
+        ChangeAuditObjectType objectType,
         Guid objectId,
-        string action,
+        ChangeAuditAction action,
         string changes)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(objectType);
-        ArgumentException.ThrowIfNullOrWhiteSpace(action);
         ArgumentException.ThrowIfNullOrWhiteSpace(changes);
 
-        return new ChangeAudit(id, tenantId, occurredAt, actorAccountId, objectType, objectId, action, changes);
+        return new ChangeAudit(
+            id,
+            tenantId,
+            occurredAt,
+            actorAccountId,
+            StableCodes.ToCode(objectType),
+            objectId,
+            StableCodes.ToCode(action),
+            changes);
     }
 }

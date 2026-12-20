@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
@@ -71,7 +72,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         Assert.Equal(Now, issued.IssuedAt);
 
         var loginEvent = Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync()));
-        AssertEvent(loginEvent, AuditCodes.EventLoginSucceeded, SecurityEventOutcome.Success, AccountId, SecurityEventSource.Local, reason: null);
+        AssertEvent(loginEvent, SecurityEventType.LoginSucceeded, SecurityEventOutcome.Success, AccountId, SecurityEventSource.Local, reason: null);
     }
 
     [Fact]
@@ -85,7 +86,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         Assert.Empty(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         var verification = Assert.Single(this.auth.PasswordHasher.Verifications);
         Assert.Equal(PasswordDummyHash.Encoded, verification.PasswordHash);
-        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReasons.UnknownAccount);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), SecurityEventType.LoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReason.UnknownAccount);
     }
 
     [Fact]
@@ -98,7 +99,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Empty(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         Assert.Empty(this.auth.PasswordHasher.Verifications);
-        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReasons.InvalidUsername);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), SecurityEventType.LoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReason.InvalidUsername);
     }
 
     [Fact]
@@ -114,7 +115,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         Assert.Null(credential.BackoffUntil);
         var verification = Assert.Single(this.auth.PasswordHasher.Verifications);
         Assert.Equal(StoredHash, verification.PasswordHash);
-        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.WrongPassword);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), SecurityEventType.LoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.WrongPassword);
     }
 
     [Fact]
@@ -186,7 +187,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         Assert.Equal(Now.AddSeconds(30), credential.BackoffUntil);
         var events = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
         Assert.Equal(6, events.Count);
-        AssertEvent(events[^1], AuditCodes.EventLoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffTriggered);
+        AssertEvent(events[^1], SecurityEventType.LoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.BackoffTriggered);
         using (var detail = JsonDocument.Parse(events[^1].Detail!))
         {
             Assert.Equal(5, detail.RootElement.GetProperty("failedAttemptCount").GetInt32());
@@ -207,8 +208,8 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         Assert.Equal(PasswordDummyHash.Encoded, this.auth.PasswordHasher.Verifications[^1].PasswordHash);
         var blockedEvents = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
         Assert.Equal(8, blockedEvents.Count);
-        AssertEvent(blockedEvents[^2], AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffActive);
-        AssertEvent(blockedEvents[^1], AuditCodes.EventLoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffActive);
+        AssertEvent(blockedEvents[^2], SecurityEventType.LoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.BackoffActive);
+        AssertEvent(blockedEvents[^1], SecurityEventType.LoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.BackoffActive);
         Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
 
         this.auth.Clock.Advance(TimeSpan.FromSeconds(1));
@@ -219,7 +220,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         var resetCredential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
         Assert.Equal(0, resetCredential.FailedAttemptCount);
         Assert.Null(resetCredential.BackoffUntil);
-        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync()), item => item.EventType == AuditCodes.EventLoginSucceeded), AuditCodes.EventLoginSucceeded, SecurityEventOutcome.Success, AccountId, SecurityEventSource.Local, reason: null);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync()), item => item.EventType == StableCodes.ToCode(SecurityEventType.LoginSucceeded)), SecurityEventType.LoginSucceeded, SecurityEventOutcome.Success, AccountId, SecurityEventSource.Local, reason: null);
     }
 
     [Fact]
@@ -246,7 +247,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         Assert.Null(credential.BackoffUntil);
         Assert.Equal(AccountStatus.Active, account.Status);
         var events = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
-        AssertEvent(events[^1], AuditCodes.EventLocalCredentialDisabled, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.FailedAttemptLimit);
+        AssertEvent(events[^1], SecurityEventType.LocalCredentialDisabled, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.FailedAttemptLimit);
 
         this.auth.Clock.Advance(TimeSpan.FromDays(1));
         var blocked = await this.auth.LoginAsync(
@@ -254,7 +255,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
 
         AssertFailed(blocked, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
         var afterBlocked = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
-        AssertEvent(afterBlocked[^1], AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.CredentialDisabled);
+        AssertEvent(afterBlocked[^1], SecurityEventType.LoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.CredentialDisabled);
         Assert.Equal(PasswordDummyHash.Encoded, this.auth.PasswordHasher.Verifications[^1].PasswordHash);
         Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
     }
@@ -275,7 +276,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
         Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(PasswordDummyHash.Encoded, Assert.Single(this.auth.PasswordHasher.Verifications).PasswordHash);
-        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.AccountDisabled);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), SecurityEventType.LoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.AccountDisabled);
         Assert.Equal(0, Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync())).FailedAttemptCount);
     }
 
@@ -294,7 +295,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
         Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(PasswordDummyHash.Encoded, Assert.Single(this.auth.PasswordHasher.Verifications).PasswordHash);
-        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.CredentialMissing);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), SecurityEventType.LoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReason.CredentialMissing);
     }
 
     [Fact]

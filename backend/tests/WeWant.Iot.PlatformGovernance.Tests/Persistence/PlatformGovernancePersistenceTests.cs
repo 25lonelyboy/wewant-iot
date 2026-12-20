@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using WeWant.Iot.Framework.Platform;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Domain.Passwords;
@@ -73,8 +74,8 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
 
         var accountAudit = Assert.Single(
             audits,
-            audit => audit.ObjectType == AuditCodes.ObjectAccount);
-        Assert.Equal(AuditCodes.ActionCreated, accountAudit.Action);
+            audit => audit.ObjectType == StableCodes.ToCode(ChangeAuditObjectType.Account));
+        Assert.Equal(StableCodes.ToCode(ChangeAuditAction.Created), accountAudit.Action);
         Assert.Equal(account.Id, accountAudit.ObjectId);
         Assert.Null(accountAudit.ActorAccountId);
         Assert.Equal(Now, accountAudit.OccurredAt);
@@ -89,8 +90,8 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
 
         var credentialAudit = Assert.Single(
             audits,
-            audit => audit.ObjectType == AuditCodes.ObjectLocalCredential);
-        Assert.Equal(AuditCodes.ActionCreated, credentialAudit.Action);
+            audit => audit.ObjectType == StableCodes.ToCode(ChangeAuditObjectType.LocalCredential));
+        Assert.Equal(StableCodes.ToCode(ChangeAuditAction.Created), credentialAudit.Action);
         Assert.Equal(account.Id, credentialAudit.ObjectId);
         using (var changes = JsonDocument.Parse(credentialAudit.Changes))
         {
@@ -103,7 +104,7 @@ public sealed class PlatformGovernancePersistenceTests(PostgresDatabaseFixture d
         Assert.DoesNotContain(credential.PasswordHash, accountAudit.Changes, StringComparison.Ordinal);
 
         var securityEvent = await db.SecurityEvents.SingleAsync();
-        Assert.Equal(AuditCodes.EventBootstrapAdminCreated, securityEvent.EventType);
+        Assert.Equal(StableCodes.ToCode(SecurityEventType.BootstrapAdminCreated), securityEvent.EventType);
         Assert.Equal(SecurityEventOutcome.Success, securityEvent.Outcome);
         Assert.Equal(SecurityEventSource.Bootstrap, securityEvent.Source);
         Assert.Equal(account.Id, securityEvent.AccountId);
