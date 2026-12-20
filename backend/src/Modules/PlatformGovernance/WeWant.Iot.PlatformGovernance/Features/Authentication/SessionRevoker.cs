@@ -13,7 +13,7 @@ internal sealed class SessionRevoker(PlatformGovernanceDbContext dbContext)
         Guid tenantId,
         AuthSession session,
         DateTimeOffset now,
-        string reason,
+        SessionRevocationReason reason,
         CancellationToken cancellationToken)
     {
         session.Revoke(now, reason);

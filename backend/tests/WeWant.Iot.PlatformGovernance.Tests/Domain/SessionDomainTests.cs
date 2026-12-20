@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.PlatformGovernance.Domain.Sessions;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Domain;
@@ -27,11 +28,11 @@ public sealed class SessionDomainTests
     {
         var session = AuthSession.Create(Guid.Parse("00000000-0000-0000-0000-000000000001"), Guid.Parse("00000000-0000-0000-0000-000000000002"), Guid.Parse("00000000-0000-0000-0000-000000000003"), Now, Absolute);
 
-        session.Revoke(Now.AddMinutes(1), "logout");
-        session.Revoke(Now.AddMinutes(2), "other");
+        session.Revoke(Now.AddMinutes(1), SessionRevocationReason.Logout);
+        session.Revoke(Now.AddMinutes(2), SessionRevocationReason.PasswordChanged);
 
         Assert.Equal(Now.AddMinutes(1), session.RevokedAt);
-        Assert.Equal("logout", session.RevocationReason);
+        Assert.Equal(StableCodes.ToCode(SessionRevocationReason.Logout), session.RevocationReason);
         Assert.False(session.CanRefreshAt(Now.AddMinutes(3), Idle));
         Assert.Throws<InvalidOperationException>(() => session.MarkRefreshed(Now.AddMinutes(3), Idle));
     }

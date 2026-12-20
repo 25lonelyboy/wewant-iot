@@ -1,3 +1,5 @@
+using WeWant.Iot.Kernel.Codes;
+
 namespace WeWant.Iot.PlatformGovernance.Domain.Auditing;
 
 /// <summary>
@@ -50,14 +52,10 @@ internal sealed class SecurityEvent
         Guid id,
         Guid tenantId,
         DateTimeOffset occurredAt,
-        string eventType,
+        SecurityEventType eventType,
         SecurityEventOutcome outcome,
         Guid? accountId,
         SecurityEventSource source,
-        string? detail = null)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(eventType);
-
-        return new SecurityEvent(id, tenantId, occurredAt, eventType, outcome, accountId, source, detail);
-    }
+        string? detail = null) =>
+        new(id, tenantId, occurredAt, StableCodes.ToCode(eventType), outcome, accountId, source, detail);
 }

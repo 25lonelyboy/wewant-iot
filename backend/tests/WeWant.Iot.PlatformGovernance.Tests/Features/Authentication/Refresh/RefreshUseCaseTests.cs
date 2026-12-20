@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
@@ -62,7 +63,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         Assert.Equal(Now.AddMinutes(1), rotated.IssuedAt);
         Assert.Equal(Now.AddHours(8).AddMinutes(1), rotated.ExpiresAt);
         Assert.Equal(RefreshTokenHash.Compute(grant.RefreshToken), rotated.TokenHash);
-        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenRotated, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
+        AssertEvent(await this.LastEventAsync(), SecurityEventType.TokenRotated, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
 
         var graceReuse = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, oldToken));
@@ -73,7 +74,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         Assert.Equal(2, await this.auth.QueryAsync(db => db.RefreshTokens.CountAsync()));
         var sessionAfterGrace = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Null(sessionAfterGrace.RevokedAt);
-        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenGraceReused, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
+        AssertEvent(await this.LastEventAsync(), SecurityEventType.TokenGraceReused, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
 
         this.auth.Clock.Advance(TimeSpan.FromSeconds(30));
         var replay = await this.auth.RefreshAsync(
@@ -82,13 +83,13 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         AssertFailed(replay, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
         var revokedSession = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1).AddSeconds(30), revokedSession.RevokedAt);
-        Assert.Equal("refresh-replay", revokedSession.RevocationReason);
+        Assert.Equal(StableCodes.ToCode(SessionRevocationReason.RefreshReplay), revokedSession.RevocationReason);
         var revokedTokens = await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync());
         Assert.All(revokedTokens, token => Assert.Equal(Now.AddMinutes(1).AddSeconds(30), token.RevokedAt));
         var replayedOld = Assert.Single(revokedTokens, token => token.Id == old.Id);
         Assert.Null(replayedOld.GraceTokenCiphertext);
         Assert.Null(replayedOld.GraceExpiresAt);
-        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReasons.RefreshReplay);
+        AssertEvent(await this.LastEventAsync(), SecurityEventType.TokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReason.RefreshReplay);
     }
 
     [Fact]
@@ -112,7 +113,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         AssertFailed(replay, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
         var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1).AddSeconds(1), session.RevokedAt);
-        Assert.Equal("refresh-replay", session.RevocationReason);
+        Assert.Equal(StableCodes.ToCode(SessionRevocationReason.RefreshReplay), session.RevocationReason);
         var tokens = await this.auth.QueryAsync(db => db.RefreshTokens
             .OrderBy(token => token.IssuedAt)
             .ThenBy(token => token.Id)
@@ -120,7 +121,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         Assert.Equal(3, tokens.Count);
         Assert.All(tokens, token => Assert.NotNull(token.RevokedAt));
         Assert.Null(tokens[0].GraceTokenCiphertext);
-        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReasons.RefreshReplay);
+        AssertEvent(await this.LastEventAsync(), SecurityEventType.TokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReason.RefreshReplay);
         AssertFailed(
             await this.auth.RefreshAsync(
                 new RefreshCommand(TenantId, thirdToken)),
@@ -148,11 +149,11 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         AssertFailed(reuse, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
         var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1), session.RevokedAt);
-        Assert.Equal("logout", session.RevocationReason);
+        Assert.Equal(StableCodes.ToCode(SessionRevocationReason.Logout), session.RevocationReason);
         var events = await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync());
         Assert.Equal(3, events.Count);
-        Assert.DoesNotContain(events, item => item.EventType == AuditCodes.EventTokenReplayDetected);
-        Assert.DoesNotContain(events, item => item.EventType == AuditCodes.EventTokenGraceReused);
+        Assert.DoesNotContain(events, item => item.EventType == StableCodes.ToCode(SecurityEventType.TokenReplayDetected));
+        Assert.DoesNotContain(events, item => item.EventType == StableCodes.ToCode(SecurityEventType.TokenGraceReused));
     }
 
     [Fact]

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
+using WeWant.Iot.PlatformGovernance.Domain.Sessions;
 using WeWant.Iot.PlatformGovernance.Features.Authentication;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Login;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.Logout;
@@ -37,12 +39,12 @@ public sealed class LogoutUseCaseTests(PostgresDatabaseFixture database) : IAsyn
         Assert.True(logout.IsSuccess);
         var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(5), session.RevokedAt);
-        Assert.Equal("logout", session.RevocationReason);
+        Assert.Equal(StableCodes.ToCode(SessionRevocationReason.Logout), session.RevocationReason);
         var token = Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         Assert.Equal(Now.AddMinutes(5), token.RevokedAt);
         var events = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
         Assert.Equal(2, events.Count);
-        AssertEvent(events[^1], AuditCodes.EventLogout, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
+        AssertEvent(events[^1], SecurityEventType.Logout, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
 
         var refreshAfterLogout = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, login.Value.RefreshToken));

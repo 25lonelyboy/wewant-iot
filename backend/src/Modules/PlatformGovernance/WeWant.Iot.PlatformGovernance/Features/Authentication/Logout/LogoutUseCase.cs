@@ -16,8 +16,6 @@ internal sealed class LogoutUseCase(
     SessionRevoker sessionRevoker,
     SecurityEventRecorder securityEvents) : ILogoutUseCase
 {
-    private const string LogoutRevocationReason = "logout";
-
     public Task<Result> ExecuteAsync(LogoutCommand command, CancellationToken cancellationToken) =>
         ConcurrencyRetry.ExecuteAsync(
             () => this.LogoutOnceAsync(command, cancellationToken),
@@ -49,11 +47,16 @@ internal sealed class LogoutUseCase(
         }
 
         var now = timeProvider.GetUtcNow();
-        await sessionRevoker.RevokeSessionAsync(tenantId, session, now, LogoutRevocationReason, cancellationToken);
+        await sessionRevoker.RevokeSessionAsync(
+            tenantId,
+            session,
+            now,
+            SessionRevocationReason.Logout,
+            cancellationToken);
         securityEvents.Add(
             tenantId,
             now,
-            AuditCodes.EventLogout,
+            SecurityEventType.Logout,
             SecurityEventOutcome.Success,
             session.AccountId,
             SecurityEventSource.System,
