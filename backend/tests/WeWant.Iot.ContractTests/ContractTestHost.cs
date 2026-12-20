@@ -32,7 +32,9 @@ internal sealed class ContractTestHost : IAsyncDisposable
 
     internal HttpClient Client => this.app.GetTestClient();
 
-    internal static async Task<ContractTestHost> StartAsync(Action<Dictionary<string, string?>>? configure = null)
+    internal static async Task<ContractTestHost> StartAsync(
+        Action<Dictionary<string, string?>>? configure = null,
+        string environmentName = "ContractTest")
     {
         var capture = new LogCapture();
         var settings = DefaultSettings();
@@ -40,7 +42,7 @@ internal sealed class ContractTestHost : IAsyncDisposable
 
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
-            EnvironmentName = "ContractTest",
+            EnvironmentName = environmentName,
             Args = [],
         });
 

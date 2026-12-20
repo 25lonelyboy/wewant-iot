@@ -4,8 +4,8 @@ using WeWant.Iot.Kernel.Results;
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// Problem 闭合声明表守卫：每个 ErrorType 与既有平台规范码都有行，状态、title 与既有映射一致且 code 不重复；
-/// 期望值是固定清单，不从生产实现反推。
+/// Problem 闭合声明表守卫：每个 ErrorType 有且仅有一行，每个协议级失败状态有且仅有协议行，
+/// 平台规范码对应的状态集合与固定清单一致；期望值是固定清单，不从生产实现反推。
 /// </summary>
 public sealed class ProblemContractTableTests
 {
@@ -21,57 +21,82 @@ public sealed class ProblemContractTableTests
         (ErrorType.Unavailable, 503, "Service Unavailable"),
     ];
 
-    private static readonly string[] ExpectedPlatformCodes =
+    private static readonly (int StatusCode, string Code, string Title, bool HasErrors)[] ExpectedProtocolFailures =
     [
-        "platform.validation-failed",
-        "platform.unauthenticated",
-        "platform.password-change-required",
-        "platform.too-many-attempts",
-        "platform.unexpected",
+        (400, "platform.malformed-request", "Bad Request", false),
+        (404, "platform.request-rejected", "Not Found", false),
+        (405, "platform.request-rejected", "Method Not Allowed", false),
+        (413, "platform.request-rejected", "Payload Too Large", false),
+        (415, "platform.request-rejected", "Unsupported Media Type", false),
+    ];
+
+    private static readonly (string Code, int[] StatusCodes)[] ExpectedCodeStatusSets =
+    [
+        ("platform.malformed-request", [400]),
+        ("platform.request-rejected", [404, 405, 413, 415]),
+        ("platform.validation-failed", [400]),
+        ("platform.unauthenticated", [401]),
+        ("platform.password-change-required", [403]),
+        ("platform.too-many-attempts", [429]),
+        ("platform.unexpected", [500]),
     ];
 
     [Fact]
     public void EveryErrorTypeHasExactlyOneRowWithItsStatusAndTitle()
     {
-        var declared = ProblemContract.Declarations
-            .Select(declaration => declaration.ErrorType)
+        var errorRows = ProblemContract.Declarations
+            .Where(declaration => declaration.ErrorType is not null)
             .ToArray();
 
-        Assert.Equal(ExpectedErrorTypes.Length, ProblemContract.Declarations.Count);
+        Assert.Equal(ExpectedErrorTypes.Length, errorRows.Length);
         foreach (var (type, statusCode, title) in ExpectedErrorTypes)
         {
-            Assert.Contains(type, declared);
-            var declaration = ProblemContract.For(type);
+            var declaration = Assert.Single(errorRows, row => row.ErrorType == type);
             Assert.Equal(statusCode, declaration.StatusCode);
             Assert.Equal(title, declaration.Title);
+            Assert.Same(declaration, ProblemContract.For(type));
         }
     }
 
     [Fact]
-    public void ExistingPlatformCodesHaveExactlyOneRowAndCodesAreUnique()
+    public void EveryProtocolFailureStatusHasExactlyOneProtocolRow()
     {
-        var codes = ProblemContract.Declarations
-            .Select(declaration => declaration.Code)
-            .Where(code => code is not null)
-            .Select(code => code!)
+        var protocolRows = ProblemContract.Declarations
+            .Where(declaration => declaration.ErrorType is null)
             .ToArray();
 
-        Assert.Equal(codes.Length, codes.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(
-            ExpectedPlatformCodes.Order(StringComparer.Ordinal),
-            codes.Order(StringComparer.Ordinal));
-        var expectedStatuses = new Dictionary<string, int>(StringComparer.Ordinal)
+        Assert.Equal(ExpectedProtocolFailures.Length, protocolRows.Length);
+        foreach (var (statusCode, code, title, hasErrors) in ExpectedProtocolFailures)
         {
-            ["platform.validation-failed"] = 400,
-            ["platform.unauthenticated"] = 401,
-            ["platform.password-change-required"] = 403,
-            ["platform.too-many-attempts"] = 429,
-            ["platform.unexpected"] = 500,
-        };
-        foreach (var (code, statusCode) in expectedStatuses)
+            var declaration = Assert.Single(protocolRows, row => row.StatusCode == statusCode);
+            Assert.Equal(code, declaration.Code);
+            Assert.Equal(title, declaration.Title);
+            Assert.Equal(hasErrors, declaration.HasErrors);
+            Assert.False(string.IsNullOrWhiteSpace(declaration.Detail));
+
+            var lookup = ProblemContract.ForProtocolFailure(statusCode);
+            Assert.Equal(statusCode, lookup.StatusCode);
+            Assert.Equal(code, lookup.Code);
+            Assert.Equal(title, lookup.Title);
+        }
+    }
+
+    [Fact]
+    public void PlatformCodesMapToTheirDeclaredStatusSets()
+    {
+        var actual = ProblemContract.Declarations
+            .Where(declaration => declaration.Code is not null)
+            .GroupBy(declaration => declaration.Code!, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(declaration => declaration.StatusCode).Order().ToArray(),
+                StringComparer.Ordinal);
+
+        Assert.Equal(ExpectedCodeStatusSets.Length, actual.Count);
+        foreach (var (code, statusCodes) in ExpectedCodeStatusSets)
         {
-            var row = Assert.Single(ProblemContract.Declarations, declaration => declaration.Code == code);
-            Assert.Equal(statusCode, row.StatusCode);
+            Assert.True(actual.ContainsKey(code), $"闭合声明表缺少平台码 {code} 的行。");
+            Assert.Equal(statusCodes, actual[code]);
         }
     }
 }

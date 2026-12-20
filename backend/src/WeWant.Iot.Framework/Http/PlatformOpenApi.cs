@@ -194,11 +194,13 @@ internal static class PlatformOpenApi
             BearerFormat = "JWT",
             Description = "Short-lived ES256 access token sent as Authorization: Bearer <token>.",
         });
-        foreach (var declaration in ProblemContract.Declarations)
+        // 同一状态有多行（错误语义行与协议级失败行）时，组件描述按声明表行序以单个空格连接，不另写副本。
+        foreach (var rows in ProblemContract.Declarations.GroupBy(declaration => declaration.StatusCode))
         {
-            var status = StatusKey(declaration);
-            var response = ProblemResponse(document, declaration.OpenApiDescription);
-            if (declaration.StatusCode == StatusCodes.Status429TooManyRequests)
+            var status = rows.Key.ToString(CultureInfo.InvariantCulture);
+            var description = string.Join(" ", rows.Select(row => row.OpenApiDescription));
+            var response = ProblemResponse(document, description);
+            if (rows.Key == StatusCodes.Status429TooManyRequests)
             {
                 response.Headers = new Dictionary<string, IOpenApiHeader>
                 {

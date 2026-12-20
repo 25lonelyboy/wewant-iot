@@ -74,5 +74,8 @@ public sealed class RequestContractTests
         using var response = await host.Client.PostAsync(ProbeEndpoints.Route, Json(body));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal("platform.malformed-request", root.GetProperty("code").GetString());
+        Assert.False(root.TryGetProperty("errors", out _));
     }
 }

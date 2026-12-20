@@ -74,6 +74,51 @@ public sealed class OpenApiContractTests
         Assert.Equal("date-time", sampledAt.GetProperty("format").GetString());
     }
 
+    [Fact]
+    public async Task SharedFailureResponsesIncludeProtocolFailuresWithDescriptionsDerivedFromTheTable()
+    {
+        await using var host = await ContractTestHost.StartAsync();
+        using var document = JsonDocument.Parse(await host.Client.GetStringAsync("/openapi/v1.json"));
+        var root = document.RootElement;
+        var responses = root.GetProperty("components").GetProperty("responses");
+
+        Assert.Equal(
+            "Bad Request: validation failure; field-level messages are listed in errors. "
+                + "Bad Request: the request body is malformed and could not be parsed.",
+            responses.GetProperty("400").GetProperty("description").GetString());
+        Assert.Equal(
+            "Not Found: the addressed resource does not exist. "
+                + "Not Found: no route matches the request path.",
+            responses.GetProperty("404").GetProperty("description").GetString());
+        Assert.Equal(
+            "Method Not Allowed: the request method is not supported by the route.",
+            responses.GetProperty("405").GetProperty("description").GetString());
+        Assert.Equal(
+            "Payload Too Large: the request body exceeds the maximum allowed size.",
+            responses.GetProperty("413").GetProperty("description").GetString());
+        Assert.Equal(
+            "Unsupported Media Type: the request media type is not supported by the route.",
+            responses.GetProperty("415").GetProperty("description").GetString());
+        foreach (var status in new[] { "405", "413", "415" })
+        {
+            Assert.Equal(
+                "#/components/schemas/ProblemDetails",
+                responses.GetProperty(status).GetProperty("content").GetProperty("application/problem+json")
+                    .GetProperty("schema").GetProperty("$ref").GetString());
+        }
+
+        var anonymousResponses = root.GetProperty("paths")
+            .GetProperty(ProbeEndpoints.AnonymousRoute)
+            .GetProperty("get")
+            .GetProperty("responses");
+        foreach (var status in new[] { "400", "404", "405", "413", "415" })
+        {
+            Assert.Equal(
+                $"#/components/responses/{status}",
+                anonymousResponses.GetProperty(status).GetProperty("$ref").GetString());
+        }
+    }
+
     private static void AssertOptionalTraceParent(JsonElement operation)
     {
         var traceParent = operation.GetProperty("parameters").EnumerateArray()

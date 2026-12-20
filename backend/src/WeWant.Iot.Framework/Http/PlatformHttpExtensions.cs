@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Platform;
 
 namespace WeWant.Iot.Framework.Http;
@@ -24,6 +26,9 @@ public static class PlatformHttpExtensions
         // 契约文档与端点共用同一套约定：transformer 一次表达错误、枚举、分页、状态码与 traceparent（ADR-0024）。
         builder.Services.AddOpenApi(PlatformOpenApi.DocumentName, PlatformOpenApi.Configure);
         builder.Services.AddSingleton(TimeProvider.System);
+
+        // 请求体绑定或反序列化失败在所有环境都抛 BadHttpRequestException，由统一异常出口按状态映射为协议级 Problem。
+        builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 
         // 站点身份在宿主启动时构造并校验，配置缺失或非法让宿主起不来，而不是静默跑在错误站点。
         builder.Services.AddSingleton(_ => PlatformConfiguration.Load(builder.Configuration));
@@ -80,17 +85,7 @@ public static class PlatformHttpExtensions
         app.UseMiddleware<PlatformRequestLogScopeMiddleware>();
         app.UseExceptionHandler();
         app.UseCors();
-        // 未匹配任何端点的请求保持既有 404 行为，不被默认认证策略改写成 401。
-        app.Use(async (context, next) =>
-        {
-            if (context.GetEndpoint() is null)
-            {
-                context.Response.StatusCode = StatusCodes.Status404NotFound;
-                return;
-            }
-
-            await next(context);
-        });
+        app.Use(new Func<RequestDelegate, RequestDelegate>(next => new ProtocolFailureMiddleware(next).InvokeAsync));
         app.UseAuthentication();
         app.UseAuthorization();
 
