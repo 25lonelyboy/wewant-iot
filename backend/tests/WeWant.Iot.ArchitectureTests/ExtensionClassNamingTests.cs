@@ -42,7 +42,7 @@ public sealed class ExtensionClassNamingTests
     {
         var classes = new List<ExtensionClass>();
 
-        foreach (var assembly in ProductionAssemblies())
+        foreach (var assembly in ProductionAssemblies.LoadAll())
         {
             var methodsByType = assembly.GetTypes()
                 // 源码生成器注入的类型使用不可手写的标识符，命名规则只约束手写代码。
@@ -76,14 +76,6 @@ public sealed class ExtensionClassNamingTests
 
         return classes;
     }
-
-    private static IReadOnlyList<Assembly> ProductionAssemblies() =>
-        Directory.EnumerateFiles(AppContext.BaseDirectory, "WeWant.Iot.*.dll")
-            .Where(path =>
-                !Path.GetFileNameWithoutExtension(path).EndsWith("Tests", StringComparison.Ordinal))
-            .OrderBy(path => path, StringComparer.Ordinal)
-            .Select(Assembly.LoadFrom)
-            .ToArray();
 
     /// <summary>
     /// 文件名取自 portable PDB；测试项目默认生成，缺失时失败而不是跳过，避免规则因错误原因变绿。
