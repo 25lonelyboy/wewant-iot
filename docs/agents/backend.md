@@ -41,7 +41,7 @@
 - `WeWant.Iot.Framework` 只拥有跨模块通用契约与装配：通用 HTTP 契约（JSON wire 约定、Problem 契约、请求日志作用域与请求上下文、跨域来源白名单与请求体上限等通用安全基线、OpenAPI 通用约定与通用 `bearerAuth` 安全方案描述）、站点身份 `Platform`、模块契约 `IModule`、平台标识与 `AddPlatformHttp`/`UsePlatformHttp` 组合入口；组合入口只装配不含业务逻辑，生产宿主与测试宿主共用同一条管道。
 - 认证方案、Bearer handler、claims 与主体声明、令牌校验、强制改密授权要求与放行元数据、默认与回退授权策略、401/403 Problem 响应归 PlatformGovernance，由平台治理模块的组合入口注册；Framework 只保留 `AddAuthentication`/`AddAuthorization` 基础接线与 `UseAuthentication`/`UseAuthorization` 中间件调用，不注册业务认证方案、业务授权要求或业务错误码，不注册任何业务模块时仍可组合。
 - 授权要求自带 `Error`，拒绝时写出该 `Error`；未携带 `Error` 时回退授权拒绝兜底平台码。权限与数据范围授权要求留在 PlatformGovernance，靠自带 `Error` 接入，不修改 Framework。
-- 公开面账本：Framework 维护显式公开类型账本，程序集公开面只能是账本内类型；新增 public 类型必须在同一 PR 改账本；实现类型默认 internal，仅受 DI、序列化或 ASP.NET 扩展点约束必须 public 的类型显式列入账本。
+- 公开面账本：Framework 维护显式公开类型账本（`backend/tests/WeWant.Iot.ArchitectureTests/FrameworkPublicSurface.txt`，每行一个公开类型全名），程序集公开面只能是账本内类型；新增 public 类型必须在同一 PR 改账本；实现类型默认 internal，仅受 DI、序列化或 ASP.NET 扩展点约束必须 public 的类型显式列入账本。
 - 目录与命名空间：`Http` 按关注点拆为 `Problems`（Problem 契约、声明表与统一失败写出）、`Json`（JSON wire 约定与转换器）、`OpenApi`（OpenAPI 约定、安全方案与转换器）、`RequestContext`（请求日志作用域、追踪与请求上下文）、`Security`（跨域来源白名单、请求体上限等通用安全基线）子目录与同名子命名空间（`WeWant.Iot.Framework.Http.<关注点>`），新跨模块 HTTP 约定落到对应关注点目录，不在 `Http` 根平铺文件；`PlatformHttpExtensions`（含 `UsePlatformHttp` 入口）留在 `Http` 根作唯一组合 seam；源码目录与声明命名空间逐级一致，目录与子命名空间单向依赖、无跨目录循环，`Http` 只单向依赖 `Platform`；不把 Framework 拆成多个项目。
 
 ## 切片与目录

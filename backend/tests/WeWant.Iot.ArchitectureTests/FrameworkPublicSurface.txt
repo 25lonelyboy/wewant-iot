@@ -1,0 +1,10 @@
+# Framework 公开类型账本：每行一个公开类型全名（按 Ordinal 排序），新增 public 类型必须在同一 PR 修改本文件。
+WeWant.Iot.Framework.Http.PlatformHttpExtensions
+WeWant.Iot.Framework.Http.Problems.PlatformProblemCodes
+WeWant.Iot.Framework.Http.Problems.ProblemResultExtensions
+WeWant.Iot.Framework.Http.Problems.ResultHttpExtensions
+WeWant.Iot.Framework.Http.Security.PlatformSecurity
+WeWant.Iot.Framework.Identity.IPlatformIdGenerator
+WeWant.Iot.Framework.Modules.IModule
+WeWant.Iot.Framework.Platform.PlatformConfiguration
+WeWant.Iot.Framework.Platform.PlatformOptions

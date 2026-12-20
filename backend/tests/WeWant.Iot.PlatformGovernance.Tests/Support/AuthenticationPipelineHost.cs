@@ -7,8 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using WeWant.Iot.Framework.Http.Json;
-using WeWant.Iot.Framework.Http.RequestContext;
+using WeWant.Iot.Framework.Http;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Features.Authentication;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
@@ -56,14 +55,9 @@ internal sealed class AuthenticationPipelineHost : IAsyncDisposable
         });
         builder.Logging.ClearProviders();
         builder.Configuration.AddConfiguration(TestConfiguration.Create(connectionString: null));
-        builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton(TestConfiguration.CreatePlatformOptions());
-        // 公共技术层只保留认证授权基础接线；认证方案、授权要求与默认策略必须由模块自行注册。
-        builder.Services.AddAuthentication();
-        builder.Services.AddAuthorization();
-        builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
-            context.ProblemDetails.Extensions["traceId"] = RequestTrace.Resolve(context.HttpContext));
-        builder.Services.ConfigureHttpJsonOptions(options => PlatformJson.Configure(options.SerializerOptions));
+        // 公共技术层只提供通用 HTTP 契约与认证授权基础接线；认证方案、授权要求与默认策略必须由模块自行注册。
+        builder.AddPlatformHttp();
 
         new PlatformGovernanceModule().RegisterServices(builder.Services, builder.Configuration);
         RemoveDatabaseInitializer(builder.Services);

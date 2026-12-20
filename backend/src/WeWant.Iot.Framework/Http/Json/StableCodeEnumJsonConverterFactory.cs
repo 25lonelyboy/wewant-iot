@@ -10,7 +10,7 @@ namespace WeWant.Iot.Framework.Http.Json;
 /// 成员缺标注或声明非法时解析失败，不退化为 C# 成员名；入站只接受已声明的稳定代码，
 /// 未知取值与数字形式一律拒绝（ADR-0019）。
 /// </summary>
-public sealed class StableCodeEnumJsonConverterFactory : JsonConverterFactory
+internal sealed class StableCodeEnumJsonConverterFactory : JsonConverterFactory
 {
     public override bool CanConvert(Type typeToConvert) => typeToConvert.IsEnum;
 

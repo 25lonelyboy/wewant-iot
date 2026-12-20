@@ -8,7 +8,7 @@ namespace WeWant.Iot.Framework.Http.Json;
 /// 瞬时时间的 JSON 约定：出站统一 UTC 且以 <c>Z</c> 结尾，毫秒精度；
 /// 入站必须带 <c>Z</c>、显式偏移或 epoch 毫秒，缺时区的值直接拒绝而不是猜本地时区（ADR-0020）。
 /// </summary>
-public sealed class UtcInstantJsonConverter : JsonConverter<DateTimeOffset>
+internal sealed class UtcInstantJsonConverter : JsonConverter<DateTimeOffset>
 {
     private const string WireFormat = "yyyy-MM-dd'T'HH:mm:ss.fff";
 
