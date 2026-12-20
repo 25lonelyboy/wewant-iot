@@ -1,4 +1,4 @@
-namespace WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
+namespace WeWant.Iot.PlatformGovernance.Features.Authentication.Login;
 
 /// <summary>
 /// 本地登录请求：<c>{ username, password }</c>，入参忽略未知字段。

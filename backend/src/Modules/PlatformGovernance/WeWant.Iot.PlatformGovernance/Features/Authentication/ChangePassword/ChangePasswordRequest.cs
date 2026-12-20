@@ -1,4 +1,4 @@
-namespace WeWant.Iot.PlatformGovernance.Features.Authentication.Contracts;
+namespace WeWant.Iot.PlatformGovernance.Features.Authentication.ChangePassword;
 
 /// <summary>
 /// 自助改密请求：<c>{ currentPassword, newPassword }</c>，入参忽略未知字段。
