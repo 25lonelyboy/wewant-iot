@@ -18,7 +18,8 @@ internal static class ChangePasswordEndpoint
         group.MapPost("/password-changes", ChangePasswordAsync)
             .AllowDuringPasswordChange()
             .WithTags("auth")
-            .Produces<SessionGrant>(StatusCodes.Status200OK);
+            .Produces<SessionGrant>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
     }
 
     private static async Task<IResult> ChangePasswordAsync(

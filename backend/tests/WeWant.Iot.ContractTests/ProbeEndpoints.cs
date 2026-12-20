@@ -22,6 +22,8 @@ internal static class ProbeEndpoints
     internal const string AckRouteTemplate = Route + "/{id:guid}/ack";
     internal const string ProtectedRoute = Route + "/protected";
     internal const string ProtectedPostRoute = Route + "/protected-post";
+    internal const string DeclaredFailureRoute = Route + "/declared-failures";
+    internal const string DeclaredAnonymousRoute = Route + "/declared-anonymous";
     internal const string PasswordChangeAllowedRoute = Route + "/password-change-allowed";
     internal const string DefaultPolicyRoute = Route + "/default-policy";
     internal const string AnonymousRoute = Route + "/anonymous";
@@ -74,6 +76,13 @@ internal static class ProbeEndpoints
         }).AllowAnonymous();
         app.MapGet(ProtectedRoute, () => Results.Ok(new ProtectedProbe("protected")));
         app.MapPost(ProtectedPostRoute, (ProbeRequest request) => Results.Ok(new ProtectedProbe(request.Name)));
+        app.MapPost(DeclaredFailureRoute, (ProbeRequest request) => Results.Ok(new ProtectedProbe(request.Name)))
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+        app.MapGet(DeclaredAnonymousRoute, () => Results.Ok(new ProtectedProbe("declared-anonymous")))
+            .AllowAnonymous()
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
         app.MapGet(PasswordChangeAllowedRoute, () => Results.Ok(new ProtectedProbe("password-change-allowed")))
             .AllowDuringPasswordChange();
         app.MapGet(DefaultPolicyRoute, () => Results.Ok(new ProtectedProbe("default-policy")))

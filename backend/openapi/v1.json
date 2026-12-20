@@ -47,20 +47,11 @@
           "400": {
             "$ref": "#/components/responses/400"
           },
-          "401": {
-            "$ref": "#/components/responses/401"
-          },
-          "403": {
-            "$ref": "#/components/responses/403"
-          },
-          "404": {
-            "$ref": "#/components/responses/404"
+          "429": {
+            "$ref": "#/components/responses/429"
           },
           "405": {
             "$ref": "#/components/responses/405"
-          },
-          "409": {
-            "$ref": "#/components/responses/409"
           },
           "413": {
             "$ref": "#/components/responses/413"
@@ -68,14 +59,8 @@
           "415": {
             "$ref": "#/components/responses/415"
           },
-          "429": {
-            "$ref": "#/components/responses/429"
-          },
           "500": {
             "$ref": "#/components/responses/500"
-          },
-          "503": {
-            "$ref": "#/components/responses/503"
           }
         },
         "security": [ ]
@@ -109,38 +94,14 @@
               }
             }
           },
-          "400": {
-            "$ref": "#/components/responses/400"
-          },
           "401": {
             "$ref": "#/components/responses/401"
-          },
-          "403": {
-            "$ref": "#/components/responses/403"
-          },
-          "404": {
-            "$ref": "#/components/responses/404"
           },
           "405": {
             "$ref": "#/components/responses/405"
           },
-          "409": {
-            "$ref": "#/components/responses/409"
-          },
-          "413": {
-            "$ref": "#/components/responses/413"
-          },
-          "415": {
-            "$ref": "#/components/responses/415"
-          },
-          "429": {
-            "$ref": "#/components/responses/429"
-          },
           "500": {
             "$ref": "#/components/responses/500"
-          },
-          "503": {
-            "$ref": "#/components/responses/503"
           }
         },
         "security": [ ]
@@ -167,38 +128,14 @@
           "204": {
             "description": "No Content"
           },
-          "400": {
-            "$ref": "#/components/responses/400"
-          },
           "401": {
             "$ref": "#/components/responses/401"
-          },
-          "403": {
-            "$ref": "#/components/responses/403"
-          },
-          "404": {
-            "$ref": "#/components/responses/404"
           },
           "405": {
             "$ref": "#/components/responses/405"
           },
-          "409": {
-            "$ref": "#/components/responses/409"
-          },
-          "413": {
-            "$ref": "#/components/responses/413"
-          },
-          "415": {
-            "$ref": "#/components/responses/415"
-          },
-          "429": {
-            "$ref": "#/components/responses/429"
-          },
           "500": {
             "$ref": "#/components/responses/500"
-          },
-          "503": {
-            "$ref": "#/components/responses/503"
           }
         },
         "security": [ ]
@@ -232,38 +169,17 @@
               }
             }
           },
-          "400": {
-            "$ref": "#/components/responses/400"
-          },
           "401": {
             "$ref": "#/components/responses/401"
           },
           "403": {
             "$ref": "#/components/responses/403"
           },
-          "404": {
-            "$ref": "#/components/responses/404"
-          },
           "405": {
             "$ref": "#/components/responses/405"
           },
-          "409": {
-            "$ref": "#/components/responses/409"
-          },
-          "413": {
-            "$ref": "#/components/responses/413"
-          },
-          "415": {
-            "$ref": "#/components/responses/415"
-          },
-          "429": {
-            "$ref": "#/components/responses/429"
-          },
           "500": {
             "$ref": "#/components/responses/500"
-          },
-          "503": {
-            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -320,14 +236,8 @@
           "403": {
             "$ref": "#/components/responses/403"
           },
-          "404": {
-            "$ref": "#/components/responses/404"
-          },
           "405": {
             "$ref": "#/components/responses/405"
-          },
-          "409": {
-            "$ref": "#/components/responses/409"
           },
           "413": {
             "$ref": "#/components/responses/413"
@@ -335,14 +245,8 @@
           "415": {
             "$ref": "#/components/responses/415"
           },
-          "429": {
-            "$ref": "#/components/responses/429"
-          },
           "500": {
             "$ref": "#/components/responses/500"
-          },
-          "503": {
-            "$ref": "#/components/responses/503"
           }
         },
         "security": [
@@ -382,6 +286,12 @@
                 "example": "Healthy"
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
           }
         },
         "security": [ ]
@@ -428,6 +338,12 @@
                 "example": "Unhealthy"
               }
             }
+          },
+          "405": {
+            "$ref": "#/components/responses/405"
+          },
+          "500": {
+            "$ref": "#/components/responses/500"
           }
         },
         "security": [ ]

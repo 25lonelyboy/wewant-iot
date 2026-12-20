@@ -19,7 +19,8 @@ internal static class LogoutEndpoint
             .AllowAnonymous()
             .AllowDuringPasswordChange()
             .WithTags("auth")
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 
     private static async Task<IResult> LogoutAsync(

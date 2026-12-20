@@ -18,7 +18,8 @@ internal static class RefreshEndpoint
         group.MapPost("/refresh", RefreshAsync)
             .AllowAnonymous()
             .WithTags("auth")
-            .Produces<SessionGrant>(StatusCodes.Status200OK);
+            .Produces<SessionGrant>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status401Unauthorized);
     }
 
     private static async Task<IResult> RefreshAsync(

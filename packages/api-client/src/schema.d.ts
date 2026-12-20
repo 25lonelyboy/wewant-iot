@@ -352,16 +352,11 @@ export interface operations {
                 };
             };
             400: components["responses"]["400"];
-            401: components["responses"]["401"];
-            403: components["responses"]["403"];
-            404: components["responses"]["404"];
             405: components["responses"]["405"];
-            409: components["responses"]["409"];
             413: components["responses"]["413"];
             415: components["responses"]["415"];
             429: components["responses"]["429"];
             500: components["responses"]["500"];
-            503: components["responses"]["503"];
         };
     };
     postApiV1AuthRefresh: {
@@ -385,17 +380,9 @@ export interface operations {
                     "application/json": components["schemas"]["SessionGrant"];
                 };
             };
-            400: components["responses"]["400"];
             401: components["responses"]["401"];
-            403: components["responses"]["403"];
-            404: components["responses"]["404"];
             405: components["responses"]["405"];
-            409: components["responses"]["409"];
-            413: components["responses"]["413"];
-            415: components["responses"]["415"];
-            429: components["responses"]["429"];
             500: components["responses"]["500"];
-            503: components["responses"]["503"];
         };
     };
     postApiV1AuthLogout: {
@@ -417,17 +404,9 @@ export interface operations {
                 };
                 content?: never;
             };
-            400: components["responses"]["400"];
             401: components["responses"]["401"];
-            403: components["responses"]["403"];
-            404: components["responses"]["404"];
             405: components["responses"]["405"];
-            409: components["responses"]["409"];
-            413: components["responses"]["413"];
-            415: components["responses"]["415"];
-            429: components["responses"]["429"];
             500: components["responses"]["500"];
-            503: components["responses"]["503"];
         };
     };
     getApiV1AuthMe: {
@@ -451,17 +430,10 @@ export interface operations {
                     "application/json": components["schemas"]["CurrentAccount"];
                 };
             };
-            400: components["responses"]["400"];
             401: components["responses"]["401"];
             403: components["responses"]["403"];
-            404: components["responses"]["404"];
             405: components["responses"]["405"];
-            409: components["responses"]["409"];
-            413: components["responses"]["413"];
-            415: components["responses"]["415"];
-            429: components["responses"]["429"];
             500: components["responses"]["500"];
-            503: components["responses"]["503"];
         };
     };
     postApiV1AuthPasswordChanges: {
@@ -492,14 +464,10 @@ export interface operations {
             400: components["responses"]["400"];
             401: components["responses"]["401"];
             403: components["responses"]["403"];
-            404: components["responses"]["404"];
             405: components["responses"]["405"];
-            409: components["responses"]["409"];
             413: components["responses"]["413"];
             415: components["responses"]["415"];
-            429: components["responses"]["429"];
             500: components["responses"]["500"];
-            503: components["responses"]["503"];
         };
     };
     getHealthLive: {
@@ -524,6 +492,8 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
         };
     };
     getHealthReady: {
@@ -548,6 +518,8 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            405: components["responses"]["405"];
+            500: components["responses"]["500"];
             /** @description The probe reports unhealthy. */
             503: {
                 headers: {

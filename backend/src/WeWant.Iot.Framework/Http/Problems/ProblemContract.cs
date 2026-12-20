@@ -135,6 +135,9 @@ internal static class ProblemContract
             .Where(declaration => declaration.ErrorType is null)
             .ToDictionary(declaration => declaration.StatusCode);
 
+    private static readonly IReadOnlySet<int> DeclaredStatusCodes =
+        Declarations.Select(declaration => declaration.StatusCode).ToHashSet();
+
     /// <summary>
     /// ProblemDetails wire 的必需成员：状态与 title 之外，所有平台 Problem 都带稳定 code 与 traceId。
     /// </summary>
@@ -171,6 +174,9 @@ internal static class ProblemContract
 
     internal static bool TryForProtocolFailure(int statusCode, out ProblemDeclaration declaration) =>
         ProtocolByStatus.TryGetValue(statusCode, out declaration!);
+
+    internal static bool IsDeclaredStatus(int statusCode) =>
+        DeclaredStatusCodes.Contains(statusCode);
 
     private static IReadOnlyList<string> BuildExtensionMembers()
     {

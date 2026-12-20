@@ -18,7 +18,9 @@ internal static class LoginEndpoint
         group.MapPost("/login", LoginAsync)
             .AllowAnonymous()
             .WithTags("auth")
-            .Produces<SessionGrant>(StatusCodes.Status200OK);
+            .Produces<SessionGrant>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
     }
 
     private static async Task<IResult> LoginAsync(

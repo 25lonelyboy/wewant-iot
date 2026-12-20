@@ -34,7 +34,9 @@ internal sealed class ContractTestHost : IAsyncDisposable
 
     internal static async Task<ContractTestHost> StartAsync(
         Action<Dictionary<string, string?>>? configure = null,
-        string environmentName = "ContractTest")
+        string environmentName = "ContractTest",
+        Action<WebApplicationBuilder>? configureBuilder = null,
+        Action<WebApplication>? mapEndpoints = null)
     {
         var capture = new LogCapture();
         var settings = DefaultSettings();
@@ -60,11 +62,13 @@ internal sealed class ContractTestHost : IAsyncDisposable
         builder.Logging.AddProvider(new CapturingLoggerProvider(capture));
 
         builder.AddPlatformHttp();
+        configureBuilder?.Invoke(builder);
         builder.Services.AddSingleton<IAccessTokenAuthenticator>(new TestAccessTokenAuthenticator());
 
         var app = builder.Build();
         app.UsePlatformHttp();
         app.MapProbeEndpoints();
+        mapEndpoints?.Invoke(app);
 
         // 仅测试宿主暴露契约文档，供共享 OpenAPI 约定的行为测试读取；生产宿主不发布文档路由。
         app.MapOpenApi().AllowAnonymous();

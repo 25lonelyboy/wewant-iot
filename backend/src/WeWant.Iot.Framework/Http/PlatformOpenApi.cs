@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using WeWant.Iot.Framework.Http.Problems;
@@ -13,7 +14,8 @@ namespace WeWant.Iot.Framework.Http;
 /// <summary>
 /// OpenAPI 共享约定（ADR-0024、ADR-0025、ADR-0028）：文档名、operationId、可选 traceparent 头、健康检查路径、
 /// bearerAuth 安全方案、默认 Bearer 要求与显式匿名，以及 ProblemDetails、分页信封与 201/202/204 组件；
-/// ProblemDetails schema、共享失败响应组件与描述从 <see cref="ProblemContract"/> 闭合声明表派生，端点与模块不重复声明。
+/// ProblemDetails schema、共享失败响应组件与描述从 <see cref="ProblemContract"/> 闭合声明表派生，
+/// 逐操作失败响应按操作结构派生并与端点声明合并，端点不重复声明描述或 schema。
 /// </summary>
 internal static class PlatformOpenApi
 {
@@ -21,6 +23,24 @@ internal static class PlatformOpenApi
     internal const string HealthTag = "health";
     internal const string BearerSchemeName = "bearerAuth";
     internal const string ProblemContentType = "application/problem+json";
+
+    private static readonly int[] AllOperationFailureStatuses =
+    [
+        StatusCodes.Status405MethodNotAllowed,
+        StatusCodes.Status500InternalServerError,
+    ];
+
+    private static readonly int[] AuthenticatedOperationFailureStatuses =
+    [
+        StatusCodes.Status401Unauthorized,
+        StatusCodes.Status403Forbidden,
+    ];
+
+    private static readonly int[] RequestBodyFailureStatuses =
+    [
+        StatusCodes.Status413PayloadTooLarge,
+        StatusCodes.Status415UnsupportedMediaType,
+    ];
 
     internal static void Configure(OpenApiOptions options)
     {
@@ -113,6 +133,10 @@ internal static class PlatformOpenApi
             Security = [],
         };
         ApplyOperationConventions(operation, HttpMethod.Get.Method, path);
+        ApplyFailureResponseReferences(
+            operation,
+            StructuralFailureStatuses(isAnonymous: true, hasRequestBody: false),
+            document);
         document.Paths[path] = new OpenApiPathItem
         {
             Operations = new Dictionary<HttpMethod, OpenApiOperation> { [HttpMethod.Get] = operation },
@@ -146,7 +170,7 @@ internal static class PlatformOpenApi
     /// </summary>
     internal static void ApplyOperationSecurity(OpenApiOperation operation, IList<object> endpointMetadata, OpenApiDocument document)
     {
-        if (endpointMetadata.OfType<IAllowAnonymous>().Any())
+        if (IsAnonymous(endpointMetadata))
         {
             operation.Security = [];
             return;
@@ -162,15 +186,94 @@ internal static class PlatformOpenApi
     }
 
     /// <summary>
-    /// 每个操作引用闭合声明表声明的全部失败状态码组件，端点不重复声明。
+    /// 逐操作失败响应：结构派生 405/500 全挂、401/403 仅非匿名、413/415 仅带请求体，再与端点声明的状态合并去重；
+    /// 每个状态只出现一次且引用共享失败响应组件。
     /// </summary>
-    internal static void ApplySharedFailureResponses(OpenApiOperation operation, OpenApiDocument document)
+    internal static void ApplyFailureResponses(
+        OpenApiOperation operation,
+        IList<object> endpointMetadata,
+        string method,
+        string route,
+        OpenApiDocument document)
+    {
+        var isAnonymous = IsAnonymous(endpointMetadata);
+        var hasRequestBody = endpointMetadata.OfType<IAcceptsMetadata>().Any();
+        var statuses = new SortedSet<int>(StructuralFailureStatuses(isAnonymous, hasRequestBody));
+        foreach (var status in DeclaredProblemStatuses(endpointMetadata, method, route))
+        {
+            statuses.Add(status);
+        }
+
+        ApplyFailureResponseReferences(operation, statuses, document);
+    }
+
+    private static bool IsAnonymous(IList<object> endpointMetadata) =>
+        endpointMetadata.OfType<IAllowAnonymous>().Any();
+
+    private static IEnumerable<int> StructuralFailureStatuses(bool isAnonymous, bool hasRequestBody)
+    {
+        foreach (var status in AllOperationFailureStatuses)
+        {
+            yield return status;
+        }
+
+        if (!isAnonymous)
+        {
+            foreach (var status in AuthenticatedOperationFailureStatuses)
+            {
+                yield return status;
+            }
+        }
+
+        if (hasRequestBody)
+        {
+            foreach (var status in RequestBodyFailureStatuses)
+            {
+                yield return status;
+            }
+        }
+    }
+
+    private static IEnumerable<int> DeclaredProblemStatuses(
+        IList<object> endpointMetadata,
+        string method,
+        string route)
+    {
+        foreach (var metadata in endpointMetadata.OfType<IProducesResponseTypeMetadata>())
+        {
+            if (!metadata.ContentTypes.Any(
+                contentType => string.Equals(contentType, ProblemContentType, StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
+            var statusCode = metadata.StatusCode;
+            if (!ProblemContract.IsDeclaredStatus(statusCode))
+            {
+                throw new InvalidOperationException(
+                    $"端点 {method} /{route.TrimStart('/')} 声明的 Problem 失败状态 {statusCode} 未登记在 Problem 闭合声明表中，无法生成 OpenAPI 文档。");
+            }
+
+            yield return statusCode;
+        }
+    }
+
+    private static void ApplyFailureResponseReferences(
+        OpenApiOperation operation,
+        IEnumerable<int> statuses,
+        OpenApiDocument document)
     {
         operation.Responses ??= new OpenApiResponses();
-        foreach (var declaration in ProblemContract.Declarations)
+        foreach (var status in statuses)
         {
-            var status = StatusKey(declaration);
-            operation.Responses.TryAdd(status, new OpenApiResponseReference(status, document));
+            if (!ProblemContract.IsDeclaredStatus(status))
+            {
+                throw new InvalidOperationException(
+                    $"失败状态 {status} 未登记在 Problem 闭合声明表中，无法生成 OpenAPI 文档。");
+            }
+
+            var key = StatusKey(status);
+            operation.Responses[key] = new OpenApiResponseReference(key, document);
         }
     }
 
@@ -186,7 +289,7 @@ internal static class PlatformOpenApi
         components.Responses ??= new Dictionary<string, IOpenApiResponse>();
         components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
 
-        components.Schemas.TryAdd("ProblemDetails", ProblemDetailsSchema());
+        components.Schemas["ProblemDetails"] = ProblemDetailsSchema();
         components.SecuritySchemes.TryAdd(BearerSchemeName, new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.Http,
@@ -213,7 +316,7 @@ internal static class PlatformOpenApi
                 };
             }
 
-            components.Responses.TryAdd(status, response);
+            components.Responses[status] = response;
         }
 
         components.Schemas.TryAdd("Page", PageSchema());
@@ -228,8 +331,8 @@ internal static class PlatformOpenApi
         });
     }
 
-    private static string StatusKey(ProblemDeclaration declaration) =>
-        declaration.StatusCode.ToString(CultureInfo.InvariantCulture);
+    private static string StatusKey(int statusCode) =>
+        statusCode.ToString(CultureInfo.InvariantCulture);
 
     private static OpenApiResponse TextResponse(string example, string description) => new()
     {
