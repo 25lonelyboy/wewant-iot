@@ -12,7 +12,7 @@ using WeWant.Iot.Framework.Http;
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// 框架自产失败的统一 Problem 形状与状态：路由级 404/405/415 在认证之前写出且匿名与带令牌一致，
+/// 框架自产失败的统一 Problem 形状与状态：路由级 404/405/415 在认证之前写出且匿名与非匿名端点一致，
 /// 405 保留 Allow 头，失败响应不含堆栈、内部异常消息或敏感字段。
 /// </summary>
 public sealed class FrameworkFailureTests
@@ -20,28 +20,19 @@ public sealed class FrameworkFailureTests
     private static readonly string[] ProblemMembers = ["code", "detail", "status", "title", "traceId", "type"];
 
     [Fact]
-    public async Task UnmatchedRouteReturns404ProblemForAnonymousAndTokenRequests()
+    public async Task UnmatchedRouteReturns404Problem()
     {
         await using var host = await ContractTestHost.StartAsync();
 
-        foreach (var token in new[] { null, TestAccessTokenAuthenticator.ValidToken })
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/no-such-route");
-            if (token is not null)
-            {
-                request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
-            }
+        using var response = await host.Client.GetAsync("/api/v1/no-such-route");
 
-            using var response = await host.Client.SendAsync(request);
-
-            await AssertProblemAsync(
-                response,
-                HttpStatusCode.NotFound,
-                "platform.request-rejected",
-                "Not Found",
-                "No route matches the request path.");
-            Assert.False(response.Content.Headers.Allow.Any());
-        }
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "platform.request-rejected",
+            "Not Found",
+            "No route matches the request path.");
+        Assert.False(response.Content.Headers.Allow.Any());
     }
 
     [Fact]
@@ -63,27 +54,18 @@ public sealed class FrameworkFailureTests
     }
 
     [Fact]
-    public async Task RouteConstraintMismatchReturns404ProblemForAnonymousAndTokenRequests()
+    public async Task RouteConstraintMismatchReturns404Problem()
     {
         await using var host = await ContractTestHost.StartAsync();
 
-        foreach (var token in new[] { null, TestAccessTokenAuthenticator.ValidToken })
-        {
-            var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/probes/not-a-guid");
-            if (token is not null)
-            {
-                request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
-            }
+        using var response = await host.Client.GetAsync("/api/v1/probes/not-a-guid");
 
-            using var response = await host.Client.SendAsync(request);
-
-            await AssertProblemAsync(
-                response,
-                HttpStatusCode.NotFound,
-                "platform.request-rejected",
-                "Not Found",
-                "No route matches the request path.");
-        }
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.NotFound,
+            "platform.request-rejected",
+            "Not Found",
+            "No route matches the request path.");
     }
 
     [Fact]
@@ -91,24 +73,15 @@ public sealed class FrameworkFailureTests
     {
         await using var host = await ContractTestHost.StartAsync();
 
-        foreach (var token in new[] { null, TestAccessTokenAuthenticator.ValidToken })
-        {
-            var request = new HttpRequestMessage(HttpMethod.Post, ProbeEndpoints.ProtectedRoute);
-            if (token is not null)
-            {
-                request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
-            }
+        using var nonAnonymousResponse = await host.Client.PostAsync(ProbeEndpoints.NonAnonymousRoute, null);
 
-            using var response = await host.Client.SendAsync(request);
-
-            await AssertProblemAsync(
-                response,
-                HttpStatusCode.MethodNotAllowed,
-                "platform.request-rejected",
-                "Method Not Allowed",
-                "The request method is not supported by the route.");
-            Assert.Equal("GET", Assert.Single(response.Content.Headers.Allow));
-        }
+        await AssertProblemAsync(
+            nonAnonymousResponse,
+            HttpStatusCode.MethodNotAllowed,
+            "platform.request-rejected",
+            "Method Not Allowed",
+            "The request method is not supported by the route.");
+        Assert.Equal("GET", Assert.Single(nonAnonymousResponse.Content.Headers.Allow));
 
         using var anonymousResponse = await host.Client.GetAsync(ProbeEndpoints.AckPath(ProbeEndpoints.CreatedProbeId));
 
@@ -126,28 +99,21 @@ public sealed class FrameworkFailureTests
     {
         await using var host = await ContractTestHost.StartAsync();
 
-        foreach (var route in new[] { ProbeEndpoints.Route, ProbeEndpoints.ProtectedPostRoute })
+        foreach (var route in new[] { ProbeEndpoints.Route, ProbeEndpoints.NonAnonymousPostRoute })
         {
-            foreach (var token in new[] { null, TestAccessTokenAuthenticator.ValidToken })
+            var request = new HttpRequestMessage(HttpMethod.Post, route)
             {
-                var request = new HttpRequestMessage(HttpMethod.Post, route)
-                {
-                    Content = new StringContent("not json", Encoding.UTF8, "text/plain"),
-                };
-                if (token is not null)
-                {
-                    request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
-                }
+                Content = new StringContent("not json", Encoding.UTF8, "text/plain"),
+            };
 
-                using var response = await host.Client.SendAsync(request);
+            using var response = await host.Client.SendAsync(request);
 
-                await AssertProblemAsync(
-                    response,
-                    HttpStatusCode.UnsupportedMediaType,
-                    "platform.request-rejected",
-                    "Unsupported Media Type",
-                    "The request media type is not supported by the route.");
-            }
+            await AssertProblemAsync(
+                response,
+                HttpStatusCode.UnsupportedMediaType,
+                "platform.request-rejected",
+                "Unsupported Media Type",
+                "The request media type is not supported by the route.");
         }
     }
 
@@ -160,20 +126,16 @@ public sealed class FrameworkFailureTests
         await using var host = await ContractTestHost.StartAsync(environmentName: environmentName);
         var requests = new[]
         {
-            (ProbeEndpoints.Route, (string?)null),
-            (ProbeEndpoints.ProtectedPostRoute, TestAccessTokenAuthenticator.ValidToken),
+            ProbeEndpoints.Route,
+            ProbeEndpoints.NonAnonymousPostRoute,
         };
 
-        foreach (var (path, token) in requests)
+        foreach (var path in requests)
         {
             var request = new HttpRequestMessage(HttpMethod.Post, path)
             {
                 Content = new StringContent($$"""{"name":"{{marker}}" """, Encoding.UTF8, "application/json"),
             };
-            if (token is not null)
-            {
-                request.Headers.TryAddWithoutValidation("Authorization", $"Bearer {token}");
-            }
 
             using var response = await host.Client.SendAsync(request);
             var root = await AssertProblemAsync(
@@ -267,7 +229,6 @@ public sealed class FrameworkFailureTests
         });
         builder.Logging.ClearProviders();
         builder.AddPlatformHttp();
-        builder.Services.AddSingleton<IAccessTokenAuthenticator>(new TestAccessTokenAuthenticator());
         var app = builder.Build();
         app.UsePlatformHttp();
         app.MapProbeEndpoints();

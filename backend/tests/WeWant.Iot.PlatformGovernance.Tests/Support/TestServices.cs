@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -13,6 +14,7 @@ internal static class TestServices
     {
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddRouting();
         services.AddSingleton(configuration);
         services.AddSingleton(timeProvider);
         services.AddSingleton(TestConfiguration.CreatePlatformOptions());

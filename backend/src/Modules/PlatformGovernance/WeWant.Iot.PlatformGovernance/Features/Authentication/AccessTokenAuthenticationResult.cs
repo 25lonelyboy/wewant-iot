@@ -1,9 +1,9 @@
-namespace WeWant.Iot.Framework.Http;
+namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 
 /// <summary>
 /// access 令牌认证结果：成功携带主体声明，失败不携带任何令牌细节。
 /// </summary>
-public sealed class AccessTokenAuthenticationResult
+internal sealed class AccessTokenAuthenticationResult
 {
     private AccessTokenAuthenticationResult(AccessTokenPrincipal? principal)
     {

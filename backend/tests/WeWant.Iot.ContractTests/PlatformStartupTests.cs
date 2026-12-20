@@ -64,4 +64,14 @@ public sealed class PlatformStartupTests
         Assert.Equal(ContractTestHost.TenantId, scope["tenantId"]?.ToString());
         Assert.Equal(ContractTestHost.FactoryId, scope["factoryId"]?.ToString());
     }
+
+    [Fact]
+    public async Task FrameworkWithoutBusinessModulesDoesNotImposeAuthorizationPolicy()
+    {
+        await using var host = await ContractTestHost.StartAsync();
+
+        using var response = await host.Client.GetAsync(ProbeEndpoints.NonAnonymousRoute);
+
+        Assert.Equal(System.Net.HttpStatusCode.OK, response.StatusCode);
+    }
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -130,6 +131,7 @@ internal sealed class AuthenticationTestContext
         var configuration = TestConfiguration.Create(this.connectionString);
         var services = new ServiceCollection();
         services.AddLogging();
+        services.AddRouting();
         services.AddSingleton(configuration);
         services.AddSingleton<TimeProvider>(this.Clock);
         services.AddSingleton(TestConfiguration.CreatePlatformOptions());

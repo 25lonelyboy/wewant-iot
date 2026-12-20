@@ -61,9 +61,10 @@ public sealed class OpenApiContractTests
         Assert.Equal("http", scheme.GetProperty("type").GetString());
         Assert.Equal("bearer", scheme.GetProperty("scheme").GetString());
         Assert.Equal("JWT", scheme.GetProperty("bearerFormat").GetString());
+        Assert.Equal("Access token sent as Authorization: Bearer <token>.", scheme.GetProperty("description").GetString());
 
         var protectedOperation = root.GetProperty("paths")
-            .GetProperty(ProbeEndpoints.ProtectedRoute)
+            .GetProperty(ProbeEndpoints.NonAnonymousRoute)
             .GetProperty("get");
         Assert.Contains(
             protectedOperation.GetProperty("security").EnumerateArray(),
@@ -126,8 +127,8 @@ public sealed class OpenApiContractTests
         using var document = JsonDocument.Parse(await host.Client.GetStringAsync("/openapi/v1.json"));
         var paths = document.RootElement.GetProperty("paths");
 
-        AssertFailureStatuses(paths, ProbeEndpoints.ProtectedRoute, "get", ["401", "403", "405", "500"]);
-        AssertFailureStatuses(paths, ProbeEndpoints.ProtectedPostRoute, "post", ["401", "403", "405", "413", "415", "500"]);
+        AssertFailureStatuses(paths, ProbeEndpoints.NonAnonymousRoute, "get", ["401", "403", "405", "500"]);
+        AssertFailureStatuses(paths, ProbeEndpoints.NonAnonymousPostRoute, "post", ["401", "403", "405", "413", "415", "500"]);
         AssertFailureStatuses(paths, ProbeEndpoints.AnonymousRoute, "get", ["405", "500"]);
         AssertFailureStatuses(paths, ProbeEndpoints.Route, "post", ["405", "413", "415", "500"]);
     }
@@ -155,7 +156,8 @@ public sealed class OpenApiContractTests
         var descriptions = new Dictionary<string, string>
         {
             ["401"] = "Unauthorized: the caller could not be authenticated.",
-            ["403"] = "Forbidden: the caller is authenticated but not allowed to perform the operation.",
+            ["403"] = "Forbidden: the caller is authenticated but not allowed to perform the operation. "
+                + "Forbidden: the account must change its password before accessing this resource.",
             ["409"] = "Conflict: the request conflicts with the current state of the resource.",
             ["429"] = "Too Many Requests: the caller exceeded the rate limit; Retry-After says when to retry.",
             ["500"] = "Internal Server Error: an unexpected failure occurred; internals are never exposed.",

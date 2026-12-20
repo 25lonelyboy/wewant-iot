@@ -1,8 +1,11 @@
+using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
 using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
+using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Passwords;
 using WeWant.Iot.PlatformGovernance.Features.Authentication;
+using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Support;
 
@@ -88,3 +91,63 @@ internal sealed record IssuedRequest(
     Guid SessionId,
     bool PasswordChangeRequired,
     DateTimeOffset IssuedAt);
+
+internal sealed class FakeAccessTokenAuthenticator : IAccessTokenAuthenticator
+{
+    internal const string ValidToken = "pipeline-test-access-token";
+    internal const string ForeignTenantToken = "pipeline-test-foreign-tenant-token";
+    internal const string PasswordChangeRequiredToken = "pipeline-test-password-change-required-token";
+
+    internal static readonly AccessTokenPrincipal Principal = new(
+        Guid.Parse("11111111-1111-7111-8111-111111111111"),
+        Guid.Parse(TestConfiguration.TenantId),
+        Guid.Parse("22222222-2222-7222-8222-222222222222"),
+        PasswordChangeRequired: false);
+
+    private static readonly AccessTokenPrincipal ForeignTenantPrincipal = new(
+        Principal.AccountId,
+        Guid.Parse("33333333-3333-7333-8333-333333333333"),
+        Principal.SessionId,
+        PasswordChangeRequired: false);
+
+    private static readonly AccessTokenPrincipal PasswordChangeRequiredPrincipal = new(
+        Principal.AccountId,
+        Principal.TenantId,
+        Principal.SessionId,
+        PasswordChangeRequired: true);
+
+    public ValueTask<AccessTokenAuthenticationResult> AuthenticateAsync(
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        if (string.Equals(accessToken, ValidToken, StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult(AccessTokenAuthenticationResult.Success(Principal));
+        }
+
+        if (string.Equals(accessToken, ForeignTenantToken, StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult(AccessTokenAuthenticationResult.Success(ForeignTenantPrincipal));
+        }
+
+        if (string.Equals(accessToken, PasswordChangeRequiredToken, StringComparison.Ordinal))
+        {
+            return ValueTask.FromResult(AccessTokenAuthenticationResult.Success(PasswordChangeRequiredPrincipal));
+        }
+
+        return ValueTask.FromResult(AccessTokenAuthenticationResult.Failed());
+    }
+}
+
+internal sealed class FakeCurrentAccountUseCase : ICurrentAccountUseCase
+{
+    public Task<Result<CurrentAccountResult>> ExecuteAsync(
+        CurrentAccountQuery query,
+        CancellationToken cancellationToken) =>
+        Task.FromResult(Result.Ok(new CurrentAccountResult(
+            query.AccountId,
+            "alice",
+            "Alice",
+            AccountStatus.Active,
+            query.PasswordChangeRequiredFromToken)));
+}

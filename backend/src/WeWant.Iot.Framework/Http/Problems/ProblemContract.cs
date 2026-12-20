@@ -23,7 +23,8 @@ internal static class ProblemContract
 
     /// <summary>
     /// 闭合声明表：每行一个 HTTP 失败状态及其平台级规范码，按状态升序排列，同一状态先错误语义行后协议级失败行；
-    /// 行序即共享失败响应组件的声明顺序，同一状态多行时组件描述按行序连接。
+    /// 同一 <see cref="ErrorType"/> 可有多行共用状态与 title 的平台码声明，映射取首行；行序即共享失败响应组件的声明顺序，
+    /// 同一状态多行时组件描述按行序连接。
     /// </summary>
     internal static readonly IReadOnlyList<ProblemDeclaration> Declarations = Array.AsReadOnly(new ProblemDeclaration[]
     {
@@ -52,9 +53,16 @@ internal static class ProblemContract
         new(
             ErrorType.Forbidden,
             StatusCodes.Status403Forbidden,
-            PlatformProblemCodes.PasswordChangeRequired,
+            PlatformProblemCodes.Forbidden,
             "Forbidden",
             "Forbidden: the caller is authenticated but not allowed to perform the operation.",
+            HasErrors: false),
+        new(
+            ErrorType.Forbidden,
+            StatusCodes.Status403Forbidden,
+            PlatformProblemCodes.PasswordChangeRequired,
+            "Forbidden",
+            "Forbidden: the account must change its password before accessing this resource.",
             HasErrors: false),
         new(
             ErrorType.NotFound,
@@ -125,10 +133,7 @@ internal static class ProblemContract
             HasErrors: false),
     });
 
-    private static readonly IReadOnlyDictionary<ErrorType, ProblemDeclaration> ByErrorType =
-        Declarations
-            .Where(declaration => declaration.ErrorType is not null)
-            .ToDictionary(declaration => declaration.ErrorType!.Value);
+    private static readonly IReadOnlyDictionary<ErrorType, ProblemDeclaration> ByErrorType = BuildErrorTypeMap();
 
     private static readonly IReadOnlyDictionary<int, ProblemDeclaration> ProtocolByStatus =
         Declarations
@@ -177,6 +182,33 @@ internal static class ProblemContract
 
     internal static bool IsDeclaredStatus(int statusCode) =>
         DeclaredStatusCodes.Contains(statusCode);
+
+    private static IReadOnlyDictionary<ErrorType, ProblemDeclaration> BuildErrorTypeMap()
+    {
+        var map = new Dictionary<ErrorType, ProblemDeclaration>();
+        foreach (var declaration in Declarations)
+        {
+            if (declaration.ErrorType is not { } errorType)
+            {
+                continue;
+            }
+
+            if (map.TryGetValue(errorType, out var existing))
+            {
+                if (existing.StatusCode != declaration.StatusCode || existing.Title != declaration.Title)
+                {
+                    throw new InvalidOperationException(
+                        $"错误语义类别 {errorType} 在 Problem 闭合声明表中的状态或 title 不一致。");
+                }
+
+                continue;
+            }
+
+            map.Add(errorType, declaration);
+        }
+
+        return map;
+    }
 
     private static IReadOnlyList<string> BuildExtensionMembers()
     {

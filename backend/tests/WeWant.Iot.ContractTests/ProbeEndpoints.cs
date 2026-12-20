@@ -8,7 +8,7 @@ namespace WeWant.Iot.ContractTests;
 
 /// <summary>
 /// 仅测试端点：用假资源把成功形状与各类失败形状打到 HTTP 边界，不含任何业务语义；
-/// 普通探针显式匿名，另设默认受保护端点验证认证默认策略。
+/// 普通探针显式匿名，另设非匿名元数据探针验证 OpenAPI 安全方案与失败状态派生。
 /// </summary>
 internal static class ProbeEndpoints
 {
@@ -20,12 +20,10 @@ internal static class ProbeEndpoints
     internal const string ThrottledRoute = Route + "/throttled";
     internal const string RejectedBodyRouteTemplate = Route + "/rejected/{status:int}";
     internal const string AckRouteTemplate = Route + "/{id:guid}/ack";
-    internal const string ProtectedRoute = Route + "/protected";
-    internal const string ProtectedPostRoute = Route + "/protected-post";
+    internal const string NonAnonymousRoute = Route + "/non-anonymous";
+    internal const string NonAnonymousPostRoute = Route + "/non-anonymous-post";
     internal const string DeclaredFailureRoute = Route + "/declared-failures";
     internal const string DeclaredAnonymousRoute = Route + "/declared-anonymous";
-    internal const string PasswordChangeAllowedRoute = Route + "/password-change-allowed";
-    internal const string DefaultPolicyRoute = Route + "/default-policy";
     internal const string AnonymousRoute = Route + "/anonymous";
 
     internal static string AckPath(Guid id) => $"{Route}/{id}/ack";
@@ -74,8 +72,8 @@ internal static class ProbeEndpoints
                 "device_assets.probe_throttled",
                 "Probe requests are throttled.")).ToResponse(http);
         }).AllowAnonymous();
-        app.MapGet(ProtectedRoute, () => Results.Ok(new ProtectedProbe("protected")));
-        app.MapPost(ProtectedPostRoute, (ProbeRequest request) => Results.Ok(new ProtectedProbe(request.Name)));
+        app.MapGet(NonAnonymousRoute, () => Results.Ok(new ProtectedProbe("non-anonymous")));
+        app.MapPost(NonAnonymousPostRoute, (ProbeRequest request) => Results.Ok(new ProtectedProbe(request.Name)));
         app.MapPost(DeclaredFailureRoute, (ProbeRequest request) => Results.Ok(new ProtectedProbe(request.Name)))
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
@@ -83,10 +81,6 @@ internal static class ProbeEndpoints
         app.MapGet(DeclaredAnonymousRoute, () => Results.Ok(new ProtectedProbe("declared-anonymous")))
             .AllowAnonymous()
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
-        app.MapGet(PasswordChangeAllowedRoute, () => Results.Ok(new ProtectedProbe("password-change-allowed")))
-            .AllowDuringPasswordChange();
-        app.MapGet(DefaultPolicyRoute, () => Results.Ok(new ProtectedProbe("default-policy")))
-            .RequireAuthorization();
         app.MapGet(AnonymousRoute, () => Results.Ok(new ProtectedProbe("anonymous"))).AllowAnonymous();
         return app;
     }

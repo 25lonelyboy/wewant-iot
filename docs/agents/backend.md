@@ -125,6 +125,7 @@
 | `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、密码错误或账号停用 | 401 |
 | `platform.too-many-attempts` | 登录尝试超过频率限制，带 `Retry-After` 指示等待时长 | 429 |
 | `platform.validation-failed` | 请求字段校验失败，带字段级 `errors` | 400 |
+| `platform.forbidden` | 授权拒绝兜底，与 `platform.password-change-required` 分开 | 403 |
 | `platform.password-change-required` | 强制改密态访问受限端点 | 403 |
 | `platform.current-password-incorrect` | 改密时当前密码不正确 | 400 |
 | `platform.password-too-short` | 新密码短于 15 个 Unicode 码点 | 400 |

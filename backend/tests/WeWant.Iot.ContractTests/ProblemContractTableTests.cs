@@ -4,8 +4,8 @@ using WeWant.Iot.Kernel.Results;
 namespace WeWant.Iot.ContractTests;
 
 /// <summary>
-/// Problem 闭合声明表守卫：每个 ErrorType 有且仅有一行，每个协议级失败状态有且仅有协议行，
-/// 平台规范码对应的状态集合与固定清单一致；期望值是固定清单，不从生产实现反推。
+/// Problem 闭合声明表守卫：每个 ErrorType 映射固定状态与 title，同一 ErrorType 的平台码行共用状态与 title，
+/// 每个平台码有且仅有一行声明，协议级失败行只描述框架自产失败；期望值为固定清单，不从生产实现反推。
 /// </summary>
 public sealed class ProblemContractTableTests
 {
@@ -19,6 +19,19 @@ public sealed class ProblemContractTableTests
         (ErrorType.TooManyRequests, 429, "Too Many Requests"),
         (ErrorType.Unexpected, 500, "Internal Server Error"),
         (ErrorType.Unavailable, 503, "Service Unavailable"),
+    ];
+
+    private static readonly (ErrorType Type, int StatusCode, string? Code, string Title)[] ExpectedErrorRows =
+    [
+        (ErrorType.Validation, 400, "platform.validation-failed", "Bad Request"),
+        (ErrorType.Unauthorized, 401, "platform.unauthenticated", "Unauthorized"),
+        (ErrorType.Forbidden, 403, "platform.forbidden", "Forbidden"),
+        (ErrorType.Forbidden, 403, "platform.password-change-required", "Forbidden"),
+        (ErrorType.NotFound, 404, null, "Not Found"),
+        (ErrorType.Conflict, 409, null, "Conflict"),
+        (ErrorType.TooManyRequests, 429, "platform.too-many-attempts", "Too Many Requests"),
+        (ErrorType.Unexpected, 500, "platform.unexpected", "Internal Server Error"),
+        (ErrorType.Unavailable, 503, null, "Service Unavailable"),
     ];
 
     private static readonly (int StatusCode, string Code, string Title, bool HasErrors)[] ExpectedProtocolFailures =
@@ -36,25 +49,48 @@ public sealed class ProblemContractTableTests
         ("platform.request-rejected", [404, 405, 413, 415]),
         ("platform.validation-failed", [400]),
         ("platform.unauthenticated", [401]),
+        ("platform.forbidden", [403]),
         ("platform.password-change-required", [403]),
         ("platform.too-many-attempts", [429]),
         ("platform.unexpected", [500]),
     ];
 
     [Fact]
-    public void EveryErrorTypeHasExactlyOneRowWithItsStatusAndTitle()
+    public void EveryErrorTypeMapsToItsFixedStatusAndTitleWithConsistentRows()
     {
         var errorRows = ProblemContract.Declarations
             .Where(declaration => declaration.ErrorType is not null)
             .ToArray();
 
-        Assert.Equal(ExpectedErrorTypes.Length, errorRows.Length);
+        Assert.Equal(ExpectedErrorRows.Length, errorRows.Length);
         foreach (var (type, statusCode, title) in ExpectedErrorTypes)
         {
-            var declaration = Assert.Single(errorRows, row => row.ErrorType == type);
+            var rows = errorRows.Where(row => row.ErrorType == type).ToArray();
+            Assert.NotEmpty(rows);
+            Assert.All(rows, row =>
+            {
+                Assert.Equal(statusCode, row.StatusCode);
+                Assert.Equal(title, row.Title);
+            });
+
+            var mapping = ProblemContract.For(type);
+            Assert.Equal(statusCode, mapping.StatusCode);
+            Assert.Equal(title, mapping.Title);
+        }
+    }
+
+    [Fact]
+    public void EveryErrorRowDeclaresItsFixedStatusTitleAndCode()
+    {
+        var errorRows = ProblemContract.Declarations
+            .Where(declaration => declaration.ErrorType is not null)
+            .ToArray();
+
+        foreach (var (type, statusCode, code, title) in ExpectedErrorRows)
+        {
+            var declaration = Assert.Single(errorRows, row => row.ErrorType == type && row.Code == code);
             Assert.Equal(statusCode, declaration.StatusCode);
             Assert.Equal(title, declaration.Title);
-            Assert.Same(declaration, ProblemContract.For(type));
         }
     }
 
