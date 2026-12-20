@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
 using WeWant.Iot.PlatformGovernance.Features.Authentication;
@@ -10,51 +11,54 @@ using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestConte
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.Logout;
 
-public sealed class LogoutUseCaseTests
+[Collection(AuthenticationDatabaseCollection.Name)]
+public sealed class LogoutUseCaseTests(PostgresDatabaseFixture database) : IAsyncLifetime
 {
-    private readonly AuthenticationTestContext auth = new();
+    private AuthenticationTestContext auth = null!;
 
-    public LogoutUseCaseTests()
+    public async Task InitializeAsync()
     {
-        this.auth.SeedAccount("alice");
+        this.auth = await AuthenticationTestContext.CreateAsync(database.ConnectionString);
+        await this.auth.SeedAccountAsync("alice");
     }
+
+    public Task DisposeAsync() => this.auth.DisposeAsync();
 
     [Fact]
     public async Task LogoutRevokesSessionFamilyAndIsIdempotent()
     {
-        var login = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var login = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
         this.auth.Clock.Advance(TimeSpan.FromMinutes(5));
 
-        var logout = await this.auth.Logout.ExecuteAsync(
-            new LogoutCommand(TenantId, login.Value.RefreshToken),
-            CancellationToken.None);
+        var logout = await this.auth.LogoutAsync(
+            new LogoutCommand(TenantId, login.Value.RefreshToken));
 
         Assert.True(logout.IsSuccess);
-        var session = Assert.Single(this.auth.Sessions.Items);
+        var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(5), session.RevokedAt);
         Assert.Equal("logout", session.RevocationReason);
-        var token = Assert.Single(this.auth.RefreshTokens.Items);
+        var token = Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         Assert.Equal(Now.AddMinutes(5), token.RevokedAt);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventLogout, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
-        Assert.Equal(2, this.auth.UnitOfWork.SaveCount);
+        var events = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
+        Assert.Equal(2, events.Count);
+        AssertEvent(events[^1], AuditCodes.EventLogout, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
 
-        var refreshAfterLogout = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, login.Value.RefreshToken),
-            CancellationToken.None);
+        var refreshAfterLogout = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, login.Value.RefreshToken));
         AssertFailed(refreshAfterLogout, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
 
-        Assert.True((await this.auth.Logout.ExecuteAsync(
-            new LogoutCommand(TenantId, login.Value.RefreshToken),
-            CancellationToken.None)).IsSuccess);
-        Assert.True((await this.auth.Logout.ExecuteAsync(
-            new LogoutCommand(TenantId, "missing-token"),
-            CancellationToken.None)).IsSuccess);
-        Assert.True((await this.auth.Logout.ExecuteAsync(
-            new LogoutCommand(TenantId, null),
-            CancellationToken.None)).IsSuccess);
-        Assert.Equal(2, this.auth.UnitOfWork.SaveCount);
+        Assert.True((await this.auth.LogoutAsync(
+            new LogoutCommand(TenantId, login.Value.RefreshToken))).IsSuccess);
+        Assert.True((await this.auth.LogoutAsync(
+            new LogoutCommand(TenantId, "missing-token"))).IsSuccess);
+        Assert.True((await this.auth.LogoutAsync(
+            new LogoutCommand(TenantId, null))).IsSuccess);
+        Assert.Equal(2, await this.auth.QueryAsync(db => db.SecurityEvents.CountAsync()));
+        var unchangedSession = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
+        var unchangedToken = Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
+        Assert.Equal(Now.AddMinutes(5), unchangedSession.RevokedAt);
+        Assert.Equal(Now.AddMinutes(5), unchangedToken.RevokedAt);
     }
 
     [Fact]

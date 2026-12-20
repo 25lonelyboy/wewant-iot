@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
@@ -12,27 +13,29 @@ using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestConte
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.Refresh;
 
-public sealed class RefreshUseCaseTests
+[Collection(AuthenticationDatabaseCollection.Name)]
+public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsyncLifetime
 {
-    private readonly AuthenticationTestContext auth = new();
+    private AuthenticationTestContext auth = null!;
 
-    public RefreshUseCaseTests()
+    public async Task InitializeAsync()
     {
-        this.auth.SeedAccount("alice");
+        this.auth = await AuthenticationTestContext.CreateAsync(database.ConnectionString);
+        await this.auth.SeedAccountAsync("alice");
     }
+
+    public Task DisposeAsync() => this.auth.DisposeAsync();
 
     [Fact]
     public async Task RefreshRotatesTokenReusesSameSuccessorWithinGraceAndRevokesFamilyOnReplay()
     {
-        var login = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var login = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
         var oldToken = login.Value.RefreshToken;
         this.auth.Clock.Advance(TimeSpan.FromMinutes(1));
 
-        var refreshed = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, oldToken),
-            CancellationToken.None);
+        var refreshed = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, oldToken));
 
         Assert.True(refreshed.IsSuccess);
         var grant = refreshed.Value;
@@ -41,13 +44,17 @@ public sealed class RefreshUseCaseTests
         Assert.Equal(Now.AddMinutes(16), grant.AccessTokenExpiresAt);
         Assert.True(grant.Account.PasswordChangeRequired);
 
-        var session = Assert.Single(this.auth.Sessions.Items);
+        var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1), session.LastRefreshedAt);
         Assert.Equal(Now.AddDays(7), session.AbsoluteExpiresAt);
 
-        Assert.Equal(2, this.auth.RefreshTokens.Items.Count);
-        var old = this.auth.RefreshTokens.Items[0];
-        var rotated = this.auth.RefreshTokens.Items[1];
+        var tokens = await this.auth.QueryAsync(db => db.RefreshTokens
+            .OrderBy(token => token.IssuedAt)
+            .ThenBy(token => token.Id)
+            .ToListAsync());
+        Assert.Equal(2, tokens.Count);
+        var old = tokens[0];
+        var rotated = tokens[1];
         Assert.Equal(Now.AddMinutes(1), old.UsedAt);
         Assert.Equal(rotated.Id, old.SuccessorId);
         Assert.Equal("protected:refresh-token-2", old.GraceTokenCiphertext);
@@ -55,71 +62,68 @@ public sealed class RefreshUseCaseTests
         Assert.Equal(Now.AddMinutes(1), rotated.IssuedAt);
         Assert.Equal(Now.AddHours(8).AddMinutes(1), rotated.ExpiresAt);
         Assert.Equal(RefreshTokenHash.Compute(grant.RefreshToken), rotated.TokenHash);
-        Assert.Equal(2, this.auth.UnitOfWork.SaveCount);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventTokenRotated, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
+        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenRotated, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
 
-        var graceReuse = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, oldToken),
-            CancellationToken.None);
+        var graceReuse = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, oldToken));
 
         Assert.True(graceReuse.IsSuccess);
         Assert.Equal("refresh-token-2", graceReuse.Value.RefreshToken);
         Assert.Equal("access-token-3", graceReuse.Value.AccessToken);
-        Assert.Equal(2, this.auth.RefreshTokens.Items.Count);
-        Assert.Null(session.RevokedAt);
-        Assert.Equal(3, this.auth.UnitOfWork.SaveCount);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventTokenGraceReused, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
+        Assert.Equal(2, await this.auth.QueryAsync(db => db.RefreshTokens.CountAsync()));
+        var sessionAfterGrace = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
+        Assert.Null(sessionAfterGrace.RevokedAt);
+        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenGraceReused, SecurityEventOutcome.Success, AccountId, SecurityEventSource.System, reason: null);
 
         this.auth.Clock.Advance(TimeSpan.FromSeconds(30));
-        var replay = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, oldToken),
-            CancellationToken.None);
+        var replay = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, oldToken));
 
         AssertFailed(replay, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
-        Assert.Equal(Now.AddMinutes(1).AddSeconds(30), session.RevokedAt);
-        Assert.Equal("refresh-replay", session.RevocationReason);
-        Assert.All(this.auth.RefreshTokens.Items, token => Assert.Equal(Now.AddMinutes(1).AddSeconds(30), token.RevokedAt));
-        Assert.Null(old.GraceTokenCiphertext);
-        Assert.Null(old.GraceExpiresAt);
-        Assert.Equal(4, this.auth.UnitOfWork.SaveCount);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventTokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReasons.RefreshReplay);
+        var revokedSession = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
+        Assert.Equal(Now.AddMinutes(1).AddSeconds(30), revokedSession.RevokedAt);
+        Assert.Equal("refresh-replay", revokedSession.RevocationReason);
+        var revokedTokens = await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync());
+        Assert.All(revokedTokens, token => Assert.Equal(Now.AddMinutes(1).AddSeconds(30), token.RevokedAt));
+        var replayedOld = Assert.Single(revokedTokens, token => token.Id == old.Id);
+        Assert.Null(replayedOld.GraceTokenCiphertext);
+        Assert.Null(replayedOld.GraceExpiresAt);
+        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReasons.RefreshReplay);
     }
 
     [Fact]
     public async Task ReplayAfterSuccessorUsedRevokesWholeSessionFamily()
     {
-        var login = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var login = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
         var firstToken = login.Value.RefreshToken;
         this.auth.Clock.Advance(TimeSpan.FromMinutes(1));
-        var firstRotation = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, firstToken),
-            CancellationToken.None);
+        var firstRotation = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, firstToken));
         var secondToken = firstRotation.Value.RefreshToken;
         this.auth.Clock.Advance(TimeSpan.FromSeconds(1));
-        var secondRotation = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, secondToken),
-            CancellationToken.None);
+        var secondRotation = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, secondToken));
         var thirdToken = secondRotation.Value.RefreshToken;
 
-        var replay = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, firstToken),
-            CancellationToken.None);
+        var replay = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, firstToken));
 
         AssertFailed(replay, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
-        var session = Assert.Single(this.auth.Sessions.Items);
+        var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1).AddSeconds(1), session.RevokedAt);
         Assert.Equal("refresh-replay", session.RevocationReason);
-        Assert.Equal(3, this.auth.RefreshTokens.Items.Count);
-        Assert.All(this.auth.RefreshTokens.Items, token => Assert.NotNull(token.RevokedAt));
-        Assert.Null(this.auth.RefreshTokens.Items[0].GraceTokenCiphertext);
-        Assert.Equal(4, this.auth.UnitOfWork.SaveCount);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventTokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReasons.RefreshReplay);
+        var tokens = await this.auth.QueryAsync(db => db.RefreshTokens
+            .OrderBy(token => token.IssuedAt)
+            .ThenBy(token => token.Id)
+            .ToListAsync());
+        Assert.Equal(3, tokens.Count);
+        Assert.All(tokens, token => Assert.NotNull(token.RevokedAt));
+        Assert.Null(tokens[0].GraceTokenCiphertext);
+        AssertEvent(await this.LastEventAsync(), AuditCodes.EventTokenReplayDetected, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.System, SecurityEventReasons.RefreshReplay);
         AssertFailed(
-            await this.auth.Refresh.ExecuteAsync(
-                new RefreshCommand(TenantId, thirdToken),
-                CancellationToken.None),
+            await this.auth.RefreshAsync(
+                new RefreshCommand(TenantId, thirdToken)),
             ErrorType.Unauthorized,
             AuthenticationErrors.Unauthenticated);
     }
@@ -127,73 +131,65 @@ public sealed class RefreshUseCaseTests
     [Fact]
     public async Task RevokedSessionDoesNotUseGraceWindow()
     {
-        var login = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var login = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
         var oldToken = login.Value.RefreshToken;
         this.auth.Clock.Advance(TimeSpan.FromMinutes(1));
-        var rotated = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, oldToken),
-            CancellationToken.None);
-        var logout = await this.auth.Logout.ExecuteAsync(
-            new LogoutCommand(TenantId, rotated.Value.RefreshToken),
-            CancellationToken.None);
+        var rotated = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, oldToken));
+        var logout = await this.auth.LogoutAsync(
+            new LogoutCommand(TenantId, rotated.Value.RefreshToken));
         Assert.True(logout.IsSuccess);
         this.auth.Clock.Advance(TimeSpan.FromSeconds(5));
 
-        var reuse = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, oldToken),
-            CancellationToken.None);
+        var reuse = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, oldToken));
 
         AssertFailed(reuse, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
-        var session = Assert.Single(this.auth.Sessions.Items);
+        var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1), session.RevokedAt);
         Assert.Equal("logout", session.RevocationReason);
-        Assert.DoesNotContain(this.auth.SecurityEvents.Items, item => item.EventType == AuditCodes.EventTokenReplayDetected);
-        Assert.DoesNotContain(this.auth.SecurityEvents.Items, item => item.EventType == AuditCodes.EventTokenGraceReused);
-        Assert.Equal(3, this.auth.UnitOfWork.SaveCount);
+        var events = await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync());
+        Assert.Equal(3, events.Count);
+        Assert.DoesNotContain(events, item => item.EventType == AuditCodes.EventTokenReplayDetected);
+        Assert.DoesNotContain(events, item => item.EventType == AuditCodes.EventTokenGraceReused);
     }
 
     [Fact]
     public async Task RefreshFailsAtIdleExpiryBoundary()
     {
-        var login = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var login = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
         this.auth.Clock.Advance(TimeSpan.FromHours(8));
 
-        var result = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, login.Value.RefreshToken),
-            CancellationToken.None);
+        var result = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, login.Value.RefreshToken));
 
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
-        Assert.Single(this.auth.RefreshTokens.Items);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
+        Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
+        Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync()));
     }
 
     [Fact]
     public async Task RefreshFailsAtAbsoluteExpiryEvenWhenIdleWindowIsFresh()
     {
-        var login = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var login = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
         var current = login.Value.RefreshToken;
 
         for (var index = 0; index < 23; index++)
         {
             this.auth.Clock.Advance(TimeSpan.FromHours(7));
-            var rotated = await this.auth.Refresh.ExecuteAsync(
-                new RefreshCommand(TenantId, current),
-                CancellationToken.None);
+            var rotated = await this.auth.RefreshAsync(
+                new RefreshCommand(TenantId, current));
             Assert.True(rotated.IsSuccess);
             current = rotated.Value.RefreshToken;
         }
 
         this.auth.Clock.Advance(TimeSpan.FromHours(7));
 
-        var expired = await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, current),
-            CancellationToken.None);
+        var expired = await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, current));
 
         AssertFailed(expired, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
     }
@@ -202,21 +198,20 @@ public sealed class RefreshUseCaseTests
     public async Task RefreshRejectsMissingOrUnknownTokens()
     {
         AssertFailed(
-            await this.auth.Refresh.ExecuteAsync(new RefreshCommand(TenantId, null), CancellationToken.None),
+            await this.auth.RefreshAsync(new RefreshCommand(TenantId, null)),
             ErrorType.Unauthorized,
             AuthenticationErrors.Unauthenticated);
         AssertFailed(
-            await this.auth.Refresh.ExecuteAsync(new RefreshCommand(TenantId, "never-issued"), CancellationToken.None),
+            await this.auth.RefreshAsync(new RefreshCommand(TenantId, "never-issued")),
             ErrorType.Unauthorized,
             AuthenticationErrors.Unauthenticated);
         AssertFailed(
-            await this.auth.Refresh.ExecuteAsync(
-                new RefreshCommand(Guid.Parse("00000000-0000-0000-0000-000000000999"), "never-issued"),
-                CancellationToken.None),
+            await this.auth.RefreshAsync(
+                new RefreshCommand(Guid.Parse("00000000-0000-0000-0000-000000000999"), "never-issued")),
             ErrorType.Unauthorized,
             AuthenticationErrors.Unauthenticated);
-        Assert.Empty(this.auth.SecurityEvents.Items);
-        Assert.Equal(0, this.auth.UnitOfWork.SaveCount);
+        Assert.Empty(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync()));
+        Assert.Empty(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
     }
 
     [Fact]
@@ -234,4 +229,7 @@ public sealed class RefreshUseCaseTests
         Assert.DoesNotContain("access-secret-token", result.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(RawToken, result.ToString(), StringComparison.Ordinal);
     }
+
+    private Task<SecurityEvent> LastEventAsync() =>
+        this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).LastAsync());
 }

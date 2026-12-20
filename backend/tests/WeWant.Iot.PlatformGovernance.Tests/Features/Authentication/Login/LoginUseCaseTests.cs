@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Domain.Accounts;
 using WeWant.Iot.PlatformGovernance.Domain.Auditing;
@@ -15,21 +16,24 @@ using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestConte
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.Login;
 
-public sealed class LoginUseCaseTests
+[Collection(AuthenticationDatabaseCollection.Name)]
+public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsyncLifetime
 {
-    private readonly AuthenticationTestContext auth = new();
+    private AuthenticationTestContext auth = null!;
 
-    public LoginUseCaseTests()
+    public async Task InitializeAsync()
     {
-        this.auth.SeedAccount("alice");
+        this.auth = await AuthenticationTestContext.CreateAsync(database.ConnectionString);
+        await this.auth.SeedAccountAsync("alice");
     }
+
+    public Task DisposeAsync() => this.auth.DisposeAsync();
 
     [Fact]
     public async Task LoginIssuesSessionAndStoresOnlyTheRefreshTokenHash()
     {
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "Alice", Password),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "Alice", Password));
 
         Assert.True(result.IsSuccess);
         var grant = result.Value;
@@ -41,7 +45,7 @@ public sealed class LoginUseCaseTests
         Assert.Equal(Now.AddMinutes(15), grant.AccessTokenExpiresAt);
         Assert.Equal("refresh-token-1", grant.RefreshToken);
 
-        var session = Assert.Single(this.auth.Sessions.Items);
+        var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(TenantId, session.TenantId);
         Assert.Equal(AccountId, session.AccountId);
         Assert.Equal(Now, session.CreatedAt);
@@ -49,7 +53,7 @@ public sealed class LoginUseCaseTests
         Assert.Equal(Now.AddDays(7), session.AbsoluteExpiresAt);
         Assert.Null(session.RevokedAt);
 
-        var token = Assert.Single(this.auth.RefreshTokens.Items);
+        var token = Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         Assert.Equal(session.Id, token.SessionId);
         Assert.Equal(Now, token.IssuedAt);
         Assert.Equal(Now.AddHours(8), token.ExpiresAt);
@@ -66,73 +70,64 @@ public sealed class LoginUseCaseTests
         Assert.True(issued.PasswordChangeRequired);
         Assert.Equal(Now, issued.IssuedAt);
 
-        var loginEvent = Assert.Single(this.auth.SecurityEvents.Items);
+        var loginEvent = Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync()));
         AssertEvent(loginEvent, AuditCodes.EventLoginSucceeded, SecurityEventOutcome.Success, AccountId, SecurityEventSource.Local, reason: null);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
     }
 
     [Fact]
     public async Task LoginRejectsUnknownUsernameWithUnifiedErrorDummyHashAndAuditReason()
     {
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "unknown-user", Password),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "unknown-user", Password));
 
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
-        Assert.Empty(this.auth.Sessions.Items);
-        Assert.Empty(this.auth.RefreshTokens.Items);
+        Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
+        Assert.Empty(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         var verification = Assert.Single(this.auth.PasswordHasher.Verifications);
         Assert.Equal(PasswordDummyHash.Encoded, verification.PasswordHash);
-        AssertEvent(Assert.Single(this.auth.SecurityEvents.Items), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReasons.UnknownAccount);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReasons.UnknownAccount);
     }
 
     [Fact]
     public async Task LoginRejectsMalformedUsernameWithUnifiedErrorAndAuditReason()
     {
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "bad name", Password),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "bad name", Password));
 
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
-        Assert.Empty(this.auth.Sessions.Items);
-        Assert.Empty(this.auth.RefreshTokens.Items);
+        Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
+        Assert.Empty(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         Assert.Empty(this.auth.PasswordHasher.Verifications);
-        AssertEvent(Assert.Single(this.auth.SecurityEvents.Items), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReasons.InvalidUsername);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, accountId: null, SecurityEventSource.Local, SecurityEventReasons.InvalidUsername);
     }
 
     [Fact]
     public async Task LoginRejectsWrongPasswordWithUnifiedErrorCountsFailureAndAudits()
     {
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", "wrong-password"),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", "wrong-password"));
 
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
-        Assert.Empty(this.auth.Sessions.Items);
-        var credential = Assert.Single(this.auth.Credentials.Items);
+        Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
+        var credential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
         Assert.Equal(1, credential.FailedAttemptCount);
         Assert.Null(credential.BackoffUntil);
         var verification = Assert.Single(this.auth.PasswordHasher.Verifications);
         Assert.Equal(StoredHash, verification.PasswordHash);
-        AssertEvent(Assert.Single(this.auth.SecurityEvents.Items), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.WrongPassword);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.WrongPassword);
     }
 
     [Fact]
     public async Task LoginRejectsMissingFieldsAsValidationFailure()
     {
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, " ", string.Empty),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, " ", string.Empty));
 
         var error = AssertFailed(result, ErrorType.Validation, AuthenticationErrors.ValidationFailed);
         Assert.NotNull(error.ValidationErrors);
         Assert.Contains("username", error.ValidationErrors.Keys);
         Assert.Contains("password", error.ValidationErrors.Keys);
-        Assert.Empty(this.auth.SecurityEvents.Items);
-        Assert.Equal(0, this.auth.UnitOfWork.SaveCount);
+        Assert.Empty(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync()));
     }
 
     [Fact]
@@ -140,38 +135,38 @@ public sealed class LoginUseCaseTests
     {
         this.auth.PasswordHasher.Result = PasswordVerificationResult.SuccessRehashNeeded;
 
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, this.auth.PasswordHasher.HashCalls);
-        Assert.Equal("rehashed-1", Assert.Single(this.auth.Credentials.Items).PasswordHash);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
+        var credential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
+        Assert.Equal("rehashed-1", credential.PasswordHash);
     }
 
     [Fact]
     public async Task ExpiredGraceMaterialIsClearedOnLaterAuthentication()
     {
-        var login = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var login = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
         this.auth.Clock.Advance(TimeSpan.FromMinutes(1));
-        await this.auth.Refresh.ExecuteAsync(
-            new RefreshCommand(TenantId, login.Value.RefreshToken),
-            CancellationToken.None);
-        var old = this.auth.RefreshTokens.Items[0];
+        await this.auth.RefreshAsync(
+            new RefreshCommand(TenantId, login.Value.RefreshToken));
+        var old = Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens
+            .Where(token => token.UsedAt != null)
+            .ToListAsync()));
         Assert.NotNull(old.GraceTokenCiphertext);
         this.auth.Clock.Advance(TimeSpan.FromSeconds(30));
 
-        var secondLogin = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var secondLogin = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
 
         Assert.True(secondLogin.IsSuccess);
-        Assert.Null(old.GraceTokenCiphertext);
-        Assert.Null(old.GraceExpiresAt);
-        Assert.True(this.auth.RefreshTokens.GraceCleanupCalls > 0);
+        var cleared = Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens
+            .Where(token => token.Id == old.Id)
+            .ToListAsync()));
+        Assert.Null(cleared.GraceTokenCiphertext);
+        Assert.Null(cleared.GraceExpiresAt);
     }
 
     [Fact]
@@ -180,19 +175,19 @@ public sealed class LoginUseCaseTests
         for (var attempt = 1; attempt <= 5; attempt++)
         {
             AssertFailed(
-                await this.auth.Login.ExecuteAsync(
-                    new LoginCommand(TenantId, "alice", "wrong-password"),
-                    CancellationToken.None),
+                await this.auth.LoginAsync(
+                    new LoginCommand(TenantId, "alice", "wrong-password")),
                 ErrorType.Unauthorized,
                 AuthenticationErrors.InvalidCredentials);
         }
 
-        var credential = Assert.Single(this.auth.Credentials.Items);
+        var credential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
         Assert.Equal(5, credential.FailedAttemptCount);
         Assert.Equal(Now.AddSeconds(30), credential.BackoffUntil);
-        Assert.Equal(5, this.auth.UnitOfWork.SaveCount);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventLoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffTriggered);
-        using (var detail = JsonDocument.Parse(this.auth.SecurityEvents.Items[^1].Detail!))
+        var events = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
+        Assert.Equal(6, events.Count);
+        AssertEvent(events[^1], AuditCodes.EventLoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffTriggered);
+        using (var detail = JsonDocument.Parse(events[^1].Detail!))
         {
             Assert.Equal(5, detail.RootElement.GetProperty("failedAttemptCount").GetInt32());
             Assert.Equal(
@@ -201,30 +196,30 @@ public sealed class LoginUseCaseTests
         }
 
         this.auth.Clock.Advance(TimeSpan.FromSeconds(29));
-        var blocked = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var blocked = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
 
         AssertFailed(blocked, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
-        Assert.Equal(5, credential.FailedAttemptCount);
-        Assert.Equal(Now.AddSeconds(30), credential.BackoffUntil);
+        var blockedCredential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
+        Assert.Equal(5, blockedCredential.FailedAttemptCount);
+        Assert.Equal(Now.AddSeconds(30), blockedCredential.BackoffUntil);
         Assert.Equal(6, this.auth.PasswordHasher.Verifications.Count);
         Assert.Equal(PasswordDummyHash.Encoded, this.auth.PasswordHasher.Verifications[^1].PasswordHash);
-        AssertEvent(this.auth.SecurityEvents.Items[^2], AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffActive);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventLoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffActive);
-        Assert.Empty(this.auth.Sessions.Items);
-        Assert.Equal(6, this.auth.UnitOfWork.SaveCount);
+        var blockedEvents = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
+        Assert.Equal(8, blockedEvents.Count);
+        AssertEvent(blockedEvents[^2], AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffActive);
+        AssertEvent(blockedEvents[^1], AuditCodes.EventLoginBackoff, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.BackoffActive);
+        Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
 
         this.auth.Clock.Advance(TimeSpan.FromSeconds(1));
-        var success = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var success = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
 
         Assert.True(success.IsSuccess);
-        Assert.Equal(0, credential.FailedAttemptCount);
-        Assert.Null(credential.BackoffUntil);
-        Assert.Equal(7, this.auth.UnitOfWork.SaveCount);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventLoginSucceeded, SecurityEventOutcome.Success, AccountId, SecurityEventSource.Local, reason: null);
+        var resetCredential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
+        Assert.Equal(0, resetCredential.FailedAttemptCount);
+        Assert.Null(resetCredential.BackoffUntil);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync()), item => item.EventType == AuditCodes.EventLoginSucceeded), AuditCodes.EventLoginSucceeded, SecurityEventOutcome.Success, AccountId, SecurityEventSource.Local, reason: null);
     }
 
     [Fact]
@@ -238,65 +233,68 @@ public sealed class LoginUseCaseTests
             }
 
             AssertFailed(
-                await this.auth.Login.ExecuteAsync(
-                    new LoginCommand(TenantId, "alice", "wrong-password"),
-                    CancellationToken.None),
+                await this.auth.LoginAsync(
+                    new LoginCommand(TenantId, "alice", "wrong-password")),
                 ErrorType.Unauthorized,
                 AuthenticationErrors.InvalidCredentials);
         }
 
-        var credential = Assert.Single(this.auth.Credentials.Items);
-        var account = Assert.Single(this.auth.Accounts.Items);
+        var credential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
+        var account = Assert.Single(await this.auth.QueryAsync(db => db.Accounts.ToListAsync()));
         Assert.Equal(LocalCredential.DisableThreshold, credential.FailedAttemptCount);
         Assert.Equal(Now.AddDays(LocalCredential.DisableThreshold - 1), credential.DisabledAt);
         Assert.Null(credential.BackoffUntil);
         Assert.Equal(AccountStatus.Active, account.Status);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventLocalCredentialDisabled, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.FailedAttemptLimit);
-        var saves = this.auth.UnitOfWork.SaveCount;
+        var events = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
+        AssertEvent(events[^1], AuditCodes.EventLocalCredentialDisabled, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.FailedAttemptLimit);
 
         this.auth.Clock.Advance(TimeSpan.FromDays(1));
-        var blocked = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var blocked = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
 
         AssertFailed(blocked, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
-        Assert.Equal(saves + 1, this.auth.UnitOfWork.SaveCount);
-        AssertEvent(this.auth.SecurityEvents.Items[^1], AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.CredentialDisabled);
+        var afterBlocked = await this.auth.QueryAsync(db => db.SecurityEvents.OrderBy(item => item.Id).ToListAsync());
+        AssertEvent(afterBlocked[^1], AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.CredentialDisabled);
         Assert.Equal(PasswordDummyHash.Encoded, this.auth.PasswordHasher.Verifications[^1].PasswordHash);
-        Assert.Empty(this.auth.Sessions.Items);
+        Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
     }
 
     [Fact]
     public async Task DisabledAccountFailsUniformlyWithDummyHashAndAuditReason()
     {
-        this.auth.Accounts.Items[0].Disable(Now);
+        await this.auth.MutateAsync(async db =>
+        {
+            var account = await db.Accounts.SingleAsync();
+            account.Disable(Now);
+            await db.SaveChangesAsync();
+        });
 
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
 
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
-        Assert.Empty(this.auth.Sessions.Items);
+        Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(PasswordDummyHash.Encoded, Assert.Single(this.auth.PasswordHasher.Verifications).PasswordHash);
-        AssertEvent(Assert.Single(this.auth.SecurityEvents.Items), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.AccountDisabled);
-        Assert.Equal(0, Assert.Single(this.auth.Credentials.Items).FailedAttemptCount);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.AccountDisabled);
+        Assert.Equal(0, Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync())).FailedAttemptCount);
     }
 
     [Fact]
     public async Task AccountWithoutLocalCredentialFailsUniformlyWithDummyHashAndAuditReason()
     {
-        this.auth.Credentials.Items.Clear();
+        await this.auth.MutateAsync(async db =>
+        {
+            db.LocalCredentials.RemoveRange(await db.LocalCredentials.ToListAsync());
+            await db.SaveChangesAsync();
+        });
 
-        var result = await this.auth.Login.ExecuteAsync(
-            new LoginCommand(TenantId, "alice", Password),
-            CancellationToken.None);
+        var result = await this.auth.LoginAsync(
+            new LoginCommand(TenantId, "alice", Password));
 
         AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.InvalidCredentials);
-        Assert.Empty(this.auth.Sessions.Items);
+        Assert.Empty(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(PasswordDummyHash.Encoded, Assert.Single(this.auth.PasswordHasher.Verifications).PasswordHash);
-        AssertEvent(Assert.Single(this.auth.SecurityEvents.Items), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.CredentialMissing);
-        Assert.Equal(1, this.auth.UnitOfWork.SaveCount);
+        AssertEvent(Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync())), AuditCodes.EventLoginFailed, SecurityEventOutcome.Failure, AccountId, SecurityEventSource.Local, SecurityEventReasons.CredentialMissing);
     }
 
     [Fact]
@@ -305,7 +303,7 @@ public sealed class LoginUseCaseTests
         var command = new LoginCommand(TenantId, "alice", Password);
         Assert.DoesNotContain(Password, command.ToString(), StringComparison.Ordinal);
 
-        var result = await this.auth.Login.ExecuteAsync(command, CancellationToken.None);
+        var result = await this.auth.LoginAsync(command);
 
         Assert.True(result.IsSuccess);
         Assert.DoesNotContain(result.Value.AccessToken, result.Value.ToString(), StringComparison.Ordinal);

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
@@ -16,10 +17,7 @@ namespace WeWant.Iot.PlatformGovernance.Features.Authentication.ChangePassword;
 /// 写入脱敏的变更审计与改密安全事件，与业务写入同事务提交。
 /// </summary>
 internal sealed class ChangePasswordUseCase(
-    IAccountRepository accounts,
-    ILocalCredentialRepository credentials,
-    IAuthSessionRepository sessions,
-    IChangeAuditRepository changeAudits,
+    PlatformGovernanceDbContext dbContext,
     IPasswordHasher passwordHasher,
     IIdentityGenerator identity,
     PasswordPolicy passwordPolicy,
@@ -62,19 +60,25 @@ internal sealed class ChangePasswordUseCase(
 
         var tenantId = command.TenantId;
         var now = timeProvider.GetUtcNow();
-        var account = await accounts.FindByIdAsync(tenantId, command.AccountId, cancellationToken);
+        var account = await dbContext.Accounts.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.Id == command.AccountId,
+            cancellationToken);
         if (account is null || account.Status != AccountStatus.Active)
         {
             return Result.Fail<ChangePasswordResult>(AuthenticationErrors.UnauthenticatedError());
         }
 
-        var credential = await credentials.FindByAccountIdAsync(tenantId, command.AccountId, cancellationToken);
+        var credential = await dbContext.LocalCredentials.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.AccountId == command.AccountId,
+            cancellationToken);
         if (credential is null || credential.DisabledAt is not null)
         {
             return Result.Fail<ChangePasswordResult>(AuthenticationErrors.UnauthenticatedError());
         }
 
-        var session = await sessions.FindByIdAsync(tenantId, command.SessionId, cancellationToken);
+        var session = await dbContext.AuthSessions.SingleOrDefaultAsync(
+            item => item.TenantId == tenantId && item.Id == command.SessionId,
+            cancellationToken);
         if (session is null
             || session.AccountId != command.AccountId
             || !session.CanRefreshAt(now, policy.RefreshTokenIdleLifetime))
@@ -105,7 +109,10 @@ internal sealed class ChangePasswordUseCase(
         var previousMustChangePassword = credential.MustChangePassword;
         credential.ChangePassword(newPasswordHash, now);
 
-        var accountSessions = await sessions.ListByAccountIdAsync(tenantId, command.AccountId, cancellationToken);
+        var accountSessions = await dbContext.AuthSessions
+            .Where(item => item.TenantId == tenantId && item.AccountId == command.AccountId)
+            .OrderBy(item => item.CreatedAt)
+            .ToListAsync(cancellationToken);
         foreach (var otherSession in accountSessions)
         {
             if (otherSession.Id == session.Id || otherSession.RevokedAt is not null)
@@ -126,7 +133,7 @@ internal sealed class ChangePasswordUseCase(
         var (_, rawRefreshToken) = refreshTokenIssuer.Issue(tenantId, session, now);
         session.MarkRefreshed(now, policy.RefreshTokenIdleLifetime);
 
-        changeAudits.Add(ChangeAudit.Create(
+        dbContext.ChangeAudits.Add(ChangeAudit.Create(
             identity.NewId(),
             tenantId,
             now,
