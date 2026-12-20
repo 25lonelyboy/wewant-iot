@@ -225,7 +225,7 @@ internal sealed class RefreshUseCase(
             SecurityEventOutcome.Failure,
             session.AccountId,
             SecurityEventSource.System,
-            SecurityEventRecorder.ReasonDetail(SecurityEventReason.RefreshReplay));
+            SecurityEventDetails.FromReason(SecurityEventReason.RefreshReplay));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Fail<RefreshResult>(AuthenticationErrors.UnauthenticatedError());
     }
