@@ -174,6 +174,65 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
     }
 
     [Fact]
+    public void EveryOperationDeclaresExactlyItsDerivedAndEndpointFailureStatuses()
+    {
+        using var document = LoadDocument();
+        var paths = document.RootElement.GetProperty("paths");
+        var expected = new Dictionary<(string Path, string Method), string[]>
+        {
+            [("/api/v1/auth/login", "post")] = ["400", "405", "413", "415", "429", "500"],
+            [("/api/v1/auth/refresh", "post")] = ["401", "405", "500"],
+            [("/api/v1/auth/logout", "post")] = ["401", "405", "500"],
+            [("/api/v1/auth/me", "get")] = ["401", "403", "405", "500"],
+            [("/api/v1/auth/password-changes", "post")] = ["400", "401", "403", "405", "413", "415", "500"],
+            [("/health/live", "get")] = ["405", "500"],
+            [("/health/ready", "get")] = ["405", "500", "503"],
+        };
+
+        var documentedOperations = new List<(string Path, string Method)>();
+        foreach (var path in paths.EnumerateObject())
+        {
+            foreach (var operation in path.Value.EnumerateObject()
+                .Where(item => HttpMethodNames.Contains(item.Name, StringComparer.Ordinal)))
+            {
+                var key = (Path: NormalizeRoute(path.Name), Method: operation.Name);
+                documentedOperations.Add(key);
+                Assert.True(
+                    expected.ContainsKey(key),
+                    $"操作 {key.Method.ToUpperInvariant()} {key.Path} 缺少固定失败状态期望，需在文档测试中显式列出。");
+
+                var responses = operation.Value.GetProperty("responses");
+                var actualStatuses = responses.EnumerateObject()
+                    .Select(property => property.Name)
+                    .Where(name => int.TryParse(name, out var status) && status >= 400)
+                    .Order(StringComparer.Ordinal)
+                    .ToArray();
+                var expectedStatuses = expected[key].Order(StringComparer.Ordinal).ToArray();
+                Assert.Equal(expectedStatuses, actualStatuses);
+
+                foreach (var status in expectedStatuses)
+                {
+                    var response = responses.GetProperty(status);
+                    if (key.Path == "/health/ready" && status == "503")
+                    {
+                        Assert.False(response.TryGetProperty("$ref", out _), "健康检查 503 保留 text/plain 响应，不覆盖为 Problem 组件。");
+                        Assert.Equal("text/plain", Assert.Single(response.GetProperty("content").EnumerateObject()).Name);
+                    }
+                    else
+                    {
+                        Assert.Equal("#/components/responses/" + status, response.GetProperty("$ref").GetString());
+                        Assert.Single(response.EnumerateObject());
+                    }
+                }
+            }
+        }
+
+        Assert.Equal(
+            expected.Keys.OrderBy(key => key.Path, StringComparer.Ordinal).ThenBy(key => key.Method, StringComparer.Ordinal),
+            documentedOperations.OrderBy(key => key.Path, StringComparer.Ordinal).ThenBy(key => key.Method, StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void DocumentIsOpenApi31AndContainsNoTestEndpoints()
     {
         using var document = LoadDocument();
