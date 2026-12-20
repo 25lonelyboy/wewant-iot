@@ -3,6 +3,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using WeWant.Iot.Framework.Http;
 using WeWant.Iot.PlatformGovernance.Adapters.Tokens;
+using WeWant.Iot.PlatformGovernance.Features.Authentication.ChangePassword;
+using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
+using WeWant.Iot.PlatformGovernance.Features.Authentication.Login;
+using WeWant.Iot.PlatformGovernance.Features.Authentication.Logout;
+using WeWant.Iot.PlatformGovernance.Features.Authentication.Refresh;
 
 namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
 
@@ -26,7 +31,16 @@ internal static class PlatformGovernanceAuthenticationExtensions
         services.AddSingleton<IAccessTokenAuthenticator>(provider =>
             provider.GetRequiredService<Es256AccessTokenService>());
 
-        services.AddScoped<AuthenticationService>();
+        services.AddScoped<SecurityEventRecorder>();
+        services.AddScoped<SessionRevoker>();
+        services.AddScoped<SessionGrantIssuer>();
+        services.AddScoped<RefreshTokenIssuer>();
+        services.AddScoped<ILoginUseCase, LoginUseCase>();
+        services.AddScoped<IRefreshUseCase, RefreshUseCase>();
+        services.AddScoped<ILogoutUseCase, LogoutUseCase>();
+        services.AddScoped<IChangePasswordUseCase, ChangePasswordUseCase>();
+        services.AddScoped<ICurrentAccountUseCase, CurrentAccountUseCase>();
+
         services.AddSingleton<IStartupFilter, AuthNoStoreStartupFilter>();
         return services;
     }

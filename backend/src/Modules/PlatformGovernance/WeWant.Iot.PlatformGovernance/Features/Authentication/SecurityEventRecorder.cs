@@ -1,0 +1,31 @@
+using WeWant.Iot.PlatformGovernance.Adapters.Identity;
+using WeWant.Iot.PlatformGovernance.Domain.Auditing;
+using WeWant.Iot.PlatformGovernance.Persistence;
+
+namespace WeWant.Iot.PlatformGovernance.Features.Authentication;
+
+/// <summary>
+/// 认证安全事件写入协作者：事件标识由平台标识契约生成，与业务写入经同一工作单元提交。
+/// </summary>
+internal sealed class SecurityEventRecorder(
+    ISecurityEventRepository securityEvents,
+    IIdentityGenerator identity)
+{
+    public void Add(
+        Guid tenantId,
+        DateTimeOffset now,
+        string eventType,
+        SecurityEventOutcome outcome,
+        Guid? accountId,
+        SecurityEventSource source,
+        string? detail = null) =>
+        securityEvents.Add(SecurityEvent.Create(
+            identity.NewId(),
+            tenantId,
+            now,
+            eventType,
+            outcome,
+            accountId,
+            source,
+            detail));
+}
