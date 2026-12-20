@@ -1,7 +1,4 @@
-using System.Globalization;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using WeWant.Iot.Kernel.Codes;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
 using WeWant.Iot.PlatformGovernance.Adapters.Passwords;
@@ -66,7 +63,7 @@ internal sealed class LoginUseCase(
                 SecurityEventOutcome.Failure,
                 accountId: null,
                 SecurityEventSource.Local,
-                SecurityEventRecorder.ReasonDetail(SecurityEventReason.InvalidUsername));
+                SecurityEventDetails.FromReason(SecurityEventReason.InvalidUsername));
             await unitOfWork.SaveChangesAsync(cancellationToken);
             return Result.Fail<LoginResult>(AuthenticationErrors.InvalidCredentialsError());
         }
@@ -191,7 +188,7 @@ internal sealed class LoginUseCase(
             SecurityEventOutcome.Failure,
             accountId,
             SecurityEventSource.Local,
-            SecurityEventRecorder.ReasonDetail(reason));
+            SecurityEventDetails.FromReason(reason));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Fail<LoginResult>(AuthenticationErrors.InvalidCredentialsError());
     }
@@ -211,7 +208,7 @@ internal sealed class LoginUseCase(
             SecurityEventOutcome.Failure,
             accountId,
             SecurityEventSource.Local,
-            SecurityEventRecorder.ReasonDetail(SecurityEventReason.BackoffActive));
+            SecurityEventDetails.FromReason(SecurityEventReason.BackoffActive));
         securityEvents.Add(
             tenantId,
             now,
@@ -219,7 +216,7 @@ internal sealed class LoginUseCase(
             SecurityEventOutcome.Failure,
             accountId,
             SecurityEventSource.Local,
-            BackoffDetail(SecurityEventReason.BackoffActive, credential.FailedAttemptCount, backoffUntil));
+            SecurityEventDetails.FromBackoff(SecurityEventReason.BackoffActive, credential.FailedAttemptCount, backoffUntil));
         await unitOfWork.SaveChangesAsync(cancellationToken);
         return Result.Fail<LoginResult>(AuthenticationErrors.InvalidCredentialsError());
     }
@@ -239,7 +236,7 @@ internal sealed class LoginUseCase(
             SecurityEventOutcome.Failure,
             accountId,
             SecurityEventSource.Local,
-            SecurityEventRecorder.ReasonDetail(SecurityEventReason.WrongPassword));
+            SecurityEventDetails.FromReason(SecurityEventReason.WrongPassword));
         if (credential.DisabledAt is not null)
         {
             securityEvents.Add(
@@ -249,7 +246,10 @@ internal sealed class LoginUseCase(
                 SecurityEventOutcome.Failure,
                 accountId,
                 SecurityEventSource.Local,
-                CredentialDisabledDetail(credential));
+                SecurityEventDetails.FromCredentialDisabled(
+                    SecurityEventReason.FailedAttemptLimit,
+                    credential.FailedAttemptCount,
+                    credential.DisabledAt));
         }
         else if (credential.BackoffUntil is { } backoffUntil)
         {
@@ -260,7 +260,7 @@ internal sealed class LoginUseCase(
                 SecurityEventOutcome.Failure,
                 accountId,
                 SecurityEventSource.Local,
-                BackoffDetail(SecurityEventReason.BackoffTriggered, credential.FailedAttemptCount, backoffUntil));
+                SecurityEventDetails.FromBackoff(SecurityEventReason.BackoffTriggered, credential.FailedAttemptCount, backoffUntil));
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -269,21 +269,4 @@ internal sealed class LoginUseCase(
 
     private async Task VerifyDummyAsync(string password, CancellationToken cancellationToken) =>
         _ = await passwordHasher.VerifyAsync(password, PasswordDummyHash.Encoded, cancellationToken);
-
-
-    private static string BackoffDetail(SecurityEventReason reason, int failedAttemptCount, DateTimeOffset backoffUntil) =>
-        JsonSerializer.Serialize(new Dictionary<string, object?>
-        {
-            ["reason"] = StableCodes.ToCode(reason),
-            ["failedAttemptCount"] = failedAttemptCount,
-            ["backoffUntil"] = backoffUntil.ToString("O", CultureInfo.InvariantCulture),
-        });
-
-    private static string CredentialDisabledDetail(LocalCredential credential) =>
-        JsonSerializer.Serialize(new Dictionary<string, object?>
-        {
-            ["reason"] = StableCodes.ToCode(SecurityEventReason.FailedAttemptLimit),
-            ["failedAttemptCount"] = credential.FailedAttemptCount,
-            ["disabledAt"] = credential.DisabledAt?.ToString("O", CultureInfo.InvariantCulture),
-        });
 }
