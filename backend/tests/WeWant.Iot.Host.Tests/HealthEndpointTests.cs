@@ -65,11 +65,11 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
     }
 
     [Fact]
-    public void MissingPlatformIdentityFailsStartup()
+    public async Task MissingPlatformIdentityFailsStartup()
     {
-        using var factory = new WebApplicationFactory<Program>();
+        await using var app = HostApplication.Build(PlatformTestSettings.ToHostArguments());
 
-        var failure = Assert.Throws<OptionsValidationException>(() => factory.CreateClient());
+        var failure = await Assert.ThrowsAsync<OptionsValidationException>(() => app.StartAsync());
 
         Assert.Equal(3, failure.Failures.Count());
         Assert.Contains(PlatformConfiguration.TenantIdKey, failure.Message, StringComparison.Ordinal);
@@ -83,11 +83,9 @@ public sealed class HealthEndpointTests : IClassFixture<WebApplicationFactory<Pr
         await using var container = new PostgreSqlBuilder("postgres:17-alpine").Build();
         await container.StartAsync();
         var settings = PlatformTestSettings.Create(container.GetConnectionString(), includeBootstrap: false);
-        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(settings)));
+        await using var app = HostApplication.Build(PlatformTestSettings.ToHostArguments(settings));
 
-        var failure = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
+        var failure = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => app.StartAsync());
 
         Assert.Equal("WeWant.Iot.PlatformGovernance", failure.GetType().Namespace);
         Assert.Contains("username-missing", failure.Message, StringComparison.Ordinal);

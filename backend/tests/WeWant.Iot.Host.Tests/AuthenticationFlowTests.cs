@@ -262,14 +262,12 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public void MissingSigningKeyFailsStartup()
+    public async Task MissingSigningKeyFailsStartup()
     {
         var settings = PlatformTestSettings.Create(this.database.ConnectionString, includeSigningKey: false);
-        using var factory = this.baseFactory.WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(settings)));
+        await using var app = HostApplication.Build(PlatformTestSettings.ToHostArguments(settings));
 
-        var exception = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => app.StartAsync());
 
         Assert.Equal("WeWant.Iot.PlatformGovernance", exception.GetType().Namespace);
         Assert.Contains("Platform:Auth:SigningKeyId", exception.Message, StringComparison.Ordinal);
@@ -277,16 +275,14 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public void InvalidSigningKeyFailsStartupWithoutLeakingMaterial()
+    public async Task InvalidSigningKeyFailsStartupWithoutLeakingMaterial()
     {
         const string invalidKey = "not-a-valid-ec-key-marker";
         var settings = PlatformTestSettings.Create(this.database.ConnectionString);
         settings["Platform:Auth:SigningKey"] = invalidKey;
-        using var factory = this.baseFactory.WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(settings)));
+        await using var app = HostApplication.Build(PlatformTestSettings.ToHostArguments(settings));
 
-        var exception = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => app.StartAsync());
 
         Assert.Equal("WeWant.Iot.PlatformGovernance", exception.GetType().Namespace);
         Assert.Contains("Platform:Auth:SigningKey", exception.Message, StringComparison.Ordinal);
@@ -294,15 +290,13 @@ public sealed class AuthenticationFlowTests : IClassFixture<WebApplicationFactor
     }
 
     [Fact]
-    public void InvalidTokenLifetimeFailsStartup()
+    public async Task InvalidTokenLifetimeFailsStartup()
     {
         var settings = PlatformTestSettings.Create(this.database.ConnectionString);
         settings["Platform:Auth:AccessTokenLifetime"] = "00:00:00";
-        using var factory = this.baseFactory.WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(settings)));
+        await using var app = HostApplication.Build(PlatformTestSettings.ToHostArguments(settings));
 
-        var exception = Assert.ThrowsAny<InvalidOperationException>(() => factory.CreateClient());
+        var exception = await Assert.ThrowsAnyAsync<InvalidOperationException>(() => app.StartAsync());
 
         Assert.Equal("WeWant.Iot.PlatformGovernance", exception.GetType().Namespace);
         Assert.Contains("Platform:Auth:AccessTokenLifetime", exception.Message, StringComparison.Ordinal);
