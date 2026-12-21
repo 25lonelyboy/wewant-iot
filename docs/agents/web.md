@@ -10,7 +10,7 @@
 |----|------|--------|
 | 装配层 | `src/app` | 入口、路由组装、布局、插件注册、全局错误处理、测试挂载入口（`testing`）；跨功能编排 |
 | 功能层 | `src/features/<能力>` | 页面、组件、API、状态与同目录测试 |
-| 共享层 | `src/shared` | 横切契约（`http`、`time`、`config`、`realtime`、`logging`）、测试支持（`testing`）与共享组件（`ui`、`domain`） |
+| 共享层 | `src/shared` | 横切契约（`http`、`time`、`config`、`realtime`、`logging`、`navigation`）、测试支持（`testing`）与共享组件（`ui`、`domain`） |
 
 - 依赖方向：装配层 → 功能层 → 共享层；功能之间零引用；共享层不引用功能层与装配层。
 - 功能目录按业务能力命名，kebab-case，不复刻后端模块名；不预建空目录。
@@ -33,6 +33,14 @@
 - 领域展示件准入：至少两个功能使用、只依赖共享层、不取数。
 - 上移走独立 PR，PR 说明两个消费者；上移是评审点，不在功能开发 PR 里顺手做。
 - 第二个使用者出现前不复制到共享层；跨功能直接导入另一个功能的组件由边界规则拦截。
+
+## 路由与导航
+
+- 每个功能在目录根部以 `routes.ts` 默认导出经 `defineFeatureRoutes([...])` 约束的路由清单；路由记录是路由、导航与访问要求的唯一事实源。`RouteMeta` 定义 `public`、`standalone` 与 `nav: { label, order }`：默认需要登录，`public: true` 允许未登录访问，`standalone: true` 使用脱离布局的独立视图；不预留权限码或数据范围字段。
+- 装配层 `src/app/router` 以 `import.meta.glob('../../features/*/routes.ts', { eager: true, import: 'default' })` 自动发现并聚合功能清单，聚合路由位于通配 404 之前；开发与测试期经 `src/shared/navigation` 的 `validateRouteManifests` 校验清单形状（数组、路径以 `/` 开头、非空 `name`、组件为 `() => import(...)` 懒加载函数、`meta` 字段类型）以及聚合范围内 `name` 与 `path` 不重复（装配层自有路由作为保留项一并参与），失败信息包含来源与冲突值。`createAppRouter` 的 `featureManifests` 选项只供测试注入覆盖自动发现，默认使用编译期 glob 结果。
+- 页面一律按路由懒加载：功能页面与装配层页面都动态导入，路由清单不接受静态组件对象。应用自有路由留在装配层：首页 `/`（`meta.nav` 标签「首页」、`order: 0`）、`/route-error` 与最后的通配 404；`/login` 公开独立布局且不进导航，`/change-password` 需登录且使用布局、不进导航，`/system-status` 需登录且不进导航。
+- 主导航由 `collectNavigation(router.getRoutes())` 从同一份路由记录派生：只取带 `meta.nav` 的路由，按 `order` 升序稳定排序输出 `{ label, order, path }`；`AppLayout` 据结果渲染 `RouterLink`，不手写导航表；`App.vue` 按 `route.meta.standalone` 选择独立视图或布局。
+- 登录、会话恢复、未认证跳登录与回跳、强制改密拦截与登出清理的守卫集中在 `src/app/auth-session.ts`，只读同一份类型化 `meta`；`router.onError` 记录结构化日志并落到 `/route-error`。
 
 ## 状态与数据获取
 
@@ -79,6 +87,7 @@
 - 假后端按大写方法与精确 pathname 注册响应，同键后注册覆盖先前；按顺序记录收到的全部 `Request`，`requestsTo(pathname)` 按路径筛选；未注册路径返回契约内 `ProblemDetails` 404（`platform.not-found`、`status: 404`、`application/problem+json`）。fixture 构造器返回值受生成的契约类型约束（`SessionGrant`、`ProblemDetails`），不手写第二套形状。
 - `mountApp` 接受 `path`、`session`（默认已登录并预注册刷新返回 `SessionGrant`；`false` 返回未认证 401）、`backend` 与 `handle(backend)`（在默认注册之后调用，可覆盖任意默认处理）；返回 `app`、`root`、`router`、`backend` 与 `dispose`，挂载后等待路由就绪与下一次渲染，卸载清理应用与 DOM 根节点。
 - `mountFeature` 以最小壳（pinia、Vue Query、Element Plus 中文、经 `createWebApiClient` 与 `setWebApiClient` 注入假后端）只挂传入的功能路由，不加载其他功能清单、不安装认证守卫与布局；功能视图可直接渲染并访问当前共享客户端，卸载时清除当前客户端并移除根节点。
+- 路由清单与导航：共享层单测覆盖清单形状、`name`/`path` 重复（含装配层保留路由）与 `collectNavigation` 排序过滤；装配层测试断言默认发现已包含各功能清单路由而无需在 `src/app` 手工导入，并以测试功能清单经 `featureManifests` 注入验证新增功能不改装配层即注册路由、进入布局导航并按 `order` 排序。测试功能清单 fixture 放在 `src/**/__tests__/**` 下，不匹配生产发现模式。
 - 模块测试与被测代码同目录 `__tests__`；路由级集成测试在 `src/app/__tests__`，测试支持模块自身测试在 `src/shared/testing/__tests__`。
 - 不依赖模块级运行时单例：测试不桩全局 `fetch`，不重置模块；新增一条路由级测试经 `mountApp` 与 `handle` 注册响应即可，不复制网络桩与挂载 helper，仅 DOM 交互 helper 留在测试文件内。
 - 必须有回归用例的行为：首页空态、404、路由错误页、系统状态页的成功/契约失败/非契约失败、未认证跳登录与回跳、会话恢复、401 单飞刷新与失败清理、强制改密拦截与回跳、账号菜单与登出清理、错误码与限流文案、令牌不落浏览器存储、装配的源站与 trace 注入、时间格式化、日志脱敏与 sink 行为；测试支持模块自身覆盖未注册路径契约 404、请求记录按路径筛选与 `mountFeature` 不加载其他功能清单。

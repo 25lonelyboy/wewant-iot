@@ -9,10 +9,10 @@ Web 管理端保持 [ADR-0022](0022-frontend-structure-and-contracts.md) 的三�
 
 ## 功能自有路由与导航清单
 
-- 每个功能以 `routes.ts` 默认导出 `defineFeatureRoutes([...])` 声明自己的路由清单，形状受 `FeatureRouteRecord` 约束；`RouteMeta` 增加 `public`、`standalone` 与 `nav: { label, order }`，不预留权限码或数据范围字段。
-- 装配层 `src/app/router` 用 `import.meta.glob('../../features/*/routes.ts', { eager: true, import: 'default' })` 自动发现并聚合功能清单，聚合路由位于通配 404 之前；开发与测试期由共享校验纯函数检查清单形状、重名与重路径，失败信息包含来源与冲突值。
+- 每个功能以 `routes.ts` 默认导出 `defineFeatureRoutes([...])` 声明自己的路由清单，形状受 `FeatureRouteRecord` 约束；`RouteMeta` 增加 `public`、`standalone` 与 `nav: { label, order }`，默认需登录，不预留权限码或数据范围字段。
+- 装配层 `src/app/router` 用 `import.meta.glob('../../features/*/routes.ts', { eager: true, import: 'default' })` 自动发现并聚合功能清单，聚合路由位于通配 404 之前；开发与测试期由共享校验纯函数 `validateRouteManifests` 检查清单形状、重名与重路径（装配层自有路由作为保留项一并参与），失败信息包含来源与冲突值。`createAppRouter` 的 `featureManifests` 选项只作测试注入覆盖自动发现，默认始终使用 glob 结果。
 - 所有页面（含首页、登录页、改密页与系统状态页）动态导入，路由清单不允许静态组件对象。应用自有路由留在装配层：首页 `/`（`meta.nav` 为首页、`order: 0`）、`/route-error` 与最后的通配 404；`/login` 独立布局不进导航，`/change-password` 在壳内不进导航，`/system-status` 不进导航。
-- 导航由共享纯函数 `collectNavigation(router.getRoutes())` 只取带 `meta.nav` 的路由，按 `order` 升序稳定排序派生；布局按结果渲染 `RouterLink`，不手写导航表。认证守卫仍归应用认证会话装配，读取同一份类型化 `meta`；`router.onError` 记录结构化日志并落到错误页。
+- 导航由共享纯函数 `collectNavigation(router.getRoutes())` 只取带 `meta.nav` 的路由，按 `order` 升序稳定排序输出 `{ label, order, path }` 派生；布局按结果渲染 `RouterLink`，不手写导航表。认证守卫仍归应用认证会话装配，读取同一份类型化 `meta`；`router.onError` 记录结构化日志并落到错误页。
 
 ## 功能数据访问 module
 
