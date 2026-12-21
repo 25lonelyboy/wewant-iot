@@ -4,12 +4,9 @@ import { computed } from 'vue'
 
 import { ApiProblemError, NetworkError, TimeoutError, UnexpectedResponseError } from '@/shared/http'
 
-import { fetchReadiness } from './api'
+import { readinessQueryOptions } from './api'
 
-const { data, error, isPending, isError, isFetching, refetch } = useQuery({
-  queryKey: ['system-status', 'readiness'],
-  queryFn: ({ signal }) => fetchReadiness(signal),
-})
+const { data, error, isPending, isError, isFetching, refetch } = useQuery(readinessQueryOptions())
 
 const problem = computed(() => (error.value instanceof ApiProblemError ? error.value : null))
 
