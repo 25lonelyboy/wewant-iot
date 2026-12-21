@@ -177,6 +177,14 @@ export default defineConfigWithVueTs(
   },
 
   {
+    name: 'app/api-path-test-support-exception',
+    files: ['src/app/testing/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', browserTimeRule, httpClientRule, consoleRule],
+    },
+  },
+
+  {
     name: 'app/static-check-exceptions',
     files: ['src/**/__tests__/**/*.ts'],
     rules: {

@@ -24,7 +24,7 @@ Web 管理端保持 [ADR-0022](0022-frontend-structure-and-contracts.md) 的三�
 
 - 共享 HTTP 不持有导入期客户端单例与模块级会话绑定。`getApiBaseUrl()` 按调用读取源站配置；`createWebApiClient({ baseUrl?, fetch?, getHeaders? })` 创建客户端，默认源站取配置源站或当前源，默认 `fetch` 在请求时才调用平台 `fetch`，默认头注入器取 trace 上下文；`setWebApiClient`、`clearWebApiClient` 与 `getWebApiClient` 管理当前应用实例，清除按实例身份判断以免误清后安装的壳，未安装时取用明确抛错。共享模块重新导出 `createAuthMiddleware` 与鉴权参数类型，装配层不直接导入 `@wewant/api-client`。
 - `createAppShell({ router?, requestAdapter? })` 创建并持有本壳的客户端、pinia、查询客户端与认证会话：设置当前实例，在本壳客户端上注册绑定本壳认证 store 的鉴权中间件，安装会话与路由守卫，经 `authSessionKey` 向布局提供退出登录与清理入口；卸载时移除守卫、订阅并广播通道，同时按身份清除当前客户端。默认实例只在入口 `main.ts` 创建；不保留模块级登出入口全局。
-- 测试接缝在共享层提供假后端 adapter（按方法与路径注册响应、按顺序记录请求、未注册路径返回契约 ProblemDetails、fixture 由生成契约类型约束）与 `mountFeature`（只挂传入功能路由的最小壳）；装配层提供 `mountApp`（真实路由与布局、默认已登录或未登录会话、可注入路径与会话处理），经 `createAppShell` 注入请求适配器挂载应用。装配测试验证源站配置与 trace 注入走客户端工厂，不再重置模块加载；路由级集成经 `mountApp` 与假后端运行，不桩全局 `fetch`。
+- 测试接缝在共享层提供假后端 adapter（按方法与精确路径注册响应、同键后注册覆盖、按顺序记录请求并按路径筛选、未注册路径返回契约 ProblemDetails、fixture 由生成契约类型约束）与 `mountFeature`（只挂传入功能路由的最小壳）；装配层提供 `mountApp`（真实路由与布局、默认已登录或未登录会话、可注入路径、会话与处理函数），经 `createAppShell` 注入请求适配器挂载应用。装配测试验证源站配置与 trace 注入走客户端工厂，不再重置模块加载；路由级集成经 `mountApp` 与假后端运行，不桩全局 `fetch`。
 
 ## 与 ADR-0022 的关系
 
