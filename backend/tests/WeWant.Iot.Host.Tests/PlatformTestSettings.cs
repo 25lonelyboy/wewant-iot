@@ -44,6 +44,17 @@ internal static class PlatformTestSettings
         return settings;
     }
 
+    internal static string[] ToHostArguments(Dictionary<string, string?>? settings = null)
+    {
+        List<string> arguments = ["--urls=http://127.0.0.1:0"];
+        if (settings is not null)
+        {
+            arguments.AddRange(settings.Select(pair => $"--{pair.Key}={pair.Value}"));
+        }
+
+        return [.. arguments];
+    }
+
     private static string GenerateSigningKey()
     {
         using var ecdsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
