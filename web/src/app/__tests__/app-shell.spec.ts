@@ -1,136 +1,70 @@
-import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
 
-import { createAppShell } from '../create-app'
-import { createAppRouter } from '../router'
+import { getWebApiClient } from '@/shared/http'
 
-function problemResponse(status: number, body: Record<string, unknown>): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/problem+json' },
-  })
-}
-
-function sessionResponse(): Response {
-  return new Response(
-    JSON.stringify({
-      accessToken: 'token-1',
-      tokenType: 'Bearer',
-      accessTokenExpiresAt: '2026-12-18T00:15:00.000Z',
-      account: {
-        id: '018f5a00-0000-7000-8000-000000000001',
-        username: 'operator',
-        displayName: '操作员甲',
-        status: 'active',
-        passwordChangeRequired: false,
-      },
-    }),
-    { status: 200, headers: { 'content-type': 'application/json' } },
-  )
-}
-
-function requestsTo(
-  fetchMock: ReturnType<typeof vi.fn<typeof fetch>>,
-  pathname: string,
-): Request[] {
-  return fetchMock.mock.calls
-    .map((call) => call[0] as Request)
-    .filter((request) => new URL(request.url).pathname === pathname)
-}
-
-function stubAuthenticatedFetch(
-  handler: (request: Request) => Response | Promise<Response> = () =>
-    problemResponse(404, {
-      type: 'about:blank',
-      title: 'Not Found',
-      status: 404,
-      code: 'platform.not-found',
-      traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-    }),
-) {
-  const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-    const request = input as Request
-    if (new URL(request.url).pathname === '/api/v1/auth/refresh') {
-      return Promise.resolve(sessionResponse())
-    }
-    return Promise.resolve(handler(request))
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
+import { mountApp, problemResponse, textResponse } from '../testing'
+import type { MountedApp } from '../testing'
 
 describe('app shell and system status page', () => {
-  let dispose: (() => void) | undefined
+  let mounted: MountedApp | undefined
 
   afterEach(() => {
-    dispose?.()
-    dispose = undefined
-    vi.unstubAllGlobals()
+    mounted?.dispose()
+    mounted = undefined
   })
 
-  async function mountAt(path: string) {
-    const history = createMemoryHistory()
-    history.replace(path)
-    const router = createAppRouter(history)
-    const { app } = createAppShell(router)
-    const root = document.createElement('div')
-    document.body.append(root)
-    app.mount(root)
-    await router.isReady()
-    await nextTick()
-    dispose = () => {
-      app.unmount()
-      root.remove()
-    }
-    return root
-  }
+  it('holds the current web api client while mounted and clears it on dispose', async () => {
+    mounted = await mountApp({
+      path: '/',
+      handle: (backend) => {
+        backend.on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
+    })
+
+    await expect(getWebApiClient().GET('/health/ready')).resolves.toBe('Healthy')
+    expect(mounted.backend.requestsTo('/health/ready')).toHaveLength(1)
+
+    mounted.dispose()
+    mounted = undefined
+    expect(() => getWebApiClient()).toThrow('共享 HTTP 客户端尚未安装')
+  })
 
   it('renders the empty state on the home page', async () => {
-    stubAuthenticatedFetch()
-    const root = await mountAt('/')
+    mounted = await mountApp({ path: '/' })
+    const { root } = mounted
 
     expect(root.textContent).toContain('暂无业务页面')
     expect(root.textContent).toContain('操作员甲')
   })
 
   it('renders the 404 page for unknown paths', async () => {
-    stubAuthenticatedFetch()
-    const root = await mountAt('/no-such-page')
+    mounted = await mountApp({ path: '/no-such-page' })
+    const { root } = mounted
 
     expect(root.textContent).toContain('页面不存在')
   })
 
   it('keeps the system status page out of navigation', async () => {
-    stubAuthenticatedFetch()
-    const root = await mountAt('/')
+    mounted = await mountApp({ path: '/' })
+    const { root } = mounted
 
     expect(root.querySelector('nav')?.textContent ?? '').not.toContain('系统状态')
   })
 
   it('renders the success state from the real readiness endpoint', async () => {
-    const fetchMock = stubAuthenticatedFetch((request) => {
-      if (new URL(request.url).pathname !== '/health/ready') {
-        return problemResponse(404, {
-          type: 'about:blank',
-          title: 'Not Found',
-          status: 404,
-          code: 'platform.not-found',
-          traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-        })
-      }
-      return new Response('Healthy', {
-        status: 200,
-        headers: { 'content-type': 'text/plain' },
-      })
+    mounted = await mountApp({
+      path: '/system-status',
+      handle: (backend) => {
+        backend.on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
     })
+    const { root, backend } = mounted
 
-    const root = await mountAt('/system-status')
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
 
-    const request = requestsTo(fetchMock, '/health/ready')[0]
+    const request = backend.requestsTo('/health/ready')[0]
     expect(request?.method).toBe('GET')
     expect(request?.headers.get('authorization')).toBe('Bearer token-1')
     expect(root.textContent).toContain('后端已就绪')
@@ -138,18 +72,19 @@ describe('app shell and system status page', () => {
   })
 
   it('renders the ProblemDetails failure state', async () => {
-    stubAuthenticatedFetch(() =>
-      problemResponse(503, {
-        type: 'about:blank',
-        title: 'Service Unavailable',
-        status: 503,
-        detail: 'readiness check failed',
-        code: 'platform.unavailable',
-        traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-      }),
-    )
+    mounted = await mountApp({
+      path: '/system-status',
+      handle: (backend) => {
+        backend.on('GET', '/health/ready', () =>
+          problemResponse(503, 'platform.unavailable', {
+            title: 'Service Unavailable',
+            detail: 'readiness check failed',
+          }),
+        )
+      },
+    })
+    const { root } = mounted
 
-    const root = await mountAt('/system-status')
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-error"]')).not.toBeNull()
     })
@@ -163,15 +98,14 @@ describe('app shell and system status page', () => {
   })
 
   it('renders the HTTP status for a non-contract failure response', async () => {
-    stubAuthenticatedFetch(
-      () =>
-        new Response('Unhealthy', {
-          status: 503,
-          headers: { 'content-type': 'text/plain' },
-        }),
-    )
+    mounted = await mountApp({
+      path: '/system-status',
+      handle: (backend) => {
+        backend.on('GET', '/health/ready', () => textResponse('Unhealthy', 503))
+      },
+    })
+    const { root } = mounted
 
-    const root = await mountAt('/system-status')
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-error"]')).not.toBeNull()
     })

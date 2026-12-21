@@ -13,7 +13,7 @@ import skipFormatting from 'eslint-config-prettier/flat'
 // configureVueProject({ scriptLangs: ['ts', 'tsx'] })
 // More info at https://github.com/vuejs/eslint-config-typescript/#advanced-setup
 
-const apiPathMessage = 'API 完整路径只能出现在功能自己的 API 层（src/features/*/api.ts）。'
+const apiPathMessage = 'API 完整路径只能出现在功能自己的 API 目录（src/features/*/api/）。'
 
 const apiPathRules = [
   { selector: 'Literal[value=/^\\/(api|health)(\\/|$)/]', message: apiPathMessage },
@@ -170,7 +170,7 @@ export default defineConfigWithVueTs(
 
   {
     name: 'app/api-path-exception',
-    files: ['src/features/*/api.ts'],
+    files: ['src/features/*/api/**/*.ts'],
     rules: {
       'no-restricted-syntax': ['error', browserTimeRule, httpClientRule, consoleRule],
     },

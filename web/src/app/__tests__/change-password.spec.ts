@@ -1,67 +1,17 @@
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
 
-import { createAppShell } from '../create-app'
-import { createAppRouter } from '../router'
 import type { LogRecord } from '@/shared/logging'
 import { setLogSink } from '@/shared/logging/sink'
 
-function account(passwordChangeRequired = false) {
-  return {
-    id: '018f5a00-0000-7000-8000-000000000001',
-    username: 'operator',
-    displayName: '操作员甲',
-    status: 'active',
-    passwordChangeRequired,
-  }
-}
-
-function sessionGrant(accessToken: string, passwordChangeRequired = false) {
-  return {
-    accessToken,
-    tokenType: 'Bearer',
-    accessTokenExpiresAt: '2026-12-18T00:15:00.000Z',
-    account: account(passwordChangeRequired),
-  }
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  })
-}
-
-function problemResponse(
-  status: number,
-  code: string,
-  headers: Record<string, string> = {},
-): Response {
-  return new Response(
-    JSON.stringify({
-      type: 'about:blank',
-      title: 'Error',
-      status,
-      code,
-      traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
-    }),
-    { status, headers: { 'content-type': 'application/problem+json', ...headers } },
-  )
-}
-
-function textResponse(text: string, status = 200): Response {
-  return new Response(text, { status, headers: { 'content-type': 'text/plain' } })
-}
-
-function requestsTo(
-  fetchMock: ReturnType<typeof vi.fn<typeof fetch>>,
-  pathname: string,
-): Request[] {
-  return fetchMock.mock.calls
-    .map((call) => call[0] as Request)
-    .filter((request) => new URL(request.url).pathname === pathname)
-}
+import {
+  jsonResponse,
+  mountApp,
+  problemResponse,
+  sessionGrant,
+  textResponse,
+} from '../testing'
+import type { MountedApp } from '../testing'
 
 async function typeInto(input: HTMLInputElement, value: string): Promise<void> {
   input.value = value
@@ -115,12 +65,6 @@ function clickButtonByText(root: ParentNode, text: string): void {
   button.click()
 }
 
-function createRouterAt(path: string) {
-  const history = createMemoryHistory()
-  history.replace(path)
-  return createAppRouter(history)
-}
-
 function deferred<T>(): {
   promise: Promise<T>
   resolve: (value: T) => void
@@ -136,47 +80,29 @@ function deferred<T>(): {
 }
 
 describe('password change flow', () => {
-  let dispose: (() => void) | undefined
+  let mounted: MountedApp | undefined
 
   afterEach(() => {
-    dispose?.()
-    dispose = undefined
-    vi.unstubAllGlobals()
-    vi.unstubAllEnvs()
+    mounted?.dispose()
+    mounted = undefined
     setLogSink(undefined)
   })
 
-  async function mountAt(path: string) {
-    const router = createRouterAt(path)
-    const { app } = createAppShell(router)
-    const root = document.createElement('div')
-    document.body.append(root)
-    app.mount(root)
-    await router.isReady()
-    await nextTick()
-    dispose = () => {
-      app.unmount()
-      root.remove()
-    }
-    return { root, router }
-  }
-
   it('redirects a forced password change account to the change password page and returns to the original path after success', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-1', true)))
-      }
-      if (pathname === '/api/v1/auth/password-changes') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-2')))
-      }
-      if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/system-status?tab=1',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () =>
+            jsonResponse(sessionGrant('token-1', { passwordChangeRequired: true })),
+          )
+          .on('POST', '/api/v1/auth/password-changes', () =>
+            jsonResponse(sessionGrant('token-2')),
+          )
+          .on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/system-status?tab=1')
+    const { root, router, backend } = mounted
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('change-password')
@@ -184,7 +110,7 @@ describe('password change flow', () => {
     expect(router.currentRoute.value.query.redirect).toBe('/system-status?tab=1')
     expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     expect(root.querySelector('nav')).not.toBeNull()
-    expect(requestsTo(fetchMock, '/health/ready')).toHaveLength(0)
+    expect(backend.requestsTo('/health/ready')).toHaveLength(0)
 
     await fillPasswords(root, 'initial-passphrase-123', 'brand-new-passphrase-456')
     submitForm(root)
@@ -196,7 +122,7 @@ describe('password change flow', () => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
 
-    const changeRequests = requestsTo(fetchMock, '/api/v1/auth/password-changes')
+    const changeRequests = backend.requestsTo('/api/v1/auth/password-changes')
     expect(changeRequests).toHaveLength(1)
     expect(changeRequests[0]?.method).toBe('POST')
     expect(changeRequests[0]?.credentials).toBe('include')
@@ -205,22 +131,21 @@ describe('password change flow', () => {
       currentPassword: 'initial-passphrase-123',
       newPassword: 'brand-new-passphrase-456',
     })
-    expect(requestsTo(fetchMock, '/health/ready')[0]?.headers.get('authorization')).toBe(
+    expect(backend.requestsTo('/health/ready')[0]?.headers.get('authorization')).toBe(
       'Bearer token-2',
     )
   })
 
   it('keeps a forced password change account on the change password page for other routes and the login page', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      if (new URL(request.url).pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-1', true)))
-      }
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/system-status',
+      handle: (backend) => {
+        backend.on('POST', '/api/v1/auth/refresh', () =>
+          jsonResponse(sessionGrant('token-1', { passwordChangeRequired: true })),
+        )
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { router } = await mountAt('/system-status')
+    const { router, backend } = mounted
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('change-password')
     })
@@ -231,20 +156,12 @@ describe('password change flow', () => {
         expect(router.currentRoute.value.name).toBe('change-password')
       })
     }
-    expect(requestsTo(fetchMock, '/api/v1/auth/refresh')).toHaveLength(1)
+    expect(backend.requestsTo('/api/v1/auth/refresh')).toHaveLength(1)
   })
 
   it('validates required fields and confirmation before calling the password change endpoint', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      if (new URL(request.url).pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-1')))
-      }
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
-    })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/change-password')
+    mounted = await mountApp({ path: '/change-password' })
+    const { root, router, backend } = mounted
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -308,24 +225,21 @@ describe('password change flow', () => {
       )
     })
 
-    expect(requestsTo(fetchMock, '/api/v1/auth/password-changes')).toHaveLength(0)
+    expect(backend.requestsTo('/api/v1/auth/password-changes')).toHaveLength(0)
     expect(router.currentRoute.value.name).toBe('change-password')
   })
 
   it('disables submission while a password change request is pending', async () => {
     const gate = deferred<Response>()
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-1')))
-      }
-      if (pathname === '/api/v1/auth/password-changes') return gate.promise
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/change-password',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+          .on('POST', '/api/v1/auth/password-changes', () => gate.promise)
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root } = await mountAt('/change-password')
+    const { root, backend } = mounted
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -333,13 +247,13 @@ describe('password change flow', () => {
     submitForm(root)
 
     await vi.waitFor(() => {
-      expect(requestsTo(fetchMock, '/api/v1/auth/password-changes')).toHaveLength(1)
+      expect(backend.requestsTo('/api/v1/auth/password-changes')).toHaveLength(1)
     })
     const submit = root.querySelector<HTMLButtonElement>('button[type="submit"]')
     expect(submit?.disabled).toBe(true)
     expect(submit?.classList.contains('is-loading')).toBe(true)
     submitForm(root)
-    expect(requestsTo(fetchMock, '/api/v1/auth/password-changes')).toHaveLength(1)
+    expect(backend.requestsTo('/api/v1/auth/password-changes')).toHaveLength(1)
 
     gate.resolve(problemResponse(400, 'platform.current-password-incorrect'))
     await vi.waitFor(() => {
@@ -355,20 +269,15 @@ describe('password change flow', () => {
     ['platform.password-unchanged', '新密码不能与当前密码相同'],
     ['platform.validation-failed', '填写内容有误，请检查后重试'],
   ])('shows the stable Chinese copy for %s', async (code, expectedCopy) => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-1')))
-      }
-      if (pathname === '/api/v1/auth/password-changes') {
-        return Promise.resolve(problemResponse(400, code))
-      }
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/change-password',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+          .on('POST', '/api/v1/auth/password-changes', () => problemResponse(400, code))
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/change-password')
+    const { root, router } = mounted
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -384,29 +293,22 @@ describe('password change flow', () => {
     await vi.waitFor(() => {
       expect(root.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false)
     })
-    dispose?.()
-    dispose = undefined
   })
 
   it('changes the password from the account menu and replaces the in-memory access token', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-1')))
-      }
-      if (pathname === '/api/v1/auth/password-changes') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-2')))
-      }
-      if (pathname === '/api/v1/auth/logout') {
-        return Promise.resolve(new Response(null, { status: 204 }))
-      }
-      if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/system-status',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+          .on('POST', '/api/v1/auth/password-changes', () =>
+            jsonResponse(sessionGrant('token-2')),
+          )
+          .on('POST', '/api/v1/auth/logout', () => new Response(null, { status: 204 }))
+          .on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/system-status')
+    const { root, router, backend } = mounted
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
@@ -427,14 +329,14 @@ describe('password change flow', () => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
     expect(
-      requestsTo(fetchMock, '/api/v1/auth/password-changes')[0]?.headers.get('authorization'),
+      backend.requestsTo('/api/v1/auth/password-changes')[0]?.headers.get('authorization'),
     ).toBe('Bearer token-1')
 
     clickButtonByText(root, '重新检查')
     await vi.waitFor(() => {
-      expect(requestsTo(fetchMock, '/health/ready')).toHaveLength(2)
+      expect(backend.requestsTo('/health/ready')).toHaveLength(2)
     })
-    expect(requestsTo(fetchMock, '/health/ready')[1]?.headers.get('authorization')).toBe(
+    expect(backend.requestsTo('/health/ready')[1]?.headers.get('authorization')).toBe(
       'Bearer token-2',
     )
 
@@ -443,29 +345,26 @@ describe('password change flow', () => {
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('login')
     })
-    expect(requestsTo(fetchMock, '/api/v1/auth/logout')).toHaveLength(1)
+    expect(backend.requestsTo('/api/v1/auth/logout')).toHaveLength(1)
     expect(root.querySelector('[data-testid="login-page"]')).not.toBeNull()
   })
 
   it('redirects to the change password page after login when the account requires it and returns to the original path', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(problemResponse(401, 'platform.unauthenticated'))
-      }
-      if (pathname === '/api/v1/auth/login') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-1', true)))
-      }
-      if (pathname === '/api/v1/auth/password-changes') {
-        return Promise.resolve(jsonResponse(sessionGrant('token-2')))
-      }
-      if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/system-status?tab=2',
+      session: false,
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/login', () =>
+            jsonResponse(sessionGrant('token-1', { passwordChangeRequired: true })),
+          )
+          .on('POST', '/api/v1/auth/password-changes', () =>
+            jsonResponse(sessionGrant('token-2')),
+          )
+          .on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/system-status?tab=2')
+    const { root, router, backend } = mounted
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('login')
     })
@@ -477,7 +376,7 @@ describe('password change flow', () => {
       expect(router.currentRoute.value.name).toBe('change-password')
     })
     expect(router.currentRoute.value.query.redirect).toBe('/system-status?tab=2')
-    expect(requestsTo(fetchMock, '/health/ready')).toHaveLength(0)
+    expect(backend.requestsTo('/health/ready')).toHaveLength(0)
 
     await fillPasswords(root, 'initial-passphrase-123', 'brand-new-passphrase-456')
     submitForm(root)
@@ -487,33 +386,32 @@ describe('password change flow', () => {
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
-    expect(requestsTo(fetchMock, '/health/ready')[0]?.headers.get('authorization')).toBe(
+    expect(backend.requestsTo('/health/ready')[0]?.headers.get('authorization')).toBe(
       'Bearer token-2',
     )
   })
 
   it('recovers from a 401 on password change by refreshing and retrying once', async () => {
     let refreshCount = 0
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        refreshCount += 1
-        return Promise.resolve(jsonResponse(sessionGrant(`token-${refreshCount}`)))
-      }
-      if (pathname === '/api/v1/auth/password-changes') {
-        const authorization = request.headers.get('authorization')
-        if (authorization === 'Bearer token-2') {
-          return Promise.resolve(jsonResponse(sessionGrant('token-3')))
-        }
-        return Promise.resolve(problemResponse(401, 'platform.unauthenticated'))
-      }
-      if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/change-password',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () => {
+            refreshCount += 1
+            return jsonResponse(sessionGrant(`token-${refreshCount}`))
+          })
+          .on('POST', '/api/v1/auth/password-changes', (request) => {
+            const authorization = request.headers.get('authorization')
+            if (authorization === 'Bearer token-2') {
+              return jsonResponse(sessionGrant('token-3'))
+            }
+            return problemResponse(401, 'platform.unauthenticated')
+          })
+          .on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/change-password')
+    const { root, router, backend } = mounted
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -523,35 +421,34 @@ describe('password change flow', () => {
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('home')
     })
-    const changeRequests = requestsTo(fetchMock, '/api/v1/auth/password-changes')
+    const changeRequests = backend.requestsTo('/api/v1/auth/password-changes')
     expect(changeRequests).toHaveLength(2)
     expect(changeRequests[0]?.headers.get('authorization')).toBe('Bearer token-1')
     expect(changeRequests[1]?.headers.get('authorization')).toBe('Bearer token-2')
     expect(refreshCount).toBe(2)
-    expect(requestsTo(fetchMock, '/api/v1/auth/logout')).toHaveLength(0)
+    expect(backend.requestsTo('/api/v1/auth/logout')).toHaveLength(0)
     expect(root.textContent).toContain('操作员甲')
   })
 
   it('returns to login with the current path when a 401 refresh during password change fails', async () => {
     let refreshCount = 0
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        refreshCount += 1
-        if (refreshCount === 1) {
-          return Promise.resolve(jsonResponse(sessionGrant('token-1')))
-        }
-        return Promise.resolve(problemResponse(401, 'platform.unauthenticated'))
-      }
-      if (pathname === '/api/v1/auth/password-changes') {
-        return Promise.resolve(problemResponse(401, 'platform.unauthenticated'))
-      }
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/change-password',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () => {
+            refreshCount += 1
+            if (refreshCount === 1) {
+              return jsonResponse(sessionGrant('token-1'))
+            }
+            return problemResponse(401, 'platform.unauthenticated')
+          })
+          .on('POST', '/api/v1/auth/password-changes', () =>
+            problemResponse(401, 'platform.unauthenticated'),
+          )
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/change-password')
+    const { root, router, backend } = mounted
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -564,27 +461,22 @@ describe('password change flow', () => {
     expect(router.currentRoute.value.query.redirect).toBe('/change-password')
     expect(root.querySelector('[data-testid="login-page"]')).not.toBeNull()
     expect(refreshCount).toBe(2)
-    expect(requestsTo(fetchMock, '/api/v1/auth/password-changes')).toHaveLength(1)
+    expect(backend.requestsTo('/api/v1/auth/password-changes')).toHaveLength(1)
   })
 
   it('falls back to home for unsafe or self-referencing redirect targets after password change', async () => {
     for (const target of ['//evil.example/path', 'https://evil.example/path', '/change-password']) {
-      const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-        const request = input as Request
-        const pathname = new URL(request.url).pathname
-        if (pathname === '/api/v1/auth/refresh') {
-          return Promise.resolve(jsonResponse(sessionGrant('token-1')))
-        }
-        if (pathname === '/api/v1/auth/password-changes') {
-          return Promise.resolve(jsonResponse(sessionGrant('token-2')))
-        }
-        return Promise.resolve(problemResponse(404, 'platform.not-found'))
+      mounted = await mountApp({
+        path: `/change-password?redirect=${encodeURIComponent(target)}`,
+        handle: (backend) => {
+          backend
+            .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+            .on('POST', '/api/v1/auth/password-changes', () =>
+              jsonResponse(sessionGrant('token-2')),
+            )
+        },
       })
-      vi.stubGlobal('fetch', fetchMock)
-
-      const { root, router } = await mountAt(
-        `/change-password?redirect=${encodeURIComponent(target)}`,
-      )
+      const { root, router } = mounted
       await vi.waitFor(() => {
         expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
       })
@@ -595,8 +487,8 @@ describe('password change flow', () => {
         expect(router.currentRoute.value.name).toBe('home')
       })
       expect(router.currentRoute.value.fullPath).toBe('/')
-      dispose?.()
-      dispose = undefined
+      mounted.dispose()
+      mounted = undefined
     }
   })
 
@@ -608,25 +500,24 @@ describe('password change flow', () => {
     const oldToken = 'secret-access-token-1'
     const newToken = 'secret-access-token-2'
     let changeAttempt = 0
-    const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
-      const request = input as Request
-      const pathname = new URL(request.url).pathname
-      if (pathname === '/api/v1/auth/refresh') {
-        return Promise.resolve(jsonResponse(sessionGrant(oldToken, true)))
-      }
-      if (pathname === '/api/v1/auth/password-changes') {
-        changeAttempt += 1
-        if (changeAttempt === 1) {
-          return Promise.resolve(problemResponse(400, 'platform.current-password-incorrect'))
-        }
-        return Promise.resolve(jsonResponse(sessionGrant(newToken)))
-      }
-      if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
-      return Promise.resolve(problemResponse(404, 'platform.not-found'))
+    mounted = await mountApp({
+      path: '/system-status',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () =>
+            jsonResponse(sessionGrant(oldToken, { passwordChangeRequired: true })),
+          )
+          .on('POST', '/api/v1/auth/password-changes', () => {
+            changeAttempt += 1
+            if (changeAttempt === 1) {
+              return problemResponse(400, 'platform.current-password-incorrect')
+            }
+            return jsonResponse(sessionGrant(newToken))
+          })
+          .on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
     })
-    vi.stubGlobal('fetch', fetchMock)
-
-    const { root, router } = await mountAt('/system-status')
+    const { root, router } = mounted
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('change-password')
     })

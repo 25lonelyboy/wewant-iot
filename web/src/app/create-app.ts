@@ -5,26 +5,45 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import type { Router } from 'vue-router'
 
+import {
+  clearWebApiClient,
+  createWebApiClient,
+  setWebApiClient,
+} from '@/shared/http'
+import type { WebApiClientOptions } from '@/shared/http'
+
 import App from './App.vue'
-import { installAuthSession } from './auth-session'
+import { authSessionKey, installAuthSession } from './auth-session'
 import { installGlobalErrorHandling } from './error-handling'
 import { createAppQueryClient } from './query-client'
 import { createAppRouter } from './router'
 
-export function createAppShell(router: Router = createAppRouter()) {
+export interface CreateAppShellOptions {
+  router?: Router
+  requestAdapter?: WebApiClientOptions
+}
+
+export function createAppShell(options: CreateAppShellOptions = {}) {
+  const router = options.router ?? createAppRouter()
   const app = createApp(App)
   const pinia = createPinia()
   const queryClient = createAppQueryClient()
+  const client = createWebApiClient(options.requestAdapter)
 
+  setWebApiClient(client)
   installGlobalErrorHandling(app)
 
   app.use(pinia)
   app.use(VueQueryPlugin, { queryClient })
   app.use(ElementPlus, { locale: zhCn })
 
-  const authSession = installAuthSession({ pinia, queryClient, router })
-  app.onUnmount(() => authSession.dispose())
+  const authSession = installAuthSession({ pinia, queryClient, router, client })
+  app.provide(authSessionKey, authSession)
+  app.onUnmount(() => {
+    authSession.dispose()
+    clearWebApiClient(client)
+  })
   app.use(router)
 
-  return { app, router }
+  return { app, router, client }
 }

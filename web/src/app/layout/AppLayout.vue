@@ -1,22 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/auth-store'
+import { collectNavigation } from '@/shared/navigation'
 
-import { logoutActiveSession } from '../auth-session'
+import { authSessionKey } from '../auth-session'
 
 const auth = useAuthStore()
+const authSession = inject(authSessionKey)
 const route = useRoute()
 const router = useRouter()
+const navigation = collectNavigation(router.getRoutes())
 const displayName = computed(() => auth.account?.displayName ?? auth.account?.username ?? '')
 const loggingOut = ref(false)
 
 async function handleLogout(): Promise<void> {
-  if (loggingOut.value) return
+  if (!authSession || loggingOut.value) return
   loggingOut.value = true
   try {
-    await logoutActiveSession()
+    await authSession.logout()
   } finally {
     loggingOut.value = false
   }
@@ -37,7 +40,9 @@ function handleAccountCommand(command: string | number | object): void {
     <el-header class="app-header">
       <RouterLink class="app-brand" to="/">wewant-iot</RouterLink>
       <nav class="app-nav" aria-label="主导航">
-        <RouterLink to="/">首页</RouterLink>
+        <RouterLink v-for="item in navigation" :key="item.path" :to="item.path">
+          {{ item.label }}
+        </RouterLink>
       </nav>
       <el-dropdown
         class="app-account-menu"

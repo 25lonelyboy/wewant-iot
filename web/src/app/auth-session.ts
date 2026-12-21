@@ -1,25 +1,38 @@
 import type { QueryClient } from '@tanstack/vue-query'
 import type { Pinia } from 'pinia'
+import type { InjectionKey } from 'vue'
 import type { Router } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/auth-store'
 import { resolveLoginTarget, safeRedirect } from '@/features/auth/redirect'
-import { configureAuthSession, createLogoutBroadcast, createRefreshSerializer } from '@/shared/http'
+import {
+  createAuthMiddleware,
+  createLogoutBroadcast,
+  createRefreshSerializer,
+} from '@/shared/http'
+import type { ApiClient } from '@/shared/http'
+
+/** 应用壳向布局提供的会话入口：退出登录与随壳卸载清理。 */
+export interface AuthSession {
+  logout(): Promise<void>
+  dispose(): void
+}
+
+export const authSessionKey: InjectionKey<AuthSession> = Symbol('auth-session')
 
 interface AuthSessionDeps {
   pinia: Pinia
   queryClient: QueryClient
   router: Router
+  client: ApiClient
 }
 
-let activeLogout: (() => Promise<void>) | undefined
-
-/** 头部退出登录入口：调用登出接口并完成本地会话、查询缓存与跳转清理。 */
-export async function logoutActiveSession(): Promise<void> {
-  await activeLogout?.()
-}
-
-export function installAuthSession({ pinia, queryClient, router }: AuthSessionDeps) {
+export function installAuthSession({
+  pinia,
+  queryClient,
+  router,
+  client,
+}: AuthSessionDeps): AuthSession {
   const auth = useAuthStore(pinia)
   const logoutBroadcast = createLogoutBroadcast()
 
@@ -32,22 +45,23 @@ export function installAuthSession({ pinia, queryClient, router }: AuthSessionDe
     )
   }
 
-  const logoutCurrentTab = async (): Promise<void> => {
+  const logout = async (): Promise<void> => {
     await auth.logout()
     logoutBroadcast.broadcast()
     await clearAndRedirect()
   }
-  activeLogout = logoutCurrentTab
 
-  configureAuthSession({
-    getAccessToken: () => auth.accessToken,
-    refresh: () => auth.renewSession(),
-    onLogout: () => clearAndRedirect(router.currentRoute.value.fullPath),
-    coordination: {
-      serializeRefresh: createRefreshSerializer(),
-      broadcastLogout: () => logoutBroadcast.broadcast(),
-    },
-  })
+  client.use(
+    createAuthMiddleware({
+      getAccessToken: () => auth.accessToken,
+      refresh: () => auth.renewSession(),
+      onLogout: () => clearAndRedirect(router.currentRoute.value.fullPath),
+      coordination: {
+        serializeRefresh: createRefreshSerializer(),
+        broadcastLogout: () => logoutBroadcast.broadcast(),
+      },
+    }),
+  )
 
   const unsubscribe = logoutBroadcast.subscribe(() => {
     void clearAndRedirect(router.currentRoute.value.fullPath)
@@ -78,12 +92,11 @@ export function installAuthSession({ pinia, queryClient, router }: AuthSessionDe
   })
 
   return {
+    logout,
     dispose() {
       removeGuard()
       unsubscribe()
       logoutBroadcast.close()
-      configureAuthSession(undefined)
-      if (activeLogout === logoutCurrentTab) activeLogout = undefined
     },
   }
 }
