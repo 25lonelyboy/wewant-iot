@@ -3,6 +3,7 @@ import type { App } from 'vue'
 import { createMemoryHistory } from 'vue-router'
 import type { Router } from 'vue-router'
 
+import { authApiPaths } from '@/features/auth/api'
 import {
   createFakeBackend,
   jsonResponse,
@@ -35,7 +36,7 @@ export interface MountedApp {
 export async function mountApp(options: MountAppOptions = {}): Promise<MountedApp> {
   const backend = options.backend ?? createFakeBackend()
   const session = options.session
-  backend.on('POST', '/api/v1/auth/refresh', () =>
+  backend.on('POST', authApiPaths.refresh, () =>
     session === false
       ? problemResponse(401, 'platform.unauthenticated')
       : jsonResponse(session ?? sessionGrant()),
