@@ -1,5 +1,5 @@
 import type { components } from '@/shared/http'
-import { apiClient } from '@/shared/http'
+import { getWebApiClient } from '@/shared/http'
 
 export type CurrentAccount = components['schemas']['CurrentAccount']
 export type SessionGrant = components['schemas']['SessionGrant']
@@ -10,20 +10,22 @@ const logoutPath = '/api/v1/auth/logout'
 const passwordChangesPath = '/api/v1/auth/password-changes'
 
 export function loginRequest(username: string, password: string): Promise<SessionGrant> {
-  return apiClient.POST(loginPath, { body: { username, password } })
+  return getWebApiClient().POST(loginPath, { body: { username, password } })
 }
 
 export function refreshSessionRequest(): Promise<SessionGrant> {
-  return apiClient.POST(refreshPath)
+  return getWebApiClient().POST(refreshPath)
 }
 
 export async function logoutRequest(): Promise<void> {
-  await apiClient.POST(logoutPath)
+  await getWebApiClient().POST(logoutPath)
 }
 
 export function changePasswordRequest(
   currentPassword: string,
   newPassword: string,
 ): Promise<SessionGrant> {
-  return apiClient.POST(passwordChangesPath, { body: { currentPassword, newPassword } })
+  return getWebApiClient().POST(passwordChangesPath, {
+    body: { currentPassword, newPassword },
+  })
 }

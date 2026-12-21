@@ -125,14 +125,13 @@ describe('web authentication flow', () => {
   afterEach(() => {
     dispose?.()
     dispose = undefined
-    vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     setLogSink(undefined)
   })
 
-  async function mountAt(path: string) {
+  async function mountAt(path: string, fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) {
     const router = createRouterAt(path)
-    const { app } = createAppShell(router)
+    const { app } = createAppShell({ router, requestAdapter: { fetch: fetchMock } })
     const root = document.createElement('div')
     document.body.append(root)
     app.mount(root)
@@ -149,9 +148,8 @@ describe('web authentication flow', () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValue(problemResponse(401, 'platform.unauthenticated'))
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status?tab=1')
+    const { root, router } = await mountAt('/system-status?tab=1', fetchMock)
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('login')
@@ -177,9 +175,8 @@ describe('web authentication flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status?tab=1')
+    const { root, router } = await mountAt('/system-status?tab=1', fetchMock)
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('login'))
 
     const username = root.querySelector<HTMLInputElement>('input[name="username"]')
@@ -243,9 +240,8 @@ describe('web authentication flow', () => {
         }
         return Promise.resolve(problemResponse(404, 'platform.not-found'))
       })
-      vi.stubGlobal('fetch', fetchMock)
 
-      const { root, router } = await mountAt('/login')
+      const { root, router } = await mountAt('/login', fetchMock)
       await typeInto(requireInput(root, 'username'), 'operator')
       await typeInto(requireInput(root, 'password'), 'wrong-password')
       root.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
@@ -275,9 +271,11 @@ describe('web authentication flow', () => {
         }
         return Promise.resolve(problemResponse(404, 'platform.not-found'))
       })
-      vi.stubGlobal('fetch', fetchMock)
 
-      const { root, router } = await mountAt(`/login?redirect=${encodeURIComponent(target)}`)
+      const { root, router } = await mountAt(
+        `/login?redirect=${encodeURIComponent(target)}`,
+        fetchMock,
+      )
       await typeInto(requireInput(root, 'username'), 'operator')
       await typeInto(requireInput(root, 'password'), 'passphrase-123456')
       root.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
@@ -300,9 +298,8 @@ describe('web authentication flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/login?redirect=%2Fsystem-status')
+    const { root, router } = await mountAt('/login?redirect=%2Fsystem-status', fetchMock)
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.fullPath).toBe('/system-status')
@@ -323,9 +320,8 @@ describe('web authentication flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/login')
+    const { root, router } = await mountAt('/login', fetchMock)
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('home')
@@ -343,10 +339,9 @@ describe('web authentication flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
     const router = createRouterAt('/system-status')
-    const { app } = createAppShell(router)
+    const { app } = createAppShell({ router, requestAdapter: { fetch: fetchMock } })
     const root = document.createElement('div')
     document.body.append(root)
     app.mount(root)
@@ -394,9 +389,8 @@ describe('web authentication flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status')
+    const { root, router } = await mountAt('/system-status', fetchMock)
 
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
@@ -432,9 +426,8 @@ describe('web authentication flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status')
+    const { root, router } = await mountAt('/system-status', fetchMock)
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('login')
@@ -463,9 +456,8 @@ describe('web authentication flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status')
+    const { root, router } = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
@@ -510,9 +502,8 @@ describe('web authentication flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status')
+    const { root, router } = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
@@ -549,9 +540,8 @@ describe('web authentication flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/login')
+    const { root, router } = await mountAt('/login', fetchMock)
     await typeInto(requireInput(root, 'username'), 'operator')
     await typeInto(requireInput(root, 'password'), password)
     root.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()

@@ -38,10 +38,10 @@
 
 - 客户端态（筛选、布局偏好等）用 Pinia，放在使用它的功能；服务端态（缓存、轮询、加载与错误态）用 TanStack Query。Query 客户端在装配层注册，默认值集中在 `src/app/query-client.ts`。
 - 当前态与历史查询分开：当前态用于看板与操作，按查询缓存加实时事件更新；历史查询必须带明确时间区间，不并入当前态缓存，实时事件也不替代历史查询。
-- 请求只经 `src/shared/http` 共享装配模块；它用 `@wewant/api-client` 的生成客户端并注入环境源站与 trace 头。功能层只从装配模块导入客户端、错误类型与契约类型，不直接导入 `@wewant/api-client`。成功体直出资源本身，文本响应原样返回；失败映射为 `ApiProblemError`（HTTP 状态、稳定 `code`、`traceId`）、`NetworkError`、`TimeoutError` 或 `UnexpectedResponseError`。页面按 `code` 分支，不解析人类可读消息。
-- 后端 API 路径（以 `/api` 或 `/health` 开头的完整路径）只写在功能自己的 API 层（当前为 `src/features/<能力>/api.ts`）；组件与其他层不得出现这类字面量，也不得直接 `fetch`。平台 `fetch` 只由装配模块转交给共享客户端，其他位置不得引用。源站配置 `VITE_API_BASE_URL` 只承载源站或部署前缀，不含 `/api/v1`；调用方传完整路径，业务接口的版本段由路径本身给出；源站为空时装配模块以当前源为 baseUrl，请求目标不变。开发态 `/api` 与 `/health` 的代理目标由 `WEB_DEV_API_PROXY_TARGET` 指定。
+- 请求只经 `src/shared/http` 共享装配模块；它提供客户端工厂（可注入源站、请求适配器与头注入器）并维护当前应用实例，功能层在请求时经 `getWebApiClient()` 取当前实例，只从共享模块导入错误类型与契约类型，不直接导入 `@wewant/api-client`。客户端由应用壳创建并持有，入口只创建默认实例，壳卸载时清理当前实例；共享模块无导入期单例。成功体直出资源本身，文本响应原样返回；失败映射为 `ApiProblemError`（HTTP 状态、稳定 `code`、`traceId`）、`NetworkError`、`TimeoutError` 或 `UnexpectedResponseError`。页面按 `code` 分支，不解析人类可读消息。
+- 后端 API 路径（以 `/api` 或 `/health` 开头的完整路径）只写在功能自己的 API 层（当前为 `src/features/<能力>/api.ts`）；组件与其他层不得出现这类字面量，也不得直接 `fetch`。平台 `fetch` 只由装配模块转交给共享客户端，其他位置不得引用。源站配置 `VITE_API_BASE_URL` 只承载源站或部署前缀，不含 `/api/v1`；调用方传完整路径，业务接口的版本段由路径本身给出；源站配置按调用读取，源站为空时客户端工厂以当前源为 baseUrl，请求目标不变。开发态 `/api` 与 `/health` 的代理目标由 `WEB_DEV_API_PROXY_TARGET` 指定。
 - 请求可传 `AbortSignal` 与超时；调用方主动取消原样抛出，超时映射为 `TimeoutError`，两者与网络失败、后端问题响应相互区分。默认超时、取消传递与错误分类只在共享客户端包内实现，Web 不再承载传输逻辑。
-- traceparent 注入点与日志共用 `src/shared/logging/trace-context` 的上下文；装配模块把 `getTraceHeaders` 注入客户端，适配层（将来接 OTEL）同时维护上下文与头注入函数，调用点不感知头格式。骨架期注入点为空。
+- traceparent 注入点与日志共用 `src/shared/logging/trace-context` 的上下文；客户端工厂默认把 `getTraceHeaders` 注入客户端，适配层（将来接 OTEL）同时维护上下文与头注入函数，调用点不感知头格式。骨架期注入点为空。
 - 时间显示必须用 `src/shared/time` 的 `formatInstant`，工厂时区用 `asFactoryTimeZone` 校验后传入；时间工具之外禁止 `toLocale` 系列方法。工厂时区的运行时来源（后端配置端点）尚未落地，见 issue #55。
 
 ## 实时事件接入
@@ -60,8 +60,8 @@
 ## 认证与会话
 
 - 认证功能放 `src/features/auth`：认证 API 调用、Pinia 状态与登录、改密页面。
-- `src/shared/http` 注册一次鉴权中间件并经 `configureAuthSession` 绑定当前应用：令牌读取、刷新与登出回调由应用注入，刷新串行与登出广播由 `auth-coordination` 的 Web Locks 或 BroadcastChannel 承担。
-- 会话恢复、路由守卫、强制改密重定向、401 刷新失败后的清理与登出清理集中在 `src/app/auth-session.ts`；账号菜单提供修改密码与退出登录入口；错误码中文文案集中在 `src/shared/http/problem-copy.ts`。
+- 应用壳为本壳客户端注册鉴权中间件并绑定本壳的认证 store：令牌读取、刷新与登出回调由壳注入，刷新串行与登出广播由 `auth-coordination` 的 Web Locks 或 BroadcastChannel 承担；共享模块不持有会话绑定。
+- 会话恢复、路由守卫、强制改密重定向、401 刷新失败后的清理与登出清理集中在 `src/app/auth-session.ts`；会话对象经 `authSessionKey` 提供给布局，布局经 `inject` 调用退出登录；账号菜单提供修改密码与退出登录入口；错误码中文文案集中在 `src/shared/http/problem-copy.ts`。
 - 路由、令牌承载与交互决定见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 
 ## 日志与全局错误处理
@@ -74,7 +74,7 @@
 
 ## 测试与红绿门槛
 
-- 在最高可用接缝上测：路由级集成用真实路由与布局挂载应用，只桩全局 `fetch`，覆盖系统状态页成功与 ProblemDetails 失败；传输与错误映射由 `packages/api-client` 单测覆盖，Web 装配测试覆盖源站与 trace 注入；纯函数单测覆盖时间格式化与日志脱敏。
+- 在最高可用接缝上测：路由级集成用真实路由与布局挂载应用，经应用壳的请求适配器注入 `fetch`，覆盖系统状态页成功与 ProblemDetails 失败；传输与错误映射由 `packages/api-client` 单测覆盖，Web 装配测试经客户端工厂覆盖源站与 trace 注入，不重置模块；纯函数单测覆盖时间格式化与日志脱敏。
 - 模块测试与被测代码同目录 `__tests__`；路由级集成测试在 `src/app/__tests__`。
 - 必须有回归用例的行为：首页空态、404、路由错误页、系统状态页的成功/契约失败/非契约失败、未认证跳登录与回跳、会话恢复、401 单飞刷新与失败清理、强制改密拦截与回跳、账号菜单与登出清理、错误码与限流文案、令牌不落浏览器存储、装配的源站与 trace 注入、时间格式化、日志脱敏与 sink 行为。
 - 静态约束用故意违规证明能变红（组件直连 `fetch`、功能层直接导入 `@wewant/api-client`、跨功能导入、`console`、无时区时间格式化），撤销后全绿；证明过程写进 PR，不作为提交的测试用例。
@@ -84,6 +84,7 @@
 ## 关联决定
 
 - [ADR-0022：前端工程结构与横切契约](../adr/0022-frontend-structure-and-contracts.md)
+- [ADR-0029：前端功能骨架](../adr/0029-web-feature-skeleton.md)
 - [ADR-0011：技术栈](../adr/0011-tech-stack.md)
 - [ADR-0019：客户端 HTTP 契约与错误形状](../adr/0019-http-contract-and-error-shape.md)
 - [ADR-0015：前端与实时通道](../adr/0015-frontend-and-realtime.md)

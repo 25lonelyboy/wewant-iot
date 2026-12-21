@@ -141,14 +141,13 @@ describe('password change flow', () => {
   afterEach(() => {
     dispose?.()
     dispose = undefined
-    vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     setLogSink(undefined)
   })
 
-  async function mountAt(path: string) {
+  async function mountAt(path: string, fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) {
     const router = createRouterAt(path)
-    const { app } = createAppShell(router)
+    const { app } = createAppShell({ router, requestAdapter: { fetch: fetchMock } })
     const root = document.createElement('div')
     document.body.append(root)
     app.mount(root)
@@ -174,9 +173,8 @@ describe('password change flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status?tab=1')
+    const { root, router } = await mountAt('/system-status?tab=1', fetchMock)
 
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('change-password')
@@ -218,9 +216,8 @@ describe('password change flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { router } = await mountAt('/system-status')
+    const { router } = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('change-password')
     })
@@ -242,9 +239,8 @@ describe('password change flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/change-password')
+    const { root, router } = await mountAt('/change-password', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -323,9 +319,8 @@ describe('password change flow', () => {
       if (pathname === '/api/v1/auth/password-changes') return gate.promise
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root } = await mountAt('/change-password')
+    const { root } = await mountAt('/change-password', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -366,9 +361,8 @@ describe('password change flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/change-password')
+    const { root, router } = await mountAt('/change-password', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -404,9 +398,8 @@ describe('password change flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status')
+    const { root, router } = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
@@ -463,9 +456,8 @@ describe('password change flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status?tab=2')
+    const { root, router } = await mountAt('/system-status?tab=2', fetchMock)
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('login')
     })
@@ -511,9 +503,8 @@ describe('password change flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/change-password')
+    const { root, router } = await mountAt('/change-password', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -549,9 +540,8 @@ describe('password change flow', () => {
       }
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/change-password')
+    const { root, router } = await mountAt('/change-password', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
     })
@@ -580,10 +570,10 @@ describe('password change flow', () => {
         }
         return Promise.resolve(problemResponse(404, 'platform.not-found'))
       })
-      vi.stubGlobal('fetch', fetchMock)
 
       const { root, router } = await mountAt(
         `/change-password?redirect=${encodeURIComponent(target)}`,
+        fetchMock,
       )
       await vi.waitFor(() => {
         expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
@@ -624,9 +614,8 @@ describe('password change flow', () => {
       if (pathname === '/health/ready') return Promise.resolve(textResponse('Healthy'))
       return Promise.resolve(problemResponse(404, 'platform.not-found'))
     })
-    vi.stubGlobal('fetch', fetchMock)
 
-    const { root, router } = await mountAt('/system-status')
+    const { root, router } = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('change-password')
     })

@@ -39,7 +39,7 @@ function requestsTo(
     .filter((request) => new URL(request.url).pathname === pathname)
 }
 
-function stubAuthenticatedFetch(
+function authenticatedFetch(
   handler: (request: Request) => Response | Promise<Response> = () =>
     problemResponse(404, {
       type: 'about:blank',
@@ -49,15 +49,13 @@ function stubAuthenticatedFetch(
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
     }),
 ) {
-  const fetchMock = vi.fn<typeof fetch>().mockImplementation((input) => {
+  return vi.fn<typeof fetch>().mockImplementation((input) => {
     const request = input as Request
     if (new URL(request.url).pathname === '/api/v1/auth/refresh') {
       return Promise.resolve(sessionResponse())
     }
     return Promise.resolve(handler(request))
   })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
 }
 
 describe('app shell and system status page', () => {
@@ -66,14 +64,13 @@ describe('app shell and system status page', () => {
   afterEach(() => {
     dispose?.()
     dispose = undefined
-    vi.unstubAllGlobals()
   })
 
-  async function mountAt(path: string) {
+  async function mountAt(path: string, fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) {
     const history = createMemoryHistory()
     history.replace(path)
     const router = createAppRouter(history)
-    const { app } = createAppShell(router)
+    const { app } = createAppShell({ router, requestAdapter: { fetch: fetchMock } })
     const root = document.createElement('div')
     document.body.append(root)
     app.mount(root)
@@ -87,29 +84,29 @@ describe('app shell and system status page', () => {
   }
 
   it('renders the empty state on the home page', async () => {
-    stubAuthenticatedFetch()
-    const root = await mountAt('/')
+    const fetchMock = authenticatedFetch()
+    const root = await mountAt('/', fetchMock)
 
     expect(root.textContent).toContain('暂无业务页面')
     expect(root.textContent).toContain('操作员甲')
   })
 
   it('renders the 404 page for unknown paths', async () => {
-    stubAuthenticatedFetch()
-    const root = await mountAt('/no-such-page')
+    const fetchMock = authenticatedFetch()
+    const root = await mountAt('/no-such-page', fetchMock)
 
     expect(root.textContent).toContain('页面不存在')
   })
 
   it('keeps the system status page out of navigation', async () => {
-    stubAuthenticatedFetch()
-    const root = await mountAt('/')
+    const fetchMock = authenticatedFetch()
+    const root = await mountAt('/', fetchMock)
 
     expect(root.querySelector('nav')?.textContent ?? '').not.toContain('系统状态')
   })
 
   it('renders the success state from the real readiness endpoint', async () => {
-    const fetchMock = stubAuthenticatedFetch((request) => {
+    const fetchMock = authenticatedFetch((request) => {
       if (new URL(request.url).pathname !== '/health/ready') {
         return problemResponse(404, {
           type: 'about:blank',
@@ -125,7 +122,7 @@ describe('app shell and system status page', () => {
       })
     })
 
-    const root = await mountAt('/system-status')
+    const root = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-ok"]')).not.toBeNull()
     })
@@ -138,7 +135,7 @@ describe('app shell and system status page', () => {
   })
 
   it('renders the ProblemDetails failure state', async () => {
-    stubAuthenticatedFetch(() =>
+    const fetchMock = authenticatedFetch(() =>
       problemResponse(503, {
         type: 'about:blank',
         title: 'Service Unavailable',
@@ -149,7 +146,7 @@ describe('app shell and system status page', () => {
       }),
     )
 
-    const root = await mountAt('/system-status')
+    const root = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-error"]')).not.toBeNull()
     })
@@ -163,7 +160,7 @@ describe('app shell and system status page', () => {
   })
 
   it('renders the HTTP status for a non-contract failure response', async () => {
-    stubAuthenticatedFetch(
+    const fetchMock = authenticatedFetch(
       () =>
         new Response('Unhealthy', {
           status: 503,
@@ -171,7 +168,7 @@ describe('app shell and system status page', () => {
         }),
     )
 
-    const root = await mountAt('/system-status')
+    const root = await mountAt('/system-status', fetchMock)
     await vi.waitFor(() => {
       expect(root.querySelector('[data-testid="system-status-error"]')).not.toBeNull()
     })

@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/features/auth/auth-store'
 
-import { logoutActiveSession } from '../auth-session'
+import { authSessionKey } from '../auth-session'
 
 const auth = useAuthStore()
+const authSession = inject(authSessionKey)
 const route = useRoute()
 const router = useRouter()
 const displayName = computed(() => auth.account?.displayName ?? auth.account?.username ?? '')
 const loggingOut = ref(false)
 
 async function handleLogout(): Promise<void> {
-  if (loggingOut.value) return
+  if (!authSession || loggingOut.value) return
   loggingOut.value = true
   try {
-    await logoutActiveSession()
+    await authSession.logout()
   } finally {
     loggingOut.value = false
   }
