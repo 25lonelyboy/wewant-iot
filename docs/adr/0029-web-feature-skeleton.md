@@ -16,7 +16,7 @@ Web 管理端保持 [ADR-0022](0022-frontend-structure-and-contracts.md) 的三�
 
 ## 功能数据访问 module
 
-- 每个功能的数据访问收拢到 `api/` 目录（入口 `api/index.ts`，可按资源拆多个文件）；后端 API 完整路径只允许出现在该目录，ESLint 的路径字面量豁免覆盖 `src/features/*/api/**/*.ts`，功能其他位置继续被拦。
+- 每个功能的数据访问收拢到 `api/` 目录（入口 `api/index.ts`，可按资源拆多个文件）；后端 API 完整路径只允许出现在该目录，生产代码路径字面量豁免只覆盖 `src/features/*/api/**/*.ts`（测试文件 `src/**/__tests__/**/*.ts` 按既有静态约束豁免关闭 `no-restricted-syntax`），功能其他位置继续被拦。
 - 数据访问 module 遵守四条衔接规则：queryKey 工厂按 `['<feature>', '<resource>', ...params]` 分层并导出，由查询 options 与失效、刷新复用；查询 options 工厂用 `@tanstack/vue-query` 的 `queryOptions` 构造为纯函数，不读 store、路由或全局状态，构造时不发请求；命令函数返回 Promise，只抛共享客户端的 `ApiProblemError`、`NetworkError`、`TimeoutError` 与 `UnexpectedResponseError`，不产文案、不弹提示；mutation 的失效规则写在 module 内（导出失效规则、失效函数或供复用的 key 工厂），展示与提示留给调用方。
 - 视图与状态层不写 API 路径字面量与 queryKey 数组，经数据访问 module 调用共享 HTTP 的当前应用实例。
 

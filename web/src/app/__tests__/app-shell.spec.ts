@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { getWebApiClient } from '@/shared/http'
+
 import { mountApp, problemResponse, textResponse } from '../testing'
 import type { MountedApp } from '../testing'
 
@@ -9,6 +11,22 @@ describe('app shell and system status page', () => {
   afterEach(() => {
     mounted?.dispose()
     mounted = undefined
+  })
+
+  it('holds the current web api client while mounted and clears it on dispose', async () => {
+    mounted = await mountApp({
+      path: '/',
+      handle: (backend) => {
+        backend.on('GET', '/health/ready', () => textResponse('Healthy'))
+      },
+    })
+
+    await expect(getWebApiClient().GET('/health/ready')).resolves.toBe('Healthy')
+    expect(mounted.backend.requestsTo('/health/ready')).toHaveLength(1)
+
+    mounted.dispose()
+    mounted = undefined
+    expect(() => getWebApiClient()).toThrow('共享 HTTP 客户端尚未安装')
   })
 
   it('renders the empty state on the home page', async () => {

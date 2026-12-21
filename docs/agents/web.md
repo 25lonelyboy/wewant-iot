@@ -47,7 +47,7 @@
 - 客户端态（筛选、布局偏好等）用 Pinia，放在使用它的功能；服务端态（缓存、轮询、加载与错误态）用 TanStack Query。Query 客户端在装配层注册，默认值集中在 `src/app/query-client.ts`。
 - 当前态与历史查询分开：当前态用于看板与操作，按查询缓存加实时事件更新；历史查询必须带明确时间区间，不并入当前态缓存，实时事件也不替代历史查询。
 - 请求只经 `src/shared/http` 共享装配模块；它提供客户端工厂（可注入源站、请求适配器与头注入器）并维护当前应用实例，功能层在请求时经 `getWebApiClient()` 取当前实例，只从共享模块导入错误类型与契约类型，不直接导入 `@wewant/api-client`。客户端由应用壳创建并持有，入口只创建默认实例，壳卸载时清理当前实例；共享模块无导入期单例。成功体直出资源本身，文本响应原样返回；失败映射为 `ApiProblemError`（HTTP 状态、稳定 `code`、`traceId`）、`NetworkError`、`TimeoutError` 或 `UnexpectedResponseError`。页面按 `code` 分支，不解析人类可读消息。
-- 后端 API 路径（以 `/api` 或 `/health` 开头的完整路径）只写在功能自己的数据访问 module（`src/features/<能力>/api/`，入口 `api/index.ts`，可按资源拆多个文件）；组件、状态层与其他层不得出现这类字面量，也不得直接 `fetch`。ESLint 的路径字面量豁免只覆盖 `src/features/*/api/**/*.ts`，功能其他位置继续被拦。平台 `fetch` 只由装配模块转交给共享客户端，其他位置不得引用。源站配置 `VITE_API_BASE_URL` 只承载源站或部署前缀，不含 `/api/v1`；调用方传完整路径，业务接口的版本段由路径本身给出；源站配置按调用读取，源站为空时客户端工厂以当前源为 baseUrl，请求目标不变。开发态 `/api` 与 `/health` 的代理目标由 `WEB_DEV_API_PROXY_TARGET` 指定。
+- 后端 API 路径（以 `/api` 或 `/health` 开头的完整路径）只写在功能自己的数据访问 module（`src/features/<能力>/api/`，入口 `api/index.ts`，可按资源拆多个文件）；组件、状态层与其他层不得出现这类字面量，也不得直接 `fetch`。ESLint 的生产代码路径字面量豁免只覆盖 `src/features/*/api/**/*.ts`，功能其他位置继续被拦；测试文件 `src/**/__tests__/**/*.ts` 按既有静态约束豁免关闭 `no-restricted-syntax`，因此测试可出现路径字面量。平台 `fetch` 只由装配模块转交给共享客户端，其他位置不得引用。源站配置 `VITE_API_BASE_URL` 只承载源站或部署前缀，不含 `/api/v1`；调用方传完整路径，业务接口的版本段由路径本身给出；源站配置按调用读取，源站为空时客户端工厂以当前源为 baseUrl，请求目标不变。开发态 `/api` 与 `/health` 的代理目标由 `WEB_DEV_API_PROXY_TARGET` 指定。
 - 数据访问 module 的衔接规则：queryKey 工厂按 `['<feature>', '<resource>', ...params]` 分层并导出，由查询 options 与失效、刷新复用；查询 options 工厂用 `@tanstack/vue-query` 的 `queryOptions` 构造为纯函数，不读 store、路由或全局状态，构造时不发请求；命令函数返回 Promise，只抛共享客户端的四类类型化错误，不产文案、不弹提示，展示与后续副作用留给调用方；mutation 的失效规则写在 module 内，导出失效规则、失效函数或供复用的 key 工厂，提示与展示仍归调用方。
 - 视图与状态层不写 API 路径字面量与 queryKey 数组，只经功能数据访问 module 或 store 取数。系统状态功能导出 `readinessQueryKey()`（`['system-status', 'readiness']`）与 `readinessQueryOptions()`，视图以 `useQuery(readinessQueryOptions())` 消费；认证功能的 `api/` 导出 `CurrentAccount`、`SessionGrant` 契约类型别名与 `loginRequest`、`refreshSessionRequest`、`logoutRequest`、`changePasswordRequest` 命令，`auth-store` 经 `./api` 调用，视图不经手路径。
 - 请求可传 `AbortSignal` 与超时；调用方主动取消原样抛出，超时映射为 `TimeoutError`，两者与网络失败、后端问题响应相互区分。默认超时、取消传递与错误分类只在共享客户端包内实现，Web 不再承载传输逻辑。
@@ -87,13 +87,13 @@
 - 在最高可用接缝上测：路由级集成经 `mountApp` 挂载真实路由与布局，网络经应用壳的请求适配器注入假后端；功能级渲染经 `mountFeature` 只挂传入的功能路由。覆盖系统状态页成功与 ProblemDetails 失败、登录与回跳、会话恢复、401 单飞刷新与失败清理、强制改密拦截与回跳、账号菜单与登出清理；传输与错误映射由 `packages/api-client` 单测覆盖，Web 装配测试经客户端工厂覆盖源站与 trace 注入。
 - 测试支持模块按层归属并遵守依赖方向：共享层 `src/shared/testing` 提供 `createFakeBackend()`、契约 fixture 构造器（`problemResponse`、`sessionGrant`、`jsonResponse`、`textResponse`）与 `mountFeature(routes, options)`；装配层 `src/app/testing` 提供 `mountApp(options)` 并转出共享层入口。
 - 假后端按大写方法与精确 pathname 注册响应，同键后注册覆盖先前；按顺序记录收到的全部 `Request`，`requestsTo(pathname)` 按路径筛选；未注册路径返回契约内 `ProblemDetails` 404（`platform.not-found`、`status: 404`、`application/problem+json`）。fixture 构造器返回值受生成的契约类型约束（`SessionGrant`、`ProblemDetails`），不手写第二套形状。
-- `mountApp` 接受 `path`、`session`（默认已登录并预注册刷新返回 `SessionGrant`；`false` 返回未认证 401）、`backend` 与 `handle(backend)`（在默认注册之后调用，可覆盖任意默认处理）；返回 `app`、`root`、`router`、`backend` 与 `dispose`，挂载后等待路由就绪与下一次渲染，卸载清理应用与 DOM 根节点。
+- `mountApp` 接受 `path`、`session`（默认已登录并预注册刷新返回 `SessionGrant`；`false` 返回未认证 401）、`backend`、`handle(backend)`（在默认注册之后调用，可覆盖任意默认处理）与 `featureManifests`（测试注入覆盖自动发现，默认仍用 `import.meta.glob` 结果）；返回 `app`、`root`、`router`、`backend` 与 `dispose`，挂载后等待路由就绪与下一次渲染，卸载清理应用、当前共享客户端与 DOM 根节点。
 - `mountFeature` 以最小壳（pinia、Vue Query、Element Plus 中文、经 `createWebApiClient` 与 `setWebApiClient` 注入假后端）只挂传入的功能路由，不加载其他功能清单、不安装认证守卫与布局；功能视图可直接渲染并访问当前共享客户端，卸载时清除当前客户端并移除根节点。
 - 路由清单与导航：共享层单测覆盖清单形状、`name`/`path` 重复（含装配层保留路由）与 `collectNavigation` 排序过滤；装配层测试断言默认发现已包含各功能清单路由而无需在 `src/app` 手工导入，并以测试功能清单经 `featureManifests` 注入验证新增功能不改装配层即注册路由、进入布局导航并按 `order` 排序。测试功能清单 fixture 放在 `src/**/__tests__/**` 下，不匹配生产发现模式。
 - 模块测试与被测代码同目录 `__tests__`；路由级集成测试在 `src/app/__tests__`，测试支持模块自身测试在 `src/shared/testing/__tests__`。
 - 不依赖模块级运行时单例：测试不桩全局 `fetch`，不重置模块；新增一条路由级测试经 `mountApp` 与 `handle` 注册响应即可，不复制网络桩与挂载 helper，仅 DOM 交互 helper 留在测试文件内。
 - 必须有回归用例的行为：首页空态、404、路由错误页、系统状态页的成功/契约失败/非契约失败、未认证跳登录与回跳、会话恢复、401 单飞刷新与失败清理、强制改密拦截与回跳、账号菜单与登出清理、错误码与限流文案、令牌不落浏览器存储、装配的源站与 trace 注入、时间格式化、日志脱敏与 sink 行为；测试支持模块自身覆盖未注册路径契约 404、请求记录按路径筛选与 `mountFeature` 不加载其他功能清单。
-- 静态约束用故意违规证明能变红（组件直连 `fetch`、功能层直接导入 `@wewant/api-client`、跨功能导入、`console`、无时区时间格式化、API 路径字面量出现在功能 `api/` 目录之外），撤销后全绿；证明过程写进 PR，不作为提交的测试用例。API 路径字面量仅豁免功能 `api/` 目录（`src/features/*/api/**/*.ts`）：它是唯一持有完整路径的位置。
+- 静态约束用故意违规证明能变红（组件直连 `fetch`、功能层直接导入 `@wewant/api-client`、跨功能导入、`console`、无时区时间格式化、API 路径字面量出现在功能 `api/` 目录之外），撤销后全绿；证明过程写进 PR，不作为提交的测试用例。生产代码 API 路径字面量豁免只覆盖功能 `api/` 目录（`src/features/*/api/**/*.ts`）：它是生产代码唯一持有完整路径的位置；测试文件 `src/**/__tests__/**/*.ts` 按既有静态约束豁免关闭 `no-restricted-syntax`，因此测试可出现路径字面量。
 - 质量门 `pnpm check:web` 与 CI 作业名「前端门」的定义见 [toolchain.md](toolchain.md#钩子与-ci)；本文件只规定门槛内容。
 - 浏览器端到端测试尚未引入，基础设施与纳入范围见 issue #124。
 

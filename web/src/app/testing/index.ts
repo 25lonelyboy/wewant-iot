@@ -4,6 +4,7 @@ import { createMemoryHistory } from 'vue-router'
 import type { Router } from 'vue-router'
 
 import { authApiPaths } from '@/features/auth/api'
+import type { FeatureRouteManifest } from '@/shared/navigation'
 import {
   createFakeBackend,
   jsonResponse,
@@ -22,6 +23,7 @@ export interface MountAppOptions {
   session?: SessionGrant | false
   backend?: FakeBackend
   handle?: (backend: FakeBackend) => void
+  featureManifests?: FeatureRouteManifest[]
 }
 
 export interface MountedApp {
@@ -45,7 +47,10 @@ export async function mountApp(options: MountAppOptions = {}): Promise<MountedAp
 
   const history = createMemoryHistory()
   history.replace(options.path ?? '/')
-  const router = createAppRouter(history)
+  const router = createAppRouter(
+    history,
+    options.featureManifests ? { featureManifests: options.featureManifests } : {},
+  )
   const { app } = createAppShell({ router, requestAdapter: { fetch: backend.fetch } })
 
   const root = document.createElement('div')

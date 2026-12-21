@@ -31,7 +31,7 @@ export interface FeatureRouteManifest {
 
 export type FeatureRouteRecord = RouteRecordRaw
 
-/** 功能路由清单的恒等约束入口：类型保证 meta 含声明字段，形状由校验函数在开发与测试期检查。 */
+/** 功能路由清单的恒等约束入口：类型为 RouteRecordRaw，路由与 meta 形状由校验函数在开发与测试期检查。 */
 export function defineFeatureRoutes(routes: FeatureRouteRecord[]): FeatureRouteRecord[] {
   return routes
 }

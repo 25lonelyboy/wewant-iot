@@ -11,7 +11,7 @@ const auth = useAuthStore()
 const authSession = inject(authSessionKey)
 const route = useRoute()
 const router = useRouter()
-const navigation = computed(() => collectNavigation(router.getRoutes()))
+const navigation = collectNavigation(router.getRoutes())
 const displayName = computed(() => auth.account?.displayName ?? auth.account?.username ?? '')
 const loggingOut = ref(false)
 

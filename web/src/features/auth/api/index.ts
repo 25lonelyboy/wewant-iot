@@ -1,8 +1,7 @@
-import type { components } from '@/shared/http'
 import { getWebApiClient } from '@/shared/http'
+import type { SessionGrant } from '@/shared/http'
 
-export type CurrentAccount = components['schemas']['CurrentAccount']
-export type SessionGrant = components['schemas']['SessionGrant']
+export type { CurrentAccount, SessionGrant } from '@/shared/http'
 
 export const authApiPaths = {
   login: '/api/v1/auth/login',

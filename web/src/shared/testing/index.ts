@@ -7,10 +7,9 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import type { RouteRecordRaw, Router } from 'vue-router'
 
 import { clearWebApiClient, createWebApiClient, setWebApiClient } from '@/shared/http'
-import type { components, ProblemDetails } from '@/shared/http'
+import type { CurrentAccount, ProblemDetails, SessionGrant } from '@/shared/http'
 
-export type CurrentAccount = components['schemas']['CurrentAccount']
-export type SessionGrant = components['schemas']['SessionGrant']
+export type { CurrentAccount, SessionGrant } from '@/shared/http'
 
 const defaultTraceId = '4bf92f3577b34da6a3ce929d0e0e4736'
 

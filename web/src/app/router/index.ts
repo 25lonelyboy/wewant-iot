@@ -48,7 +48,10 @@ export interface CreateAppRouterOptions {
 }
 
 function toRouteRecords(manifest: FeatureRouteManifest): FeatureRouteRecord[] {
-  return Array.isArray(manifest.routes) ? (manifest.routes as FeatureRouteRecord[]) : []
+  if (!Array.isArray(manifest.routes)) {
+    throw new Error(`路由清单 ${manifest.source} 必须是数组。`)
+  }
+  return manifest.routes as FeatureRouteRecord[]
 }
 
 export function createAppRouter(

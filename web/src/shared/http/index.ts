@@ -1,5 +1,5 @@
 import { createApiClient } from '@wewant/api-client'
-import type { ApiClient, ApiHeaderProvider } from '@wewant/api-client'
+import type { ApiClient, ApiHeaderProvider, components } from '@wewant/api-client'
 
 import { getApiBaseUrl } from '@/shared/config/env'
 import { getTraceHeaders } from '@/shared/logging/trace-context'
@@ -62,3 +62,5 @@ export {
 } from '@wewant/api-client'
 export type { ApiClient, ApiHeaderProvider, ProblemDetails } from '@wewant/api-client'
 export type { components, operations, paths } from '@wewant/api-client'
+export type CurrentAccount = components['schemas']['CurrentAccount']
+export type SessionGrant = components['schemas']['SessionGrant']
