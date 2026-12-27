@@ -9,6 +9,7 @@ wewant-iot 是一个产品化的工业物联网（IIoT）平台仓库：设备�
 - `backend/` — .NET 后端宿主：解决方案、内核、公共技术层、模块与宿主；规约见 [docs/agents/backend.md](docs/agents/backend.md)
 - `web/` — Vue 3 + TypeScript Web 管理端：装配层、功能层、共享层；规约见 [docs/agents/web.md](docs/agents/web.md)
 - `gateway/` — Go 边缘网关与模拟器，同一模块共享设备模型
+- `deploy/` — 跨端部署编排：Compose 定义与 `.env.example` 配置模板
 - `packages/` — 跨端工作区包：`api-client` 提供契约类型与共享 HTTP 客户端，源码直引、不依赖 Vue
 - `docs/` — ADR 与 Agent 规约专题文档
 - `tools/` — 环境自检与质量门脚本
@@ -53,3 +54,4 @@ pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 - [docs/agents/database.md](docs/agents/database.md) — 数据库规范：schema 与迁移归属、命名、标识与维度列、类型、删除与并发、迁移、审计差异与真库测试
 - [docs/agents/web.md](docs/agents/web.md) — 前端规约：三层目录与放置决策树、数据获取、实时信封、契约类型、日志与测试门槛
 - [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约：目录职责、依赖方向、装配、配置键、可观测面与测试门槛
+- [docs/agents/deployment.md](docs/agents/deployment.md) — 部署：部署基线拓扑与端口、配置与密钥、首次启动与引导管理员、运行保障

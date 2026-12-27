@@ -27,6 +27,7 @@ pnpm check:web
 - [AGENTS.md](AGENTS.md) — Agent 工程规约索引
 - [GLOSSARY.md](GLOSSARY.md) — 领域术语口径
 - [docs/adr/](docs/adr/) — 决策记录（ADR）
+- [docs/agents/deployment.md](docs/agents/deployment.md) — 部署基线实施与操作口径
 
 ## 许可
 
