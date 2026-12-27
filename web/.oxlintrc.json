@@ -10,6 +10,7 @@
   "rules": {
     "no-console": "error"
   },
+  "ignorePatterns": ["fixtures/static-constraints/**"],
   "overrides": [
     {
       "files": ["src/shared/logging/sink.ts"],

@@ -93,7 +93,7 @@
 - 模块测试与被测代码同目录 `__tests__`；路由级集成测试在 `src/app/__tests__`，测试支持模块自身测试在 `src/shared/testing/__tests__`。
 - 不依赖模块级运行时单例：测试不桩全局 `fetch`，不重置模块；新增一条路由级测试经 `mountApp` 与 `handle` 注册响应即可，不复制网络桩与挂载 helper，仅 DOM 交互 helper 留在测试文件内。
 - 必须有回归用例的行为：首页空态、404、路由错误页、系统状态页的成功/契约失败/非契约失败、未认证跳登录与回跳、会话恢复、401 单飞刷新与失败清理、强制改密拦截与回跳、账号菜单与登出清理、错误码与限流文案、令牌不落浏览器存储、装配的源站与 trace 注入、时间格式化、日志脱敏与 sink 行为；测试支持模块自身覆盖未注册路径契约 404、请求记录按路径筛选与 `mountFeature` 不加载其他功能清单。
-- 静态约束用故意违规证明能变红（组件直连 `fetch`、功能层直接导入 `@wewant/api-client`、跨功能导入、`console`、无时区时间格式化、API 路径字面量出现在功能 `api/` 目录之外），撤销后全绿；证明过程写进 PR，不作为提交的测试用例。生产代码 API 路径字面量豁免只覆盖功能 `api/` 目录（`src/features/*/api/**/*.ts`）：它是生产代码唯一持有完整路径的位置；测试文件 `src/**/__tests__/**/*.ts` 按既有静态约束豁免关闭 `no-restricted-syntax`，因此测试可出现路径字面量。
+- 静态约束（组件直连 `fetch`、功能层直接导入 `@wewant/api-client`、跨功能导入、`console`、无时区时间格式化、API 路径字面量出现在功能 `api/` 目录之外）由提交的回归测试覆盖：共享约束定义在 `web/eslint.static-constraints.ts`，违规夹具在 `web/fixtures/static-constraints/`（镜像 `src/` 目录结构与豁免路径），断言在 `web/src/__tests__/static-constraints.test.ts`，经 ESLint 校验违规与正向夹具、`oxlint` 校验裸 `console`，并对主配置接线断言规则为 error 且例外关闭。新增或修改静态约束必须同步更新违规夹具与断言。生产代码 API 路径字面量豁免只覆盖功能 `api/` 目录（`src/features/*/api/**/*.ts`）：它是生产代码唯一持有完整路径的位置；测试文件 `src/**/__tests__/**/*.ts` 按既有静态约束豁免关闭 `no-restricted-syntax`，因此测试可出现路径字面量。
 - 质量门 `pnpm check:web` 与 CI 作业名「前端门」的定义见 [toolchain.md](toolchain.md#钩子与-ci)；本文件只规定门槛内容。
 - 浏览器端到端测试尚未引入，基础设施与纳入范围见 issue #124。
 
