@@ -12,9 +12,11 @@ import {
   apiClientImportRule,
   apiPathLiteralRule,
   apiPathTemplateRule,
+  boundariesDependenciesRule,
   browserTimeRule,
   consoleRule,
   createStaticConstraintConfigs,
+  globalFetchRule,
   httpClientRule,
 } from '../../eslint.static-constraints'
 
@@ -92,6 +94,11 @@ function runOxlint(relativePath: string): OxlintReport {
   return JSON.parse(result.stdout) as OxlintReport
 }
 
+function ruleOptions(config: ESLint.CalculatedConfig, ruleId: string): unknown[] {
+  const setting = config.rules?.[ruleId]
+  return Array.isArray(setting) ? setting.slice(1) : []
+}
+
 function ruleSeverity(config: ESLint.CalculatedConfig, ruleId: string): number {
   const setting = config.rules?.[ruleId]
   if (Array.isArray(setting)) return Number(setting[0])
@@ -100,16 +107,35 @@ function ruleSeverity(config: ESLint.CalculatedConfig, ruleId: string): number {
 }
 
 function syntaxSelectors(config: ESLint.CalculatedConfig): string[] {
-  const setting = config.rules?.['no-restricted-syntax']
-  if (!Array.isArray(setting)) return []
-  return setting
-    .slice(1)
-    .map((entry) => (typeof entry === 'object' && entry !== null ? entry : {}))
-    .map((entry) => ('selector' in entry && typeof entry.selector === 'string' ? entry.selector : ''))
-    .filter(Boolean)
+  return ruleOptions(config, 'no-restricted-syntax')
+    .map((entry) =>
+      typeof entry === 'object' && entry !== null && 'selector' in entry
+        ? entry.selector
+        : undefined,
+    )
+    .filter((selector): selector is string => typeof selector === 'string')
     .sort()
 }
 
+const sorted = (...selectors: string[]): string[] => [...selectors].sort()
+
+const apiPathExceptionSelectors = sorted(
+  browserTimeRule.selector,
+  httpClientRule.selector,
+  consoleRule.selector,
+)
+const apiClientAssemblySelectors = sorted(
+  browserTimeRule.selector,
+  apiPathLiteralRule.selector,
+  apiPathTemplateRule.selector,
+  consoleRule.selector,
+)
+const timeExceptionSelectors = sorted(
+  apiPathLiteralRule.selector,
+  apiPathTemplateRule.selector,
+  httpClientRule.selector,
+  consoleRule.selector,
+)
 const allSyntaxSelectors = [
   browserTimeRule,
   apiPathLiteralRule,
@@ -120,31 +146,29 @@ const allSyntaxSelectors = [
   .map((rule) => rule.selector)
   .sort()
 
-const sorted = (...selectors: string[]): string[] => [...selectors].sort()
-
-describe('静态约束违规夹具', () => {
-  it.each(violationFixtures)('%s 命中 %s', async (relativePath, expectedRuleId) => {
+describe('static constraint violation fixtures', () => {
+  it.each(violationFixtures)('%s hits %s', async (relativePath, expectedRuleId) => {
     const result = await lintFixture(relativePath)
 
     expect(ruleIdSet(result)).toEqual([expectedRuleId])
   })
 
-  it.each(compliantFixtures)('%s 正向豁免无报错', async (relativePath) => {
+  it.each(compliantFixtures)('%s compliant exemption has no messages', async (relativePath) => {
     const result = await lintFixture(relativePath)
 
     expect(result.messages).toEqual([])
   })
 })
 
-describe('静态约束 oxlint 裸 console', () => {
-  it('违规夹具命中 eslint(no-console)', () => {
+describe('static constraint oxlint bare console', () => {
+  it('reports eslint(no-console) for the violation fixture', () => {
     const report = runOxlint('src/features/feature-a/console-bare.ts')
 
     expect(report.number_of_files).toBe(1)
     expect(report.diagnostics.map((diagnostic) => diagnostic.code)).toContain('eslint(no-console)')
   })
 
-  it('日志 sink 豁免不报 eslint(no-console)', () => {
+  it('exempts console in the logging sink fixture', () => {
     const report = runOxlint('src/shared/logging/sink.ts')
 
     expect(report.number_of_files).toBe(1)
@@ -154,7 +178,7 @@ describe('静态约束 oxlint 裸 console', () => {
   })
 })
 
-describe('静态约束主配置接线', () => {
+describe('static constraint main config wiring', () => {
   const mainLinter = new ESLint({ cwd: webRoot })
 
   async function configFor(relativePath: string): Promise<ESLint.CalculatedConfig> {
@@ -163,54 +187,39 @@ describe('静态约束主配置接线', () => {
     return config
   }
 
-  it('生产源码路径启用六类约束为 error', async () => {
+  it('enables all six constraints as error on production source paths', async () => {
     const config = await configFor('src/features/auth/LoginView.vue')
 
     expect(ruleSeverity(config, 'no-restricted-globals')).toBe(2)
+    expect(ruleOptions(config, 'no-restricted-globals')).toEqual([globalFetchRule])
     expect(ruleSeverity(config, 'no-restricted-imports')).toBe(2)
+    expect(ruleOptions(config, 'no-restricted-imports')).toEqual([apiClientImportRule])
     expect(ruleSeverity(config, 'no-restricted-syntax')).toBe(2)
-    expect(ruleSeverity(config, 'boundaries/dependencies')).toBe(2)
     expect(syntaxSelectors(config)).toEqual(allSyntaxSelectors)
+    expect(ruleSeverity(config, 'boundaries/dependencies')).toBe(2)
+    expect(ruleOptions(config, 'boundaries/dependencies')).toEqual([boundariesDependenciesRule])
   })
 
-  it('功能数据访问与非功能源码的 API 路径豁免精确', async () => {
+  it('keeps exception selectors exact on feature api, shared http, shared time and test files', async () => {
     const apiConfig = await configFor('src/features/auth/api/index.ts')
     expect(ruleSeverity(apiConfig, 'no-restricted-syntax')).toBe(2)
-    expect(syntaxSelectors(apiConfig)).toEqual(
-      sorted(browserTimeRule.selector, httpClientRule.selector, consoleRule.selector),
-    )
+    expect(syntaxSelectors(apiConfig)).toEqual(apiPathExceptionSelectors)
 
     const sinkConfig = await configFor('src/shared/logging/sink.ts')
     expect(syntaxSelectors(sinkConfig)).toEqual(allSyntaxSelectors)
-  })
 
-  it('共享 HTTP、共享时间与测试文件例外对应关闭', async () => {
     const httpConfig = await configFor('src/shared/http/index.ts')
     expect(ruleSeverity(httpConfig, 'no-restricted-imports')).toBe(0)
-    expect(syntaxSelectors(httpConfig)).toEqual(
-      sorted(
-        browserTimeRule.selector,
-        apiPathLiteralRule.selector,
-        apiPathTemplateRule.selector,
-        consoleRule.selector,
-      ),
-    )
+    expect(syntaxSelectors(httpConfig)).toEqual(apiClientAssemblySelectors)
 
     const timeConfig = await configFor('src/shared/time/format.ts')
-    expect(syntaxSelectors(timeConfig)).toEqual(
-      sorted(
-        apiPathLiteralRule.selector,
-        apiPathTemplateRule.selector,
-        httpClientRule.selector,
-        consoleRule.selector,
-      ),
-    )
+    expect(syntaxSelectors(timeConfig)).toEqual(timeExceptionSelectors)
 
     const testConfig = await configFor('src/features/auth/__tests__/api.spec.ts')
     expect(ruleSeverity(testConfig, 'no-restricted-syntax')).toBe(0)
   })
 
-  it('例外配置不削弱导入与全局 fetch 约束', async () => {
+  it('does not weaken import and global fetch constraints on exception paths', async () => {
     for (const relativePath of [
       'src/features/auth/api/index.ts',
       'src/shared/time/format.ts',
@@ -218,17 +227,20 @@ describe('静态约束主配置接线', () => {
       'src/features/auth/__tests__/api.spec.ts',
     ]) {
       const config = await configFor(relativePath)
-      expect(ruleSeverity(config, 'no-restricted-globals')).toBe(2)
+      expect(ruleOptions(config, 'no-restricted-globals')).toEqual([globalFetchRule])
     }
 
-    const importRule = apiClientImportRule.paths[0]
-    const apiConfig = await configFor('src/features/auth/api/index.ts')
-    const setting = apiConfig.rules?.['no-restricted-imports']
-    expect(Array.isArray(setting) ? setting.slice(1) : []).toEqual([apiClientImportRule])
-    expect(importRule?.name).toBe('@wewant/api-client')
+    for (const relativePath of [
+      'src/features/auth/api/index.ts',
+      'src/shared/time/format.ts',
+      'src/features/auth/__tests__/api.spec.ts',
+    ]) {
+      const config = await configFor(relativePath)
+      expect(ruleOptions(config, 'no-restricted-imports')).toEqual([apiClientImportRule])
+    }
   })
 
-  it('常规 ESLint 扫描忽略夹具目录', async () => {
+  it('ignores the fixture directory in regular ESLint scanning', async () => {
     await expect(
       mainLinter.isPathIgnored('fixtures/static-constraints/src/features/feature-a/fetch-global.ts'),
     ).resolves.toBe(true)

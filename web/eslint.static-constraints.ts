@@ -40,6 +40,40 @@ export const apiClientImportRule = {
   ],
 }
 
+export const globalFetchRule = {
+  name: 'fetch',
+  message: staticConstraintMessages.globalFetch,
+}
+
+export const boundariesDependenciesRule = {
+  default: 'disallow',
+  policies: [
+    {
+      from: { element: { type: 'app' } },
+      allow: { to: { element: { types: ['app', 'feature', 'shared'] } } },
+    },
+    {
+      from: { element: { type: 'feature' } },
+      allow: { to: { element: { type: 'shared' } } },
+    },
+    {
+      from: { element: { type: 'feature' } },
+      allow: {
+        to: {
+          element: {
+            type: 'feature',
+            captured: { feature: '{{ from.element.captured.feature }}' },
+          },
+        },
+      },
+    },
+    {
+      from: { element: { type: 'shared' } },
+      allow: { to: { element: { type: 'shared' } } },
+    },
+  ],
+}
+
 export const consoleRule = {
   selector: 'MemberExpression[object.name=/^(window|globalThis)$/][property.name="console"]',
   message: staticConstraintMessages.console,
@@ -85,37 +119,7 @@ export function createStaticConstraintConfigs(
       },
       rules: {
         // 装配层 → 功能层 → 共享层；功能之间零引用，同一功能内部放行。
-        'boundaries/dependencies': [
-          'error',
-          {
-            default: 'disallow',
-            policies: [
-              {
-                from: { element: { type: 'app' } },
-                allow: { to: { element: { types: ['app', 'feature', 'shared'] } } },
-              },
-              {
-                from: { element: { type: 'feature' } },
-                allow: { to: { element: { type: 'shared' } } },
-              },
-              {
-                from: { element: { type: 'feature' } },
-                allow: {
-                  to: {
-                    element: {
-                      type: 'feature',
-                      captured: { feature: '{{ from.element.captured.feature }}' },
-                    },
-                  },
-                },
-              },
-              {
-                from: { element: { type: 'shared' } },
-                allow: { to: { element: { type: 'shared' } } },
-              },
-            ],
-          },
-        ],
+        'boundaries/dependencies': ['error', boundariesDependenciesRule],
       },
     },
 
@@ -131,10 +135,7 @@ export function createStaticConstraintConfigs(
       name: 'app/forbidden-in-src',
       files: ['src/**/*.{ts,vue}'],
       rules: {
-        'no-restricted-globals': [
-          'error',
-          { name: 'fetch', message: staticConstraintMessages.globalFetch },
-        ],
+        'no-restricted-globals': ['error', globalFetchRule],
         'no-restricted-imports': ['error', apiClientImportRule],
         'no-restricted-syntax': [
           'error',
