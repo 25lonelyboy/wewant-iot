@@ -6,10 +6,10 @@
 
 Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `restart: unless-stopped`：
 
-- `postgres`：`postgres:17-alpine`（与后端自动化测试、OpenAPI 导出使用同一镜像标签），数据持久化到命名卷 `postgres-data`（默认卷名 `wewant-iot_postgres-data`）。健康检查使用 `pg_isready`。
+- `postgres`：`postgres:17-alpine`，数据持久化到命名卷 `postgres-data`（默认卷名 `wewant-iot_postgres-data`）。健康检查使用 `pg_isready`。
 - `api`：由 `backend/Dockerfile` 构建的 `wewant-iot/api` 镜像，仅加入 Compose 内部网络、不发布宿主机端口，容器内监听 8080；启动顺序等待 `postgres` 健康就绪。健康检查同时请求 `http://127.0.0.1:8080/health/live` 与 `http://127.0.0.1:8080/health/ready`。
 
-判活与就绪语义：`/health/live` 不检查依赖，进程存活即返回 200；`/health/ready` 包含平台治理数据库连通性检查，数据库不可连接时返回 503。数据库停止时 API 的 ready 不健康，但 live 与进程本身不受影响。
+判活与就绪语义：`/health/live` 不检查依赖，进程存活即返回 200；`/health/ready` 包含平台治理数据库连通性检查，数据库不可连接时返回 503。数据库停止时 API 的 ready 不健康，但 live 与进程本身不受影响。由于 API 容器的健康检查同时请求两条端点，数据库不可用期间容器健康状态为 unhealthy（进程不退出，不触发 `restart`）；数据库恢复后健康状态随之恢复。
 
 端口默认值与调整：
 
@@ -28,21 +28,19 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
 
 - 部署方将 `deploy/compose/.env.example` 复制为同目录的 `deploy/compose/.env` 并收紧权限（`chmod 600`）。`.env`、`.env.*` 与 `deploy/compose/certs/` 均被仓库忽略；填写后的 `.env`、证书与私钥不提交。
 - `.env.example` 逐项列出部署所需键名、必填或可选、格式与获取方式；后端配置键统一使用双下划线形式（如 `Platform__TenantId`），与后端配置源一一对应，权威清单见 [backend.md](backend.md#配置)。
-- Compose 默认把同目录 `.env` 经 `env_file` 注入 `api`，并用它插值 PostgreSQL 凭据、端口与日志轮转参数；隔离验证可用环境变量 `WEWANT_ENV_FILE` 指向其他配置文件。
+- Compose 默认把同目录 `.env` 经 `env_file` 注入 `api`，并用它插值 PostgreSQL 凭据、端口与日志轮转参数；隔离验证时用 `--env-file <文件>` 指定 Compose 插值文件，并用 `WEWANT_ENV_FILE=<文件>` 让 `api` 的 `env_file` 读取同一文件。
 - `postgres` 服务只接收 `POSTGRES_DB`、`POSTGRES_USER`、`POSTGRES_PASSWORD` 三项凭据；`api` 的 `ConnectionStrings__Platform` 由 Compose 按这三项生成（主机为服务名 `postgres`、端口 5432），无需在 `.env` 中重复填写连接串。
 - `.env.example` 中的必填键缺失或非法时：Compose 在插值 `POSTGRES_*` 时直接报错；其余配置由 API 在启动校验阶段报出具体键并让宿主启动失败，不静默运行在错误站点身份、连接串或密钥上。
-- 证书与私钥由部署实施方提供，放在被忽略的 `deploy/compose/certs/` 目录；仓库不提交任何证书或私钥。
+- 证书与私钥目录 `deploy/compose/certs/` 被仓库忽略；仓库不提交任何证书或私钥。
 
 ## 首次启动与引导管理员
 
-1. 准备配置：
+1. 准备配置：将 `.env.example` 复制为同目录 `.env` 并设为 600 权限，按模板注释逐项填写必填键；密钥与口令不要留在对话、日志或提交中。
 
    ```bash
    cp deploy/compose/.env.example deploy/compose/.env
    chmod 600 deploy/compose/.env
    ```
-
-   按 `.env.example` 注释填写必填键。站点身份 UUID 可用 `uuidgen` 或 `cat /proc/sys/kernel/random/uuid` 生成；签名密钥用 `.env.example` 给出的 OpenSSL 命令生成单行 Base64 PKCS#8；数据库密码与引导管理员密码使用随机值，引导管理员密码须满足 15–128 个码点且不命中弱密码清单。不要在对话、日志或提交中留存这些值。
 
 2. 启动栈并从源码构建镜像：
 
@@ -63,10 +61,10 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
    ```bash
    docker compose -f deploy/compose/compose.yaml exec api curl -fsS http://127.0.0.1:8080/health/live
    docker compose -f deploy/compose/compose.yaml exec api curl -fsS http://127.0.0.1:8080/health/ready
-   psql -h 127.0.0.1 -p 5432 -U <POSTGRES_USER> -d <POSTGRES_DB> -c 'select 1'
+   psql -h 127.0.0.1 -p <POSTGRES_PORT> -U <POSTGRES_USER> -d <POSTGRES_DB> -c 'select 1'
    ```
 
-   两条健康检查都应返回 200；本机工具经 `127.0.0.1` 与 `.env` 中的数据库凭据可连接 PostgreSQL。
+   两条健康检查都应返回 200；`POSTGRES_PORT` 默认 5432。本机工具经 `127.0.0.1` 与 `.env` 中的数据库凭据可连接 PostgreSQL。
 
 5. 确认引导管理员创建成功后，从 `.env` 删除 `Platform__Auth__BootstrapAdmin__Username`、`Platform__Auth__BootstrapAdmin__Password` 与可选显示名，再重建 API 容器使容器环境不再携带初始口令：
 
@@ -89,7 +87,7 @@ docker compose -f deploy/compose/compose.yaml up -d postgres
 ## 运行保障与日志
 
 - 镜像：`backend/Dockerfile` 多阶段构建，SDK 阶段以 `--locked-mode` 还原 NuGet 锁文件，运行时镜像运行在非 root 用户（基础镜像的 `APP_UID`）并安装 `tzdata` 与 `curl`，支持 IANA 工厂时区与容器健康检查；`backend/.dockerignore` 排除构建产物与测试项目。
-- 日志：API 控制台输出结构化 JSON（含作用域、UTC 时间戳与可解析的 `traceId`），不写容器内文件；PostgreSQL 与 API 均使用 `json-file` 驱动，默认 `max-size: 10m`、`max-file: 3`，由 `.env` 的 `LOG_MAX_SIZE`、`LOG_MAX_FILE` 覆盖。日志保持单行 JSON 与 traceId，OTel 接入时采集容器 stdout 或增加 OTLP 导出，不改变部署基线。
+- 日志：API 控制台输出结构化 JSON（含作用域、UTC 时间戳与可解析的 `traceId`），不写容器内文件；PostgreSQL 与 API 均使用 `json-file` 驱动，默认 `max-size: 10m`、`max-file: 3`，由 `.env` 的 `LOG_MAX_SIZE`、`LOG_MAX_FILE` 覆盖。
 - 查看日志与排障入口：
 
   ```bash
@@ -99,3 +97,7 @@ docker compose -f deploy/compose/compose.yaml up -d postgres
   ```
 
 - 停止与重建：`docker compose -f deploy/compose/compose.yaml down` 停止并删除容器但保留命名卷；`up -d` 重建容器后数据仍在命名卷中。
+
+## 覆盖边界
+
+Compose 编排与本文覆盖 API 与 PostgreSQL 的运行；以下部署基线能力尚未覆盖：Web 同源 HTTPS 入口与证书挂载（#198）、部署验收与定时部署检查（#199、#200）、备份恢复与升级回退（#201）。

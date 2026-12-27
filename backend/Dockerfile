@@ -1,4 +1,5 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# 与根 global.json 的 latestPatch 解析结果（10.0.405）对齐，避免基础镜像补丁漂移。
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 
 COPY Directory.Build.props Directory.Packages.props BannedSymbols.txt ./

@@ -1,5 +1,11 @@
 name: wewant-iot
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "${LOG_MAX_SIZE:-10m}"
+    max-file: "${LOG_MAX_FILE:-3}"
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -18,11 +24,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
-    logging:
-      driver: json-file
-      options:
-        max-size: "${LOG_MAX_SIZE:-10m}"
-        max-file: "${LOG_MAX_FILE:-3}"
+    logging: *default-logging
 
   api:
     image: wewant-iot/api
@@ -44,11 +46,7 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    logging:
-      driver: json-file
-      options:
-        max-size: "${LOG_MAX_SIZE:-10m}"
-        max-file: "${LOG_MAX_FILE:-3}"
+    logging: *default-logging
 
 volumes:
   postgres-data:
