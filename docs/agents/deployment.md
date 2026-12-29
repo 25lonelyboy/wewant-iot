@@ -20,7 +20,7 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
 | `postgres` | `127.0.0.1:5432`，仅部署机回环可达，供本机工具连接查看 | `.env` 的 `POSTGRES_PORT` 改端口；`POSTGRES_BIND_ADDRESS` 改绑定地址。绑定到非回环地址会把数据库暴露到网络，须按现场网络策略配套防火墙与访问控制 |
 | `api` | 不发布宿主机端口，仅在 Compose 网络内以 `api:8080` 访问 | 基线不提供对外发布端口；部署验收或排障在容器内访问 |
 
-内部网络默认使用 `bridge` 与子网 `172.30.0.0/24`，三服务分别固定为 `WEWANT_WEB_IP=172.30.0.10`、`WEWANT_API_IP=172.30.0.11`、`WEWANT_POSTGRES_IP=172.30.0.12`，API 的可信代理地址取自 `WEWANT_WEB_IP`。子网或地址与宿主机现有网段冲突时，在 `.env` 中同时调整 `WEWANT_NETWORK_SUBNET` 与三个地址并保持互不重复；端口与网段策略按现场网络与防火墙要求调整，不假设固定拓扑。
+内部网络使用 `bridge`，子网与三服务固定地址由部署方在 `.env` 中按现场网络规划填写 `WEWANT_NETWORK_SUBNET`、`WEWANT_WEB_IP`、`WEWANT_API_IP`、`WEWANT_POSTGRES_IP`（须落在子网内且互不重复，仓库不内嵌默认网段或地址）；API 的可信代理地址取自 `WEWANT_WEB_IP`。地址冲突或网络策略调整时同步修改这四项并保持互不重复；端口与网段策略按现场网络与防火墙要求调整，不假设固定拓扑。
 
 ## 依赖前提
 
@@ -84,7 +84,7 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
    psql -h 127.0.0.1 -p <POSTGRES_PORT> -U <POSTGRES_USER> -d <POSTGRES_DB> -c 'select 1'
    ```
 
-   HTTPS 入口的静态资源与两条健康检查都应返回 200；`POSTGRES_PORT` 默认 5432。本机工具经 `127.0.0.1` 与 `.env` 中的数据库凭据可连接 PostgreSQL。API 与 PostgreSQL 不在宿主机发布端口，直接访问 API 不可达；浏览器经 HTTPS 入口完成登录、刷新、登出与改密，响应带 HSTS，refresh Cookie 为 `__Secure-wewant_refresh`（`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/v1/auth`），CORS 白名单默认保持空集合。
+   HTTPS 入口的静态资源与两条健康检查都应返回 200；`POSTGRES_PORT` 默认 5432。本机工具经 `127.0.0.1` 与 `.env` 中的数据库凭据可连接 PostgreSQL。API 不在宿主机发布端口，直接访问 API 不可达；PostgreSQL 默认只发布到回环地址。浏览器经 HTTPS 入口完成登录、刷新、登出与改密，响应带 HSTS，refresh Cookie 为 `__Secure-wewant_refresh`（`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/v1/auth`），CORS 白名单默认保持空集合。
 
 6. 确认引导管理员创建成功后，从 `.env` 删除 `Platform__Auth__BootstrapAdmin__Username`、`Platform__Auth__BootstrapAdmin__Password` 与可选显示名，再重建 API 容器使容器环境不再携带初始口令：
 

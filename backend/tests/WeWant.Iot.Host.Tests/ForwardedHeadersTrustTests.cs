@@ -15,6 +15,7 @@ public sealed class ForwardedHeadersTrustTests
     private const string RefreshCookieName = "__Secure-wewant_refresh";
     private const string LoginPath = "/api/v1/auth/login";
     private const string RefreshPath = "/api/v1/auth/refresh";
+    private const string LogoutPath = "/api/v1/auth/logout";
     private const string PublicOrigin = "https://console.example.com";
     private const string TrustedProxyKey = "Platform:Http:TrustedProxies";
 
@@ -44,7 +45,12 @@ public sealed class ForwardedHeadersTrustTests
 
         using var refresh = await SendAsync(client, HttpMethod.Post, RefreshPath, forwarded: true, origin: PublicOrigin, cookie: cookie);
         Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
-        Assert.NotEqual(cookie, ReadRefreshCookie(refresh));
+        var rotated = ReadRefreshCookie(refresh);
+        Assert.NotEqual(cookie, rotated);
+
+        using var logout = await SendAsync(client, HttpMethod.Post, LogoutPath, forwarded: true, origin: PublicOrigin, cookie: rotated);
+        Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
+        Assert.Contains("max-age=0", Assert.Single(logout.Headers.GetValues("Set-Cookie")), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -58,11 +64,11 @@ public sealed class ForwardedHeadersTrustTests
         using var client = CreateClient(app);
         var cookie = await this.LoginAsync(client);
 
-        using var health = await SendAsync(client, HttpMethod.Get, "/health/live", forwarded: true);
+        using var health = await SendAsync(client, HttpMethod.Get, "/health/live", forwarded: true, host: "console.example.com");
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
         Assert.False(health.Headers.Contains("Strict-Transport-Security"));
 
-        using var refresh = await SendAsync(client, HttpMethod.Post, RefreshPath, forwarded: true, origin: PublicOrigin, cookie: cookie);
+        using var refresh = await SendAsync(client, HttpMethod.Post, RefreshPath, forwarded: true, origin: PublicOrigin, cookie: cookie, host: "console.example.com");
         Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
     }
 
@@ -101,9 +107,15 @@ public sealed class ForwardedHeadersTrustTests
         string path,
         bool forwarded,
         string? origin = null,
-        string? cookie = null)
+        string? cookie = null,
+        string? host = null)
     {
         using var request = new HttpRequestMessage(method, path);
+        if (host is not null)
+        {
+            request.Headers.Host = host;
+        }
+
         if (forwarded)
         {
             request.Headers.TryAddWithoutValidation("X-Forwarded-Proto", "https");

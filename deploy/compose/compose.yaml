@@ -20,7 +20,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
     networks:
       default:
-        ipv4_address: "${WEWANT_POSTGRES_IP:-172.30.0.12}"
+        ipv4_address: "${WEWANT_POSTGRES_IP:?WEWANT_POSTGRES_IP 未配置}"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
@@ -43,10 +43,10 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ConnectionStrings__Platform: "Host=postgres;Port=5432;Database=${POSTGRES_DB:?POSTGRES_DB 未配置};Username=${POSTGRES_USER:?POSTGRES_USER 未配置};Password=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 未配置}"
-      Platform__Http__TrustedProxies__0: "${WEWANT_WEB_IP:-172.30.0.10}"
+      Platform__Http__TrustedProxies__0: "${WEWANT_WEB_IP:?WEWANT_WEB_IP 未配置}"
     networks:
       default:
-        ipv4_address: "${WEWANT_API_IP:-172.30.0.11}"
+        ipv4_address: "${WEWANT_API_IP:?WEWANT_API_IP 未配置}"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/live >/dev/null && curl -fsS http://127.0.0.1:8080/health/ready >/dev/null"]
       interval: 10s
@@ -70,7 +70,7 @@ services:
       - ./certs:/etc/nginx/certs:ro
     networks:
       default:
-        ipv4_address: "${WEWANT_WEB_IP:-172.30.0.10}"
+        ipv4_address: "${WEWANT_WEB_IP:?WEWANT_WEB_IP 未配置}"
     logging: *default-logging
 
 networks:
@@ -78,7 +78,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: "${WEWANT_NETWORK_SUBNET:-172.30.0.0/24}"
+        - subnet: "${WEWANT_NETWORK_SUBNET:?WEWANT_NETWORK_SUBNET 未配置}"
 
 volumes:
   postgres-data:
