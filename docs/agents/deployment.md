@@ -34,7 +34,7 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
 - `/health/live` 不检查依赖，进程存活即返回 200；`/health/ready` 包含平台治理数据库连通性检查，数据库不可连接时返回 503。
 - 数据库停止时 API 的 ready 不健康，但 live 与进程本身不受影响。由于 API 容器的健康检查同时请求两条端点，数据库不可用期间容器健康状态为 unhealthy（进程不退出，不触发 `restart`）；数据库恢复后健康状态随之恢复。
 - 经 HTTPS 入口访问的 `/health/live` 与 `/health/ready` 还会经过 `web` 反向代理；API 不可用时入口返回 5xx（反向代理连接失败为 502），与 API 容器内的本地健康检查分别定位代理层与 API 层。
-- 空库首次启动、或数据库在 API 启动时不可连接/迁移失败时，API 宿主启动失败并退出进程，`restart: unless-stopped` 会反复重启该容器；初始启动时 `web` 会等待 `api` 健康后才启动。
+- 空库首次启动时引导管理员配置缺失或非法、或数据库在 API 启动时不可连接/迁移失败时，API 宿主启动失败并退出进程，`restart: unless-stopped` 会反复重启该容器；初始启动时 `web` 会等待 `api` 健康后才启动。
 - `restart: unless-stopped` 只重启退出的容器，不对 unhealthy 容器重启；人工 `docker compose stop` 的容器不会被自动拉起。
 
 ## 入口与证书准备
