@@ -70,7 +70,7 @@
 ## 认证与会话
 
 - 认证功能放 `src/features/auth`：认证 API 调用、Pinia 状态与登录、改密页面。
-- 应用壳为本壳客户端注册鉴权中间件并绑定本壳的认证 store：令牌读取、刷新与登出回调由壳注入，刷新串行与登出广播由 `auth-coordination` 的 Web Locks 或 BroadcastChannel 承担；共享模块不持有会话绑定。
+- 应用壳为本壳客户端注册鉴权中间件并绑定本壳的认证 store：令牌读取、刷新与登出回调由壳注入，刷新串行、跨标签会话授予同步与登出广播由 `auth-coordination` 的 Web Locks 与 BroadcastChannel 承担；共享模块不持有会话绑定。
 - 会话恢复、路由守卫、强制改密重定向、401 刷新失败后的清理与登出清理集中在 `src/app/auth-session.ts`；会话对象经 `authSessionKey` 提供给布局，布局经 `inject` 调用退出登录；账号菜单提供修改密码与退出登录入口；错误码中文文案集中在 `src/shared/http/problem-copy.ts`。
 - 路由、令牌承载与交互决定见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 

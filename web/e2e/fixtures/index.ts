@@ -1,5 +1,7 @@
 export { test, expect } from './test'
+export { createAuthFixture, REFRESH_COOKIE_NAME } from './auth'
 export { readAdminBaseline } from './baseline'
 export { createPublicApiClient } from './public-api'
+export type { AuthFixture } from './auth'
 export type { AdminBaseline } from './baseline'
 export type { PublicApiClient } from './public-api'

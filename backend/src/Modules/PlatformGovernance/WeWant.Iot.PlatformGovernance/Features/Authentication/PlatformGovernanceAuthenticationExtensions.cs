@@ -49,7 +49,8 @@ internal static class PlatformGovernanceAuthenticationExtensions
         services.AddHostedService<PlatformGovernanceAuthenticationStartupValidator>();
 
         services.AddSingleton<IRefreshTokenGenerator, RandomRefreshTokenGenerator>();
-        services.AddSingleton<IRefreshTokenProtector, AesGcmRefreshTokenProtector>();
+        // AesGcm 实例非线程安全，按请求作用域创建，避免并发刷新共享同一加密实例导致加密失败。
+        services.AddScoped<IRefreshTokenProtector, AesGcmRefreshTokenProtector>();
         services.AddSingleton<LoginRateLimiter>();
         services.AddSingleton<Es256AccessTokenService>();
         services.AddSingleton<IAccessTokenIssuer>(provider =>

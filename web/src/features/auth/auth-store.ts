@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { createSessionCoordinator } from '@/shared/http'
 import { createLogger, serializeError } from '@/shared/logging'
 
 import { changePasswordRequest, loginRequest, logoutRequest, refreshSessionRequest } from './api'
@@ -13,9 +14,15 @@ export const useAuthStore = defineStore('auth', () => {
   const account = ref<CurrentAccount | null>(null)
   const passwordChangeRequired = computed(() => account.value?.passwordChangeRequired === true)
 
+  const coordinator = createSessionCoordinator<SessionGrant>()
+  const unsubscribeGrant = coordinator.subscribeGrant((grant) => {
+    adoptGrant(grant)
+  })
+
   let restoreAttempted = false
   let inflightRefresh: Promise<boolean> | null = null
   let sessionEpoch = 0
+  let grantVersion = 0
 
   function applyGrant(grant: SessionGrant): void {
     accessToken.value = grant.accessToken
@@ -23,6 +30,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function adoptGrant(grant: SessionGrant): void {
+    grantVersion += 1
     sessionEpoch += 1
     inflightRefresh = null
     applyGrant(grant)
@@ -37,12 +45,19 @@ export const useAuthStore = defineStore('auth', () => {
   function renewSession(): Promise<boolean> {
     if (!inflightRefresh) {
       const epoch = sessionEpoch
+      const version = grantVersion
       const attempt = (async (): Promise<boolean> => {
         try {
-          const grant = await refreshSessionRequest()
-          if (epoch !== sessionEpoch) return accessToken.value !== null
-          applyGrant(grant)
-          return true
+          const restored = await coordinator.ensureGrant(
+            () => accessToken.value !== null && account.value !== null && grantVersion !== version,
+            () => refreshSessionRequest(),
+            (grant) => adoptGrant(grant),
+          )
+          if (!restored) {
+            if (epoch === sessionEpoch) clearSession()
+            return false
+          }
+          return accessToken.value !== null
         } catch {
           if (epoch === sessionEpoch) clearSession()
           return false
@@ -67,6 +82,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(username: string, password: string): Promise<SessionGrant> {
     const grant = await loginRequest(username, password)
     adoptGrant(grant)
+    coordinator.publishGrant(grant)
     return grant
   }
 
@@ -87,7 +103,13 @@ export const useAuthStore = defineStore('auth', () => {
   ): Promise<SessionGrant> {
     const grant = await changePasswordRequest(currentPassword, newPassword)
     adoptGrant(grant)
+    coordinator.publishGrant(grant)
     return grant
+  }
+
+  function dispose(): void {
+    unsubscribeGrant()
+    coordinator.close()
   }
 
   return {
@@ -100,5 +122,6 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     changePassword,
+    dispose,
   }
 })

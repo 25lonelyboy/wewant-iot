@@ -8,7 +8,6 @@ import { resolveLoginTarget, safeRedirect } from '@/features/auth/redirect'
 import {
   createAuthMiddleware,
   createLogoutBroadcast,
-  createRefreshSerializer,
 } from '@/shared/http'
 import type { ApiClient } from '@/shared/http'
 
@@ -57,7 +56,6 @@ export function installAuthSession({
       refresh: () => auth.renewSession(),
       onLogout: () => clearAndRedirect(router.currentRoute.value.fullPath),
       coordination: {
-        serializeRefresh: createRefreshSerializer(),
         broadcastLogout: () => logoutBroadcast.broadcast(),
       },
     }),
@@ -97,6 +95,7 @@ export function installAuthSession({
       removeGuard()
       unsubscribe()
       logoutBroadcast.close()
+      auth.dispose()
     },
   }
 }

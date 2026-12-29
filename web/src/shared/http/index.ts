@@ -51,8 +51,8 @@ export type {
   AuthMiddlewareOptions,
   AuthRefreshHandler,
 } from '@wewant/api-client'
-export { createLogoutBroadcast, createRefreshSerializer } from './auth-coordination'
-export type { LogoutBroadcast, RefreshSerializer } from './auth-coordination'
+export { createLogoutBroadcast, createSessionCoordinator } from './auth-coordination'
+export type { LogoutBroadcast, SessionCoordinator } from './auth-coordination'
 export { problemCopy, problemCopyWithRetryAfter } from './problem-copy'
 export {
   ApiProblemError,
