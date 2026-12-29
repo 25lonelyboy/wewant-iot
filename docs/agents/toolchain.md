@@ -13,7 +13,7 @@
 
 ## 命令入口
 
-统一入口只有七条 pnpm 脚本，不引入 make 或 Taskfile：
+统一入口为以下 pnpm 脚本，不引入 make 或 Taskfile：
 
 - `pnpm check:env`：环境自检，核对 Node、pnpm、.NET 与 Go 是否满足钉住版本；Go 版本以 `gateway/go.mod` 的 `toolchain` 为准，缺失或不一致即失败。
 - `pnpm check:content`：内容门，一次性输出全部违规（文件与行号），退出码非零即未通过。
