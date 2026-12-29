@@ -156,6 +156,7 @@
 | `Platform:FactoryId` | 是 | 工厂 UUID，非空 |
 | `Platform:FactoryTimeZone` | 是 | IANA 工厂时区，必须可解析 |
 | `Platform:Cors:AllowedOrigins` | 否 | 跨域来源白名单，空集合不放行任何来源 |
+| `Platform:Http:TrustedProxies` | 否 | 可信入口代理 IP 地址列表（如 `Platform:Http:TrustedProxies:0`）；只有这些来源的 `X-Forwarded-Proto` 与 `X-Forwarded-Host` 生效，空集合不启用转发头处理，非法地址启动失败 |
 | `Platform:MaxRequestBodySizeBytes` | 否 | 请求体上限（字节） |
 | `ConnectionStrings:Platform` | 是 | PostgreSQL 连接串，经环境变量或部署密钥注入 |
 | `Platform:Persistence:ApplyMigrationsOnStartup` | 否 | 启动时在 advisory lock 下应用迁移，默认 `true`；关闭后由部署外部执行 |
@@ -177,6 +178,7 @@
 - 业务端点默认要求认证、健康检查与认证入口（登录、刷新、登出）显式匿名是对外契约承诺；认证方案、Bearer handler、claims 与主体声明、令牌校验、强制改密授权要求与放行元数据、默认与回退授权策略与 401/403 Problem 响应归 PlatformGovernance 并随其组合入口注册（[ADR-0028](../adr/0028-framework-responsibility-and-public-surface.md)）；Framework 只保留通用 HTTP 契约、认证授权中间件接线与通用 `bearerAuth` 方案，管道不放占位策略。认证账号模型、本地登录、令牌与 Cookie、强制改密与认证端点约定见 [ADR-0025](../adr/0025-authentication-and-sessions.md)。
 - 授权拒绝写出授权要求自带的 `Error`；强制改密要求携带 `platform.password-change-required`，其余拒绝回退授权拒绝兜底平台码。
 - 跨域只认配置白名单；HSTS 只在生产启用；请求体上限走 Kestrel 配置。
+- 反向代理转发头只信任 `Platform:Http:TrustedProxies` 配置的入口代理地址，且只采信 `X-Forwarded-Proto` 与 `X-Forwarded-Host`；未配置可信代理时不启用转发头处理，非可信来源的伪造转发头不改变请求协议、主机或安全判定（[ADR-0030](../adr/0030-deployment-baseline.md)）。
 - 错误响应不含堆栈、内部异常消息或敏感字段；未预期异常统一映射为 500。
 - 登录端点按（来源 IP，归一化登录名）每分钟 10 次与来源 IP 每分钟 30 次限速，超限返回 429 ProblemDetails（`platform.too-many-attempts`）并带 `Retry-After`；账号级连续失败退避与本地凭据停用按 [ADR-0025](../adr/0025-authentication-and-sessions.md) 持久化。
 
