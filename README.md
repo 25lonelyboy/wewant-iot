@@ -17,6 +17,7 @@ pnpm check:content
 pnpm check:backend
 pnpm check:contract
 pnpm check:deploy
+pnpm check:e2e
 pnpm check:gateway
 pnpm check:web
 ```

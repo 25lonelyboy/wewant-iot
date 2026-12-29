@@ -14,6 +14,7 @@
     "check:backend": "node tools/check-doc-summary.mjs && node tools/check-backend.mjs",
     "check:contract": "node tools/check-contract.mjs",
     "check:deploy": "node tools/check-deploy.mjs",
+    "check:e2e": "node tools/check-e2e.mjs",
     "check:gateway": "node tools/check-gateway.mjs",
     "check:web": "pnpm --filter @wewant/web --filter @wewant/api-client run check"
   },
