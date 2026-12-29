@@ -8,3 +8,4 @@ TestResults/
 .env.*
 !.env.example
 deploy/compose/certs/
+_scratch/
