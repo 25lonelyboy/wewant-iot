@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -63,6 +64,19 @@ public static class PlatformHttpExtensions
             }
         }));
 
+        // 入口代理转发头只信任显式配置的代理地址；未配置即不启用，不明文采信任何来源的转发头。
+        var trustedProxies = PlatformSecurity.TrustedProxies(builder.Configuration);
+        builder.Services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+            options.KnownProxies.Clear();
+            options.KnownIPNetworks.Clear();
+            foreach (var proxy in trustedProxies)
+            {
+                options.KnownProxies.Add(proxy);
+            }
+        });
+
         // 请求体上限走 Kestrel 限制；测试宿主用 TestServer，该项由部署配置与集成环境验证。
         builder.WebHost.ConfigureKestrel(options =>
             options.Limits.MaxRequestBodySize = PlatformSecurity.MaxRequestBodySizeBytes(builder.Configuration));
@@ -75,6 +89,12 @@ public static class PlatformHttpExtensions
     /// </summary>
     public static IApplicationBuilder UsePlatformHttp(this IApplicationBuilder app)
     {
+        // 转发头先于日志、认证与 HSTS 生效；仅在配置了可信代理时启用，避免空列表时转发头被无条件采信。
+        if (app.ApplicationServices.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value.KnownProxies.Count > 0)
+        {
+            app.UseForwardedHeaders();
+        }
+
         app.UseMiddleware<PlatformRequestLogScopeMiddleware>();
         app.UseExceptionHandler();
         app.UseCors();
