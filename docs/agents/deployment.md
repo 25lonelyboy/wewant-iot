@@ -74,6 +74,12 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
 
    非空库忽略引导管理员配置，后续启动不再需要这三项。若仍需要创建管理员，先修正配置再启动，不要把引导口令长期留在部署环境中。
 
+## 数据卷与配置配对
+
+- 命名卷 `postgres-data` 中的数据与站点身份、签名密钥及数据库凭据绑定：持久化栈必须成对保留该卷与同一份 `deploy/compose/.env`（`Platform__TenantId`、`Platform__FactoryId`、`Platform__Auth__SigningKeyId`/`SigningKey` 与 `POSTGRES_*`）。更换上述配置后不得继续使用旧数据卷，应按新站点重新初始化数据卷与引导管理员。
+- 使用临时配置（部署验收或隔离验证）时必须同时使用独立 Compose 项目名与临时卷，结束后清理，不得连接持久化栈的命名卷；`WEWANT_ENV_FILE` 指向的临时配置只与独立项目名和临时卷配套使用。
+- 清空数据只能显式执行 `docker compose -f deploy/compose/compose.yaml down -v`；常规 `down`、容器重建与 `up -d` 保留命名卷与其中数据。
+
 ## 日常开发
 
 日常开发使用本机工具链（Vite、dotnet 原生运行）；只需数据库时用 Compose 单起 PostgreSQL：
