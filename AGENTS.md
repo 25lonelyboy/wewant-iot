@@ -25,6 +25,7 @@ pnpm check:content  # 内容门：文本卫生、相对链接、ADR 元数据、
 pnpm check:backend  # 后端门：文档摘要格式、还原、构建与测试后端解决方案（含架构测试与禁用 API），零警告
 pnpm check:contract # 契约门：重新生成 OpenAPI 文档与契约类型并与提交物对码，漂移即失败
 pnpm check:deploy   # 部署验收冒烟：构建镜像、隔离启动 Compose 栈并验证入口与认证闭环，结束时清理（需要 Docker）
+pnpm check:e2e      # 端到端门：隔离启动产品同源 HTTPS 入口并运行 Playwright Chromium 用例（需要 Docker 与 Chromium）
 pnpm check:gateway  # 网关门：lint、构建、竞态与禁缓存的测试、漏洞扫描
 pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 ```
@@ -53,6 +54,6 @@ pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 - [docs/agents/domain.md](docs/agents/domain.md) — 领域文档的消费方式
 - [docs/agents/backend.md](docs/agents/backend.md) — 后端规约：单项目模块、切片与跨模块规则、读模型、归属账本、契约、配置与强制约束
 - [docs/agents/database.md](docs/agents/database.md) — 数据库规范：schema 与迁移归属、命名、标识与维度列、类型、删除与并发、迁移、审计差异与真库测试
-- [docs/agents/web.md](docs/agents/web.md) — 前端规约：三层目录与放置决策树、数据获取、实时信封、契约类型、日志与测试门槛
+- [docs/agents/web.md](docs/agents/web.md) — 前端规约：三层目录与放置决策树、数据获取、实时信封、契约类型、日志、测试门槛与浏览器端到端测试
 - [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约：目录职责、依赖方向、装配、配置键、可观测面与测试门槛
 - [docs/agents/deployment.md](docs/agents/deployment.md) — 生产部署实施指南：部署基线拓扑与端口、入口与证书、配置与密钥、首次启动与引导管理员、部署验收与定时检查、备份与恢复、升级与回退、排障与日志、OTel 兼容

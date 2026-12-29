@@ -10,6 +10,7 @@
 - 部署前准备未跟踪的 `deploy/compose/.env` 与部署方提供的证书、私钥（`deploy/compose/certs/server.crt`、`server.key`）；配置缺失或非法、证书缺失或不可读时启动失败。
 - 备份、恢复、升级与回退通过 `docker compose exec` 在 `postgres:17-alpine` 容器内执行 `pg_dump`、`pg_restore`、`psql`，宿主机无需安装 PostgreSQL 客户端；宿主机需有部署运维账号可读写的仓库外备份目录。
 - 部署验收冒烟 `pnpm check:deploy` 需要可用的 Docker（Docker Engine 或 Docker Desktop 与 Compose v2）以及 `openssl`。
+- 端到端测试 `pnpm check:e2e` 需要与部署验收相同的 Docker 与 `openssl`，以及经 `pnpm --filter @wewant/web exec playwright install chromium` 安装的 Chromium（CI 只安装 Chromium）。
 
 ## 拓扑与端口
 
@@ -204,6 +205,13 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
 ### 定时部署检查
 
 独立工作流 `.github/workflows/deploy-check.yml` 的固定作业名为 **部署检查**：仅每日 UTC 定时与 `workflow_dispatch` 手动触发时对主干复用同一条 `pnpm check:deploy`，不随 PR 触发，也不纳入 PR 合并检查或主干保护的必需状态检查。失败时由 `pnpm check:deploy` 输出各容器日志并清理本次隔离栈与临时资源；工作流触发与作业名口径见 [toolchain.md](toolchain.md#钩子与-ci)。
+
+### 部署验收与端到端测试分工
+
+`pnpm check:deploy` 与 `pnpm check:e2e` 复用同一套临时隔离栈编排（临时自签证书、临时配置、空闲端口、独立项目名与临时卷、构建起停、健康等待与清理），不读取或修改 `deploy/compose/.env`、`deploy/compose/certs/` 与已有命名卷，结束时只清理本次项目；两者互不替代：
+
+- `pnpm check:deploy` 是不打开浏览器的部署形态与协议冒烟，用临时自签证书做严格 CA 校验，覆盖 HTTPS 入口健康、认证/刷新/登出 Cookie 契约与数据库回环端口可连接，按每日定时与手动触发运行。
+- `pnpm check:e2e` 经同源 HTTPS 入口运行真实 Chromium 黑盒用例，只在测试上下文放宽临时自签证书的信任校验，保留 HTTPS 协议与 `Secure` Cookie 语义；覆盖浏览器独有的 Cookie 执行、真实路由与刷新后会话恢复、跨标签刷新串行与登出同步等行为。每次运行从空库开始，临时配置的引导管理员由全局 setup 完成一次强制改密后作为只读基线；失败时保留 Playwright trace、失败截图与 api/web/postgres 容器日志到系统临时目录并打印路径（CI 作为 artifact 上传），成功不留产物，结束时清理隔离栈与临时目录。分层判据、数据规则与选择器契约见 [web.md](web.md#浏览器端到端测试) 与 [ADR-0031](../adr/0031-browser-end-to-end-testing.md)。
 
 ## 备份与恢复
 

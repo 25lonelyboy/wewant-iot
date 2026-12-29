@@ -10,9 +10,11 @@
     "test:unit": "vitest",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
+    "type-check:e2e": "tsc -p tsconfig.e2e.json",
     "check": "pnpm run type-check && pnpm run lint:check && pnpm run test:unit --run && pnpm run build",
     "lint": "oxlint . --fix && eslint . --fix --cache",
     "lint:check": "oxlint . --deny-warnings && eslint . --max-warnings=0",
+    "lint:e2e": "oxlint e2e --deny-warnings && eslint e2e playwright.config.ts --max-warnings=0",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
     "format": "prettier --write src/"
@@ -26,6 +28,7 @@
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tsconfig/node24": "^24.0.6",
     "@types/node": "^24.19.5",
     "@vitejs/plugin-vue": "^6.1.1",
@@ -37,6 +40,7 @@
     "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-boundaries": "^7.4.5",
     "eslint-plugin-oxlint": "~1.97.0",
+    "eslint-plugin-playwright": "^2.12.3",
     "eslint-plugin-vue": "~10.13.0",
     "jiti": "^2.7.0",
     "jsdom": "^29.1.1",

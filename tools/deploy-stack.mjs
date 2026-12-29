@@ -35,6 +35,7 @@ export function createDeployStack(options = {}) {
   let currentChild = null;
   let cleanupStarted = false;
   const cleanupErrors = [];
+  const signalCleanups = [];
 
   function runCapture(command, args, runOptions = {}) {
     return new Promise((resolve) => {
@@ -577,8 +578,15 @@ export function createDeployStack(options = {}) {
       }
     }
     cleanup()
-      .then((errors) => {
+      .then(async (errors) => {
         for (const error of errors) errorLog(`清理错误：${error}`);
+        for (const cleanup of signalCleanups) {
+          try {
+            await cleanup();
+          } catch (error) {
+            errorLog(`清理异常：${error.message}`);
+          }
+        }
         process.exit(signal === 'SIGINT' ? 130 : 143);
       })
       .catch((error) => {
@@ -592,6 +600,10 @@ export function createDeployStack(options = {}) {
     process.on('SIGTERM', () => handleSignal('SIGTERM'));
   }
 
+  function registerSignalCleanup(callback) {
+    signalCleanups.push(callback);
+  }
+
   return {
     preflight,
     prepare,
@@ -603,6 +615,7 @@ export function createDeployStack(options = {}) {
     captureServiceLogs,
     cleanup,
     installSignalHandlers,
+    registerSignalCleanup,
     getCleanupErrors: () => cleanupErrors,
     getComposeBaseArgs: () => composeBaseArgs,
     getProject: () => productProject,

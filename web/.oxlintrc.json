@@ -17,6 +17,12 @@
       "rules": {
         "no-console": "off"
       }
+    },
+    {
+      "files": ["e2e/fixtures/**/*.ts"],
+      "rules": {
+        "no-empty-pattern": "off"
+      }
     }
   ]
 }
