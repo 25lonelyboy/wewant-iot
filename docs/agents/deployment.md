@@ -126,6 +126,17 @@ docker compose -f deploy/compose/compose.yaml up -d postgres
 
 - 停止与重建：`docker compose -f deploy/compose/compose.yaml down` 停止并删除容器但保留命名卷；`up -d` 重建容器后数据仍在命名卷中。
 
+## 部署验收
+
+`pnpm check:deploy` 是产品栈的黑盒部署验收冒烟，需要可用的 Docker（Docker Engine 或 Docker Desktop 与 Compose v2）以及用于生成临时自签证书的 `openssl`：
+
+- 从源码构建 `wewant-iot/api` 与 `wewant-iot/web` 镜像；
+- 在操作系统临时目录生成临时部署配置：临时自签证书（`CN=localhost`，SAN 覆盖 `localhost` 与 `127.0.0.1`，只读挂载到入口容器）、随机 ES256 签名密钥、临时租户与工厂 UUID、临时引导管理员用户名与随机口令、临时 PostgreSQL 凭据、空闲的宿主机 HTTPS 与 PostgreSQL 回环端口、不与现有 Docker 网络冲突的内部子网与入口固定地址；
+- 以独立的 Compose 项目名（`wewant-iot-smoke-<随机>`）、隔离端口与临时命名卷启动隔离栈，不读取或修改 `deploy/compose/.env`、`deploy/compose/certs/` 与任何已有部署的容器、网络或数据卷；临时证书只读挂载到入口容器，不落入 `deploy/compose/certs/`，也不改动基线 `compose.yaml`；
+- 等待 `postgres` healthy → `api` healthy → `web` running 后，使用临时自签证书做 CA 校验（不关闭证书校验）经 HTTPS 入口断言：`GET /health/live` 与 `GET /health/ready` 返回 200；引导管理员 `POST /api/v1/auth/login` 返回 200 的 `SessionGrant` 并设置 `__Secure-wewant_refresh`（`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/v1/auth`）；同源 Origin 下 `POST /api/v1/auth/refresh` 返回 200 并轮换 Cookie；`POST /api/v1/auth/logout` 返回 204 并清除 Cookie；宿主机回环临时端口可连接 PostgreSQL；
+- 任一步骤失败时输出本次隔离项目的各容器状态与日志，以定位入口代理、API 启动或健康检查问题；
+- 无论成功、失败或中断，结束时只针对本次隔离项目停止并删除容器、网络与临时卷，并删除临时目录与临时证书/配置。运行后本机不应残留本次冒烟的项目资源。
+
 ## 覆盖边界
 
-Compose 编排与本文覆盖 Web 同源 HTTPS 入口、证书挂载、API 与 PostgreSQL 的运行；以下部署基线能力尚未覆盖：部署验收与定时部署检查（#199、#200）、备份恢复与升级回退（#201）。
+Compose 编排与本文覆盖 Web 同源 HTTPS 入口、证书挂载、API 与 PostgreSQL 的运行与部署验收；以下部署基线能力尚未覆盖：定时部署检查工作流（#200）、备份恢复与升级回退（#201）。
