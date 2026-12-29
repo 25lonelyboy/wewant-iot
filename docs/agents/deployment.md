@@ -20,7 +20,7 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
 | `postgres` | `127.0.0.1:5432`，仅部署机回环可达，供本机工具连接查看 | `.env` 的 `POSTGRES_PORT` 改端口；`POSTGRES_BIND_ADDRESS` 改绑定地址。绑定到非回环地址会把数据库暴露到网络，须按现场网络策略配套防火墙与访问控制 |
 | `api` | 不发布宿主机端口，仅在 Compose 网络内以 `api:8080` 访问 | 基线不提供对外发布端口；部署验收或排障在容器内访问 |
 
-内部网络使用 `bridge`，子网与三服务固定地址由部署方在 `.env` 中按现场网络规划填写 `WEWANT_NETWORK_SUBNET`、`WEWANT_WEB_IP`、`WEWANT_API_IP`、`WEWANT_POSTGRES_IP`（须落在子网内且互不重复，仓库不内嵌默认网段或地址）；API 的可信代理地址取自 `WEWANT_WEB_IP`。地址冲突或网络策略调整时同步修改这四项并保持互不重复；端口与网段策略按现场网络与防火墙要求调整，不假设固定拓扑。
+内部网络使用 `bridge`，子网与 Web 入口固定地址由部署方在 `.env` 中按现场网络规划填写 `WEWANT_NETWORK_SUBNET` 与 `WEWANT_WEB_IP`（子网与地址由现场分配，仓库不内嵌默认值；Web 地址须落在子网内），API 与 PostgreSQL 地址由 Compose 动态分配；API 的可信代理地址取自 `WEWANT_WEB_IP`。地址冲突或网络策略调整时修改这两项；端口与网段策略按现场网络与防火墙要求调整，不假设固定拓扑。
 
 ## 依赖前提
 
