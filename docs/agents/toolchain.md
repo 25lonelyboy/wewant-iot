@@ -32,7 +32,7 @@
 1. 文本卫生：CRLF、行尾空白、UTF-8 BOM、合并冲突标记、末尾缺换行、Markdown 首行必须是标题。NuGet 写出的 `packages.lock.json` 豁免 CRLF 与末尾缺换行两项，其余照查。
 2. 本地相对链接可解析（指向仓库外或不存在的目标报错）。
 3. ADR 元数据：文件名形态、编号唯一、`status` 枚举、`date` 为真实 `YYYY-MM-DD`。
-4. 文档与机器事实对码：`package.json` 的 `check:*` 脚本、workflow 作业名、commitlint scope 白名单，分别与命令文档、CI 清单、scope 清单一致；每个 `packages/*` 工作区包有同名 scope；每个 `tools/*.mjs` 至少被根 `package.json` 脚本、本文档或其他工具脚本引用。只比对标识符，不检查正文措辞。
+4. 文档与机器事实对码：`package.json` 的 `check:*` 脚本、`.github/workflows/` 下各工作流的作业名、commitlint scope 白名单，分别与命令文档、CI 清单、scope 清单一致；每个 `packages/*` 工作区包有同名 scope；每个 `tools/*.mjs` 至少被根 `package.json` 脚本、本文档或其他工具脚本引用。只比对标识符，不检查正文措辞。
 
 ## 后端强制约束
 
@@ -46,7 +46,9 @@
 ## 钩子与 CI
 
 - 本地 husky 钩子：`commit-msg` 跑 commitlint；`pre-push` 跑内容门。钩子可被绕过，CI 是唯一权威。
-- CI（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）、**契约门**（PR 与主干跑 `pnpm check:contract`）、**网关门**（PR 与主干跑 `pnpm check:gateway`）、**前端门**（PR 与主干跑 `pnpm check:web`）。新增作业需同时改工作流与本行；哪些作业设为必需由主干保护配置决定，不在文档里复述。
+- 质量门（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）、**契约门**（PR 与主干跑 `pnpm check:contract`）、**网关门**（PR 与主干跑 `pnpm check:gateway`）、**前端门**（PR 与主干跑 `pnpm check:web`）。哪些作业设为必需由主干保护配置决定，不在文档里复述。
+- 定时部署检查（`.github/workflows/deploy-check.yml`）的作业名固定为 **部署检查**：仅每日 UTC 定时与 `workflow_dispatch` 手动触发时对主干运行 `pnpm check:deploy`，不随 PR 触发，也不纳入 PR 合并检查或必需状态检查；失败时输出各容器日志，结束时清理本次隔离栈与临时资源。
+- 新增、改名或删除上述任一工作流的作业需同时改工作流与本行，文档对码检查会核对工作流作业名与本清单一致。
 - 分支保护必需检查由人设置；变更后或收尾时用 `gh api repos/{owner}/{repo}/branches/main/protection --jq '.required_status_checks.contexts'` 只读回读核对。
 
 ## 依赖与锁文件

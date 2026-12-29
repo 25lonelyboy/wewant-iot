@@ -136,7 +136,8 @@ docker compose -f deploy/compose/compose.yaml up -d postgres
 - 等待 `postgres` healthy → `api` healthy → `web` running 后，使用临时自签证书做 CA 校验（不关闭证书校验）经 HTTPS 入口断言：`GET /health/live` 与 `GET /health/ready` 返回 200；引导管理员 `POST /api/v1/auth/login` 返回 200 的 `SessionGrant` 并设置 `__Secure-wewant_refresh`（`HttpOnly`、`Secure`、`SameSite=Lax`、`Path=/api/v1/auth`）；同源 Origin 下 `POST /api/v1/auth/refresh` 返回 200 并轮换 Cookie；`POST /api/v1/auth/logout` 返回 204 并清除 Cookie；宿主机回环临时端口可连接 PostgreSQL；
 - 任一步骤失败时输出本次隔离项目的各容器状态与日志，以定位入口代理、API 启动或健康检查问题；
 - 无论成功、失败或中断，结束时只针对本次隔离项目停止并删除容器、网络与临时卷，并删除临时目录与临时证书/配置。运行后本机不应残留本次冒烟的项目资源。
+- 定时部署检查工作流（`.github/workflows/deploy-check.yml`，固定作业名「部署检查」）在每日 UTC 定时与手动触发时复用同一条 `pnpm check:deploy`，不随 PR 触发；触发与作业名口径见 [toolchain.md](toolchain.md#钩子与-ci)。
 
 ## 覆盖边界
 
-Compose 编排与本文覆盖 Web 同源 HTTPS 入口、证书挂载、API 与 PostgreSQL 的运行与部署验收；以下部署基线能力尚未覆盖：定时部署检查工作流（#200）、备份恢复与升级回退（#201）。
+Compose 编排与本文覆盖 Web 同源 HTTPS 入口、证书挂载、API 与 PostgreSQL 的运行与部署验收；以下部署基线能力尚未覆盖：备份恢复与升级回退（#201）。
