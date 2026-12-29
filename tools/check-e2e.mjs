@@ -133,7 +133,8 @@ async function main() {
   try {
     await runStaticChecks();
     runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wewant-iot-e2e-run-'));
-    artifactsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wewant-iot-e2e-artifacts-'));
+    const artifactsBase = process.env.WEWANT_E2E_ARTIFACTS_BASE ?? os.tmpdir();
+    artifactsDir = fs.mkdtempSync(path.join(artifactsBase, 'wewant-iot-e2e-artifacts-'));
     await stack.preflight();
     const context = await stack.prepare();
     await stack.buildImages();
