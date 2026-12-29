@@ -22,6 +22,7 @@
 | `docs/agents/<端>.md` | 该端可执行规则；只写操作口径，不重复 ADR 的理由 |
 | `docs/agents/database.md` | 数据库 schema、命名、类型、租户与工厂列、迁移、审计差异与真库测试约定 |
 | `docs/agents/toolchain.md` | 命令、版本、CI 作业与 scope 等机器事实 |
+| `docs/agents/deployment.md` | 部署基线操作口径：拓扑与端口、配置与密钥填写、首次启动、运行保障 |
 | `AGENTS.md`、`README.md` | 入口指针与最小命令速查，不新增规则 |
 | `GLOSSARY.md` | 术语及其外延 |
 

@@ -1,0 +1,9 @@
+.vs
+**/bin
+**/obj
+**/TestResults
+*.user
+tests
+openapi
+Dockerfile
+.dockerignore
