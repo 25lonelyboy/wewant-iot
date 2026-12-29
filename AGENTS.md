@@ -55,4 +55,4 @@ pnpm check:web      # 前端门：类型检查、lint、单测与构建 Web
 - [docs/agents/database.md](docs/agents/database.md) — 数据库规范：schema 与迁移归属、命名、标识与维度列、类型、删除与并发、迁移、审计差异与真库测试
 - [docs/agents/web.md](docs/agents/web.md) — 前端规约：三层目录与放置决策树、数据获取、实时信封、契约类型、日志与测试门槛
 - [docs/agents/gateway.md](docs/agents/gateway.md) — 网关规约：目录职责、依赖方向、装配、配置键、可观测面与测试门槛
-- [docs/agents/deployment.md](docs/agents/deployment.md) — 部署：部署基线拓扑与端口、配置与密钥、首次启动与引导管理员、部署验收、运行保障
+- [docs/agents/deployment.md](docs/agents/deployment.md) — 生产部署实施指南：部署基线拓扑与端口、入口与证书、配置与密钥、首次启动与引导管理员、部署验收与定时检查、备份与恢复、升级与回退、排障与日志、OTel 兼容
