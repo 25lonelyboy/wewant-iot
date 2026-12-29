@@ -1,4 +1,4 @@
-// 文档与机器事实对码：命令清单、工作流作业名、commitlint scope、工作区包与工具脚本登记。
+// 文档与机器事实对码：命令清单、工作流作业名、部署配置键、commitlint scope、工作区包与工具脚本登记。
 // 只比对标识符，不检查文档正文措辞。
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -101,6 +101,24 @@ for (const toolFile of toolFiles) {
   }
 }
 
+const envKeys = [];
+for (const line of read('deploy/compose/.env.example').split(/\r?\n/)) {
+  const match = /^\s*(?:#\s*)?([^=\s#][^=]*?)\s*=/.exec(line);
+  if (!match) continue;
+  const key = match[1].trim();
+  if (!/^[A-Za-z][A-Za-z0-9_]*(?:__(?:[A-Za-z0-9_]+|<[^>]+>))*$/.test(key)) continue;
+  envKeys.push(key);
+}
+
+const deploymentDoc = read('docs/agents/deployment.md');
+for (const key of envKeys) {
+  const candidates = [key];
+  if (/__\d+$/.test(key)) candidates.push(key.replace(/__\d+$/, '__<序号>'));
+  if (!candidates.some((candidate) => deploymentDoc.includes(candidate))) {
+    report(`docs/agents/deployment.md 的配置键说明缺少 ${key}`);
+  }
+}
+
 if (violations.length > 0) {
   for (const violation of violations) console.error(`- ${violation}`);
   console.error(`文档对码未通过：${violations.length} 项`);
@@ -108,5 +126,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `文档对码通过：${scripts.length} 条命令、${jobNames.length} 个工作流作业、${scopes.length} 个 scope、${packageNames.length} 个工作区包、${toolFiles.length} 个工具脚本。`,
+  `文档对码通过：${scripts.length} 条命令、${jobNames.length} 个工作流作业、${envKeys.length} 个部署配置键、${scopes.length} 个 scope、${packageNames.length} 个工作区包、${toolFiles.length} 个工具脚本。`,
 );

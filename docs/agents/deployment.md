@@ -36,6 +36,7 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
 - 经 HTTPS 入口访问的 `/health/live` 与 `/health/ready` 还会经过 `web` 反向代理；API 不可用时入口返回 5xx（反向代理连接失败为 502），与 API 容器内的本地健康检查分别定位代理层与 API 层。
 - 空库首次启动时引导管理员配置缺失或非法、或数据库在 API 启动时不可连接/迁移失败时，API 宿主启动失败并退出进程，`restart: unless-stopped` 会反复重启该容器；初始启动时 `web` 会等待 `api` 健康后才启动。
 - `restart: unless-stopped` 只重启退出的容器，不对 unhealthy 容器重启；人工 `docker compose stop` 的容器不会被自动拉起。
+- 启动闸门与引导失败条件的实现见 `PlatformGovernanceDatabaseInitializer`（`backend/src/Modules/PlatformGovernance/WeWant.Iot.PlatformGovernance/Persistence/PlatformGovernanceDatabaseInitializer.cs`）与 `BootstrapAdminService`（`backend/src/Modules/PlatformGovernance/WeWant.Iot.PlatformGovernance/Features/Bootstrap/BootstrapAdminService.cs`）；修改启动、迁移或引导行为时同步本节。
 
 ## 入口与证书准备
 
@@ -167,7 +168,7 @@ Compose 栈默认项目名为 `wewant-iot`，包含以下服务，均使用 `res
    docker compose -f deploy/compose/compose.yaml ps
    ```
 
-   `postgres` 变为 healthy 后 `api` 才会启动，`api` 变为 healthy 后 `web` 才会启动。API 启动时在 PostgreSQL advisory lock 下自动应用迁移（`Platform__Persistence__ApplyMigrationsOnStartup` 默认 `true`）；迁移失败、配置缺失或非法时宿主启动失败并退出。空库首次启动按 `Platform__Auth__BootstrapAdmin__Username` 与 `Platform__Auth__BootstrapAdmin__Password` 创建唯一引导管理员并写入审计与安全事件；账号表非空时忽略引导管理员配置。启动与迁移结果可在 `docker compose -f deploy/compose/compose.yaml logs api` 查看。
+   `postgres` 变为 healthy 后 `api` 才会启动，`api` 变为 healthy 后 `web` 才会启动。API 启动时在 PostgreSQL advisory lock 下自动应用迁移（`Platform__Persistence__ApplyMigrationsOnStartup` 默认 `true`）；迁移失败、配置缺失或非法时宿主启动失败并退出。空库首次启动按 `Platform__Auth__BootstrapAdmin__Username` 与 `Platform__Auth__BootstrapAdmin__Password` 创建唯一引导管理员并写入审计与安全事件；账号表非空时忽略引导管理员配置。启动与迁移结果可在 `docker compose -f deploy/compose/compose.yaml logs api` 查看。启动失败条件与源码位置见[健康语义](#健康语义)。
 
 5. 验证运行面（自签证书用 `--cacert deploy/compose/certs/server.crt`，部署方证书按其 CA 校验；入口端口按 `WEB_HTTPS_PORT`，非 443 时把 `https://localhost` 改为 `https://localhost:<端口>`）：
 
