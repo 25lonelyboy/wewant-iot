@@ -1,4 +1,4 @@
-// 文档与机器事实对码：命令清单、CI 作业名、commitlint scope、工作区包与工具脚本登记。
+// 文档与机器事实对码：命令清单、工作流作业名、commitlint scope、工作区包与工具脚本登记。
 // 只比对标识符，不检查文档正文措辞。
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,10 +24,22 @@ for (const doc of ['README.md', 'AGENTS.md', 'docs/agents/toolchain.md']) {
   }
 }
 
-const workflow = read('.github/workflows/quality-gate.yml');
-const jobNames = captureAll(workflow, /^ {4}name:\s*(.+)$/gm).map((name) =>
-  name.trim().replace(/^["']|["']$/g, ''),
-);
+const workflowDir = join(repoRoot, '.github', 'workflows');
+const workflowFiles = readdirSync(workflowDir)
+  .filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'))
+  .sort();
+const jobNames = workflowFiles.flatMap((file) => {
+  const lines = read(`.github/workflows/${file}`).split(/\r?\n/);
+  const start = lines.findIndex((line) => /^jobs:\s*(?:#.*)?$/.test(line));
+  if (start < 0) return [];
+  const names = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) break;
+    const match = /^ {4}name:\s*(.+)$/.exec(line);
+    if (match) names.push(match[1].trim().replace(/^["']|["']$/g, ''));
+  }
+  return names;
+});
 const toolchain = read('docs/agents/toolchain.md');
 const ciSection = toolchain.split('## 钩子与 CI')[1]?.split('\n## ')[0] ?? '';
 const documentedJobs = captureAll(ciSection, /\*\*([^*]+)\*\*/g).map((name) => name.trim());
@@ -96,5 +108,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `文档对码通过：${scripts.length} 条命令、${jobNames.length} 个 CI 作业、${scopes.length} 个 scope、${packageNames.length} 个工作区包、${toolFiles.length} 个工具脚本。`,
+  `文档对码通过：${scripts.length} 条命令、${jobNames.length} 个工作流作业、${scopes.length} 个 scope、${packageNames.length} 个工作区包、${toolFiles.length} 个工具脚本。`,
 );
