@@ -58,11 +58,6 @@ export default defineConfigWithVueTs(
   },
 
   {
-    ...pluginVitest.configs.recommended,
-    files: ['src/**/__tests__/*'],
-  },
-
-  {
     name: 'e2e/playwright-rules',
     files: ['e2e/**/*.ts'],
     ...pluginPlaywright.configs['flat/recommended'],

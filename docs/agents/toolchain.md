@@ -50,6 +50,7 @@
 - 质量门（`.github/workflows/quality-gate.yml`）的作业名固定，供主干保护与必需状态检查引用：**内容门**（PR 与主干都跑）、**提交信息**（PR 校验标题，主干推送校验最新提交）、**后端门**（PR 与主干跑 `pnpm check:backend`）、**契约门**（PR 与主干跑 `pnpm check:contract`）、**网关门**（PR 与主干跑 `pnpm check:gateway`）、**前端门**（PR 与主干跑 `pnpm check:web`）。哪些作业设为必需由主干保护配置决定，不在文档里复述。
 - 定时部署检查（`.github/workflows/deploy-check.yml`）的作业名固定为 **部署检查**：仅每日 UTC 定时与 `workflow_dispatch` 手动触发时对主干运行 `pnpm check:deploy`，不随 PR 触发，也不纳入 PR 合并检查或必需状态检查；失败时输出各容器日志，结束时清理本次隔离栈与临时资源。
 - 端到端门（`.github/workflows/e2e-gate.yml`）的作业名固定为 **端到端门**：PR 在变更路径命中 `web/`、`backend/`、`packages/`、`deploy/`、`tools/`、根清单与锁文件或工作流时触发，推送到主干每次运行；作业只安装 Chromium 并执行 `pnpm check:e2e`，失败时把 trace、失败截图与 api/web/postgres 容器日志作为 artifact 上传，成功不上传。初始不作为必需状态检查；与每日部署检查分工：端到端门覆盖浏览器端到端并随 PR/主干运行，每日部署检查保持独立不纳入 PR 检查。
+- 质量门与端到端门的 PR 触发都不限定目标分支：堆叠 PR 的每一层 PR 打开即运行对应门；推送触发只对主干运行。
 - 新增、改名或删除上述任一工作流的作业需同时改工作流与本行，文档对码检查会核对工作流作业名与本清单一致。
 - 分支保护必需检查由人设置；变更后或收尾时用 `gh api repos/{owner}/{repo}/branches/main/protection --jq '.required_status_checks.contexts'` 只读回读核对。
 
