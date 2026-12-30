@@ -1,0 +1,54 @@
+name: 端到端门
+
+# 独立于质量门与每日部署检查：PR 按变更路径过滤触发，推送到主干每次运行；初始不作为必需状态检查
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'backend/**'
+      - 'packages/**'
+      - 'deploy/**'
+      - 'tools/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/**'
+
+# 只读仓库内容，不授予写权限
+permissions:
+  contents: read
+
+# 同一 PR/ref 的新推送取消过期运行；每次运行的临时项目名、端口与卷独立隔离，不互相踩资源
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-gate:
+    # 固定名，供文档引用；不纳入分支保护必需状态检查
+    name: 端到端门
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 安装 Chromium
+        run: pnpm --filter @wewant/web exec playwright install --with-deps chromium
+      - name: 运行端到端测试
+        env:
+          WEWANT_E2E_ARTIFACTS_BASE: ${{ runner.temp }}
+        run: pnpm run check:e2e
+      - name: 上传端到端失败产物
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-failure-artifacts
+          path: ${{ runner.temp }}/wewant-iot-e2e-artifacts-*
+          if-no-files-found: ignore
+          retention-days: 7
