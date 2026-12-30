@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
-    # edited 让改标题后重新校验，避免开门后改名绕过
+    # 不按目标分支过滤，堆叠 PR 的每一层打开即运行；edited 让改标题后重新校验，避免开门后改名绕过
     types: [opened, synchronize, reopened, edited]
 
 # 质量门各作业只读仓库内容，不授予写权限
