@@ -14,7 +14,7 @@ describe('problemCopy', () => {
     ['platform.current-password-incorrect', '当前密码不正确'],
     ['platform.password-too-short', '新密码太短，请再长一些'],
     ['platform.password-too-long', '新密码太长，请缩短一些'],
-    ['platform.password-blocked', '新密码太常见或容易猜到，请换一个'],
+    ['platform.password-too-weak', '新密码太常见或容易猜到，请换一个'],
     ['platform.password-unchanged', '新密码不能与当前密码相同'],
   ])('maps %s to its Chinese copy', (code, expected) => {
     expect(problemCopy(code)).toBe(expected)

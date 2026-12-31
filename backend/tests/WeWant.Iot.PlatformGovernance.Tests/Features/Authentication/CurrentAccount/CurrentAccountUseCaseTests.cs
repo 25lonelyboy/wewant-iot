@@ -7,6 +7,7 @@ using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthAssertions;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestContext;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.CurrentAccount;
 
@@ -41,6 +42,6 @@ public sealed class CurrentAccountUseCaseTests(PostgresDatabaseFixture database)
                 TenantId,
                 Guid.Parse("00000000-0000-0000-0000-000000000999"),
                 PasswordChangeRequiredFromToken: false));
-        AssertFailed(missing, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
+        AssertFailed(missing, ErrorType.Unauthorized, PlatformProblemCodes.Unauthenticated);
     }
 }

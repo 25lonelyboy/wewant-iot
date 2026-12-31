@@ -14,6 +14,7 @@ using WeWant.Iot.PlatformGovernance.Features.Authentication.Refresh;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthAssertions;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestContext;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.ChangePassword;
 
@@ -131,12 +132,12 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
             await this.auth.RefreshAsync(
                 new RefreshCommand(TenantId, firstLogin.Value.RefreshToken)),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
         AssertFailed(
             await this.auth.RefreshAsync(
                 new RefreshCommand(TenantId, secondLogin.Value.RefreshToken)),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
         var sessionAfterFailures = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()), item => item.Id == currentSessionId);
         Assert.Null(sessionAfterFailures.RevokedAt);
 
@@ -193,7 +194,10 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
                 "wrong-current-password",
                 NewPassword));
 
-        AssertFailed(result, ErrorType.Validation, AuthenticationErrors.CurrentPasswordIncorrect);
+        var error = AssertFailed(result, ErrorType.Validation, AuthenticationErrors.CurrentPasswordIncorrect);
+        Assert.NotNull(error.ValidationErrors);
+        Assert.Equal(["currentPassword"], error.ValidationErrors.Keys);
+        Assert.Equal([error.Message], error.ValidationErrors["currentPassword"]);
         var credential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
         Assert.Equal(StoredHash, credential.PasswordHash);
         Assert.True(credential.MustChangePassword);
@@ -211,7 +215,7 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
     [Theory]
     [InlineData("short")]
     [InlineData("too-long")]
-    [InlineData("blocked")]
+    [InlineData("weak")]
     [InlineData("unchanged")]
     public async Task PasswordChangeMapsPolicyViolationsToStableErrors(string variant)
     {
@@ -219,7 +223,7 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
         {
             "short" => AuthenticationErrors.PasswordTooShort,
             "too-long" => AuthenticationErrors.PasswordTooLong,
-            "blocked" => AuthenticationErrors.PasswordBlocked,
+            "weak" => AuthenticationErrors.PasswordTooWeak,
             "unchanged" => AuthenticationErrors.PasswordUnchanged,
             _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "未知的密码策略拒绝变体。"),
         };
@@ -229,7 +233,7 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
         var newPassword = variant switch
         {
             "too-long" => new string('x', PasswordPolicy.MaximumCodePoints + 1),
-            "blocked" => "1q2w3e4r5t6y7u8i9o0p",
+            "weak" => "1q2w3e4r5t6y7u8i9o0p",
             "unchanged" => Password,
             _ => "short",
         };
@@ -242,7 +246,10 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
                 Password,
                 newPassword));
 
-        AssertFailed(result, ErrorType.Validation, expectedCode);
+        var error = AssertFailed(result, ErrorType.Validation, expectedCode);
+        Assert.NotNull(error.ValidationErrors);
+        Assert.Equal(["newPassword"], error.ValidationErrors.Keys);
+        Assert.Equal([error.Message], error.ValidationErrors["newPassword"]);
         var credential = Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync()));
         Assert.Equal(StoredHash, credential.PasswordHash);
         Assert.True(credential.MustChangePassword);
@@ -265,7 +272,7 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
                 string.Empty,
                 string.Empty));
 
-        var error = AssertFailed(result, ErrorType.Validation, AuthenticationErrors.ValidationFailed);
+        var error = AssertFailed(result, ErrorType.Validation, PlatformProblemCodes.ValidationFailed);
         Assert.NotNull(error.ValidationErrors);
         Assert.Contains("currentPassword", error.ValidationErrors.Keys);
         Assert.Contains("newPassword", error.ValidationErrors.Keys);
@@ -289,7 +296,7 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
                     Password,
                     NewPassword)),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
         Assert.True((await this.auth.LogoutAsync(
             new LogoutCommand(TenantId, login.Value.RefreshToken))).IsSuccess);
 
@@ -302,7 +309,7 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
                     Password,
                     NewPassword)),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
         Assert.True(Assert.Single(await this.auth.QueryAsync(db => db.LocalCredentials.ToListAsync())).MustChangePassword);
     }
 

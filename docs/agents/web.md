@@ -62,7 +62,7 @@
 
 ## 契约与类型
 
-- 请求/响应与错误类型来自 `packages/api-client` 由 `backend/openapi/v1.json` 生成的契约，不手写第二套 DTO；`ProblemDetails` 中 `code` 与 `traceId` 是稳定依赖，业务分支只依赖这两项。稳定错误码的中文文案集中在 `src/shared/http/problem-copy.ts` 的 `problemCopy(code)`，新增错误码与后端规约错误码表同步登记，页面与功能层不散落映射。
+- 请求/响应与错误类型来自 `packages/api-client` 由 `backend/openapi/v1.json` 生成的契约，不手写第二套 DTO；`ProblemDetails` 中 `code` 与 `traceId` 是稳定依赖，业务分支只依赖这两项。稳定错误码的中文文案集中在 `src/shared/http/problem-copy.ts` 的 `problemCopy(code)`，新增错误码与后端错误码声明表及契约枚举同步登记，页面与功能层不散落映射。
 - 时刻用 UTC、毫秒精度、`Z` 结尾的 ISO 8601 字符串；显示经共享时间工具按工厂时区格式化。标识与时间口径见 ADR-0020。
 - Web 与 UniApp 不共享 UI 组件，共享的是契约类型与生成客户端（ADR-0015、ADR-0024）；两端各自装配 `@wewant/api-client`，不复制传输与错误模型。
 - 后端契约变更时，在同一个 PR 内更新功能数据访问 module、类型与回归用例；跨功能复用类型时上移到共享层，不在功能之间互相导入。
@@ -86,7 +86,7 @@
 
 - 在最高可用接缝上测：路由级集成经 `mountApp` 挂载真实路由与布局，网络经应用壳的请求适配器注入假后端；功能级渲染经 `mountFeature` 只挂传入的功能路由。覆盖系统状态页成功与 ProblemDetails 失败、登录与回跳、会话恢复、401 单飞刷新与失败清理、强制改密拦截与回跳、账号菜单与登出清理；传输与错误映射由 `packages/api-client` 单测覆盖，Web 装配测试经客户端工厂覆盖源站与 trace 注入。
 - 测试支持模块按层归属并遵守依赖方向：共享层 `src/shared/testing` 提供 `createFakeBackend()`、契约 fixture 构造器（`problemResponse`、`sessionGrant`、`jsonResponse`、`textResponse`）与 `mountFeature(routes, options)`；装配层 `src/app/testing` 提供 `mountApp(options)` 并转出共享层入口。
-- 假后端按大写方法与精确 pathname 注册响应，同键后注册覆盖先前；按顺序记录收到的全部 `Request`，`requestsTo(pathname)` 按路径筛选；未注册路径返回契约内 `ProblemDetails` 404（`platform.not-found`、`status: 404`、`application/problem+json`）。fixture 构造器返回值受生成的契约类型约束（`SessionGrant`、`ProblemDetails`），不手写第二套形状。
+- 假后端按大写方法与精确 pathname 注册响应，同键后注册覆盖先前；按顺序记录收到的全部 `Request`，`requestsTo(pathname)` 按路径筛选；未注册路径返回契约内 `ProblemDetails` 404（`platform.request-rejected`、`status: 404`、`application/problem+json`）。fixture 构造器返回值受生成的契约类型约束（`SessionGrant`、`ProblemDetails`），不手写第二套形状。
 - `mountApp` 接受 `path`、`session`（默认已登录并预注册刷新返回 `SessionGrant`；`false` 返回未认证 401）、`backend`、`handle(backend)`（在默认注册之后调用，可覆盖任意默认处理）与 `featureManifests`（测试注入覆盖自动发现，默认仍用 `import.meta.glob` 结果）；返回 `app`、`root`、`router`、`backend` 与 `dispose`，挂载后等待路由就绪与下一次渲染，卸载清理应用、当前共享客户端与 DOM 根节点。
 - `mountFeature` 以最小壳（pinia、Vue Query、Element Plus 中文、经 `createWebApiClient` 与 `setWebApiClient` 注入假后端）只挂传入的功能路由，不加载其他功能清单、不安装认证守卫与布局；功能视图可直接渲染并访问当前共享客户端，卸载时清除当前客户端并移除根节点。
 - 路由清单与导航：共享层单测覆盖清单形状、`name`/`path` 重复（含装配层保留路由）与 `collectNavigation` 排序过滤；装配层测试断言默认发现已包含各功能清单路由而无需在 `src/app` 手工导入，并以测试功能清单经 `featureManifests` 注入验证新增功能不改装配层即注册路由、进入布局导航并按 `order` 排序。测试功能清单 fixture 放在 `src/**/__tests__/**` 下，不匹配生产发现模式。
