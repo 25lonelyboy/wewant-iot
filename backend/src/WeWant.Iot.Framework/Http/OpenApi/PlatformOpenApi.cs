@@ -282,7 +282,7 @@ internal static class PlatformOpenApi
     /// 一次声明所有端点共用的形状组件：ProblemDetails 扩展成员、bearerAuth 安全方案、
     /// 分页信封与成功状态码；端点不重复声明，客户端生成只需消费这些组件。
     /// </summary>
-    internal static void AddSharedComponents(OpenApiDocument document)
+    internal static void AddSharedComponents(OpenApiDocument document, ProblemCodeRegistry problemCodes)
     {
         document.Components ??= new OpenApiComponents();
         var components = document.Components;
@@ -290,7 +290,7 @@ internal static class PlatformOpenApi
         components.Responses ??= new Dictionary<string, IOpenApiResponse>();
         components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
 
-        components.Schemas["ProblemDetails"] = ProblemDetailsSchema();
+        components.Schemas["ProblemDetails"] = ProblemDetailsSchema(problemCodes);
         components.SecuritySchemes.TryAdd(BearerSchemeName, new OpenApiSecurityScheme
         {
             Type = SecuritySchemeType.Http,
@@ -378,7 +378,7 @@ internal static class PlatformOpenApi
         },
     };
 
-    private static OpenApiSchema ProblemDetailsSchema()
+    private static OpenApiSchema ProblemDetailsSchema(ProblemCodeRegistry problemCodes)
     {
         var properties = new Dictionary<string, IOpenApiSchema>
         {
@@ -390,7 +390,7 @@ internal static class PlatformOpenApi
         };
         foreach (var member in ProblemContract.ExtensionMembers)
         {
-            properties[member] = ProblemExtensionSchema(member);
+            properties[member] = ProblemExtensionSchema(member, problemCodes);
         }
 
         return new OpenApiSchema
@@ -402,12 +402,13 @@ internal static class PlatformOpenApi
         };
     }
 
-    private static IOpenApiSchema ProblemExtensionSchema(string member) => member switch
+    private static IOpenApiSchema ProblemExtensionSchema(string member, ProblemCodeRegistry problemCodes) => member switch
     {
         ProblemContract.CodeMember => new OpenApiSchema
         {
             Type = JsonSchemaType.String,
             Description = ProblemContract.CodeDescription,
+            Enum = problemCodes.Codes.Select(code => (JsonNode)JsonValue.Create(code.Value)!).ToList(),
         },
         ProblemContract.TraceIdMember => new OpenApiSchema
         {

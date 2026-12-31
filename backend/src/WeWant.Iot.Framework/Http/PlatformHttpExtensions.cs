@@ -31,6 +31,11 @@ public static class PlatformHttpExtensions
     {
         builder.Services.ConfigureHttpJsonOptions(options => PlatformJson.Configure(options.SerializerOptions));
 
+        // 错误码声明按前缀登记，注册表在全部模块装配完成后构建并校验；平台级闭合声明表的平台码以保留前缀先登记。
+        builder.Services.AddSingleton(provider =>
+            new ProblemCodeRegistry(provider.GetServices<ProblemCodeRegistration>()));
+        builder.Services.AddProblemCodes(ProblemCodeRegistry.PlatformPrefix, ProblemContract.PlatformCodeDefinitions);
+
         // 契约文档与端点共用同一套约定：transformer 一次表达错误、枚举、分页、状态码与 traceparent（ADR-0024）。
         builder.Services.AddOpenApi(PlatformOpenApi.DocumentName, PlatformOpenApi.Configure);
         builder.Services.AddSingleton(TimeProvider.System);
@@ -89,6 +94,9 @@ public static class PlatformHttpExtensions
     /// </summary>
     public static IApplicationBuilder UsePlatformHttp(this IApplicationBuilder app)
     {
+        // 模块装配完成后构建并校验错误码注册表：重复、格式、前缀归属、元数据或语义类别冲突在这里让宿主启动失败。
+        app.ApplicationServices.GetRequiredService<ProblemCodeRegistry>();
+
         // 转发头先于日志、认证与 HSTS 生效；仅在配置了可信代理时启用，避免空列表时转发头被无条件采信。
         if (app.ApplicationServices.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value.KnownProxies.Count > 0)
         {

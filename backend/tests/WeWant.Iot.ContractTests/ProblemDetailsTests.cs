@@ -28,14 +28,14 @@ public sealed class ProblemDetailsTests
         Assert.Equal(400, root.GetProperty("status").GetInt32());
         Assert.Equal("Bad Request", root.GetProperty("title").GetString());
         Assert.Equal("Code is required.", root.GetProperty("detail").GetString());
-        Assert.Equal("device_assets.probe_code_required", root.GetProperty("code").GetString());
+        Assert.Equal("probe.code-required", root.GetProperty("code").GetString());
         Assert.Single(root.GetProperty("errors").GetProperty("name").EnumerateArray());
         Assert.Matches("^[0-9a-f]{32}$", root.GetProperty("traceId").GetString()!);
     }
 
     [Theory]
-    [InlineData("/api/v1/probes/missing", HttpStatusCode.NotFound, "device_assets.probe_not_found")]
-    [InlineData(ProbeEndpoints.ConflictRoute, HttpStatusCode.Conflict, "device_assets.probe_code_taken")]
+    [InlineData("/api/v1/probes/missing", HttpStatusCode.NotFound, "probe.not-found")]
+    [InlineData(ProbeEndpoints.ConflictRoute, HttpStatusCode.Conflict, "probe.code-taken")]
     public async Task ExpectedFailuresMapToTheirStatusAndStableCode(string path, HttpStatusCode status, string code)
     {
         await using var host = await ContractTestHost.StartAsync();
@@ -62,7 +62,7 @@ public sealed class ProblemDetailsTests
         var root = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
         Assert.Equal(429, root.GetProperty("status").GetInt32());
         Assert.Equal("Too Many Requests", root.GetProperty("title").GetString());
-        Assert.Equal("device_assets.probe_throttled", root.GetProperty("code").GetString());
+        Assert.Equal("probe.throttled", root.GetProperty("code").GetString());
         Assert.Matches("^[0-9a-f]{32}$", root.GetProperty("traceId").GetString()!);
     }
 

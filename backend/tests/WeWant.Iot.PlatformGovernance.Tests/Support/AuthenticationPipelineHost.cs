@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Kernel.Results;
 using WeWant.Iot.PlatformGovernance.Features.Authentication;
 using WeWant.Iot.PlatformGovernance.Features.Authentication.CurrentAccount;
@@ -28,6 +29,7 @@ internal sealed class AuthenticationPipelineHost : IAsyncDisposable
     internal const string DeniedFallbackRoute = "/test/denied-fallback";
     internal const string CurrentAccountRoute = "/api/v1/auth/me";
     internal const string PermissionDeniedCode = "test.permission-denied";
+    private static readonly ErrorCode PermissionDenied = new(PermissionDeniedCode);
 
     private readonly WebApplication app;
 
@@ -60,6 +62,15 @@ internal sealed class AuthenticationPipelineHost : IAsyncDisposable
         builder.AddPlatformHttp();
 
         new PlatformGovernanceModule().RegisterServices(builder.Services, builder.Configuration);
+        builder.Services.AddProblemCodes(
+            "test",
+            [
+                new ProblemCodeDefinition(
+                    PermissionDenied,
+                    "test",
+                    "The caller lacks the required permission.",
+                    ProblemCodeCategory.Forbidden),
+            ]);
         RemoveDatabaseInitializer(builder.Services);
         builder.Services.RemoveAll<IAccessTokenAuthenticator>();
         builder.Services.AddSingleton<IAccessTokenAuthenticator>(new FakeAccessTokenAuthenticator());
@@ -72,7 +83,7 @@ internal sealed class AuthenticationPipelineHost : IAsyncDisposable
                 .AddRequirements(new ErrorCarryingRequirement(
                     new Error(
                         ErrorType.Forbidden,
-                        PermissionDeniedCode,
+                        PermissionDenied,
                         "The caller lacks the required permission."))));
             options.AddPolicy("plain-denied", policy => policy
                 .RequireAuthenticatedUser()

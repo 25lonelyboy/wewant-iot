@@ -174,8 +174,11 @@ export interface components {
             detail?: string;
             /** Format: uri */
             instance?: string;
-            /** @description Stable <module>.<scenario> code; never reused and never localized. */
-            code: string;
+            /**
+             * @description Stable <module>.<scenario> code; never reused and never localized.
+             * @enum {string}
+             */
+            code: "platform.current-password-incorrect" | "platform.forbidden" | "platform.invalid-credentials" | "platform.malformed-request" | "platform.password-blocked" | "platform.password-change-required" | "platform.password-too-long" | "platform.password-too-short" | "platform.password-unchanged" | "platform.request-rejected" | "platform.too-many-attempts" | "platform.unauthenticated" | "platform.unexpected" | "platform.validation-failed";
             /** @description W3C trace id of the request; use it to correlate server logs. */
             traceId: string;
             /** @description Field name to messages; present on validation failures. */

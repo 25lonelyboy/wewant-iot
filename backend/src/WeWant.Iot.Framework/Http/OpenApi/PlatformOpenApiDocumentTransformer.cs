@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.Framework.Http.OpenApi;
 
@@ -53,7 +54,9 @@ internal sealed class PlatformOpenApiDocumentTransformer : IOpenApiDocumentTrans
             });
         }
 
-        PlatformOpenApi.AddSharedComponents(document);
+        PlatformOpenApi.AddSharedComponents(
+            document,
+            context.ApplicationServices.GetRequiredService<ProblemCodeRegistry>());
         PlatformOpenApi.EnsureUniqueOperationIds(document);
         return Task.CompletedTask;
     }

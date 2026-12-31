@@ -476,6 +476,22 @@
             "format": "uri"
           },
           "code": {
+            "enum": [
+              "platform.current-password-incorrect",
+              "platform.forbidden",
+              "platform.invalid-credentials",
+              "platform.malformed-request",
+              "platform.password-blocked",
+              "platform.password-change-required",
+              "platform.password-too-long",
+              "platform.password-too-short",
+              "platform.password-unchanged",
+              "platform.request-rejected",
+              "platform.too-many-attempts",
+              "platform.unauthenticated",
+              "platform.unexpected",
+              "platform.validation-failed"
+            ],
             "type": "string",
             "description": "Stable <module>.<scenario> code; never reused and never localized."
           },

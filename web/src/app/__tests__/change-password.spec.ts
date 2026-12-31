@@ -2,6 +2,7 @@ import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { LogRecord } from '@/shared/logging'
+import type { ErrorCode } from '@/shared/http'
 import { setLogSink } from '@/shared/logging/sink'
 
 import {
@@ -268,7 +269,7 @@ describe('password change flow', () => {
     ['platform.password-blocked', '新密码太常见或容易猜到，请换一个'],
     ['platform.password-unchanged', '新密码不能与当前密码相同'],
     ['platform.validation-failed', '填写内容有误，请检查后重试'],
-  ])('shows the stable Chinese copy for %s', async (code, expectedCopy) => {
+  ] as [ErrorCode, string][])('shows the stable Chinese copy for %s', async (code, expectedCopy) => {
     mounted = await mountApp({
       path: '/change-password',
       handle: (backend) => {

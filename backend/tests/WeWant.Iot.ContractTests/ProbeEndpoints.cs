@@ -48,17 +48,17 @@ internal static class ProbeEndpoints
         app.MapGet(MissingRoute, (HttpContext http) =>
             Result.Fail<Probe>(new Error(
                 ErrorType.NotFound,
-                "device_assets.probe_not_found",
+                ProbeProblemCodes.NotFound,
                 "Probe DEV-0001 does not exist.")).ToResponse(http)).AllowAnonymous();
         app.MapGet(ConflictRoute, (HttpContext http) =>
             Result.Fail<Probe>(new Error(
                 ErrorType.Conflict,
-                "device_assets.probe_code_taken",
+                ProbeProblemCodes.CodeTaken,
                 "Probe code DEV-0001 is already taken.")).ToResponse(http)).AllowAnonymous();
         app.MapPost(ValidationRoute, (ProbeRequest _, HttpContext http) =>
             Result.Fail(new Error(
                 ErrorType.Validation,
-                "device_assets.probe_code_required",
+                ProbeProblemCodes.CodeRequired,
                 "Code is required.",
                 new Dictionary<string, string[]> { ["name"] = ["Code is required."] })).ToResponse(http)).AllowAnonymous();
         app.MapGet(FailureRoute, (HttpContext _) => throw new InvalidOperationException("probe backend exploded")).AllowAnonymous();
@@ -69,7 +69,7 @@ internal static class ProbeEndpoints
             http.Response.Headers.RetryAfter = "7";
             return Result.Fail<Probe>(new Error(
                 ErrorType.TooManyRequests,
-                "device_assets.probe_throttled",
+                ProbeProblemCodes.Throttled,
                 "Probe requests are throttled.")).ToResponse(http);
         }).AllowAnonymous();
         app.MapGet(NonAnonymousRoute, () => Results.Ok(new ProtectedProbe("non-anonymous")));

@@ -26,7 +26,7 @@ describe('fake backend', () => {
     expect(body).toMatchObject({
       type: 'about:blank',
       status: 404,
-      code: 'platform.not-found',
+      code: 'platform.request-rejected',
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
     })
     expect(body.title).toBeTruthy()
@@ -103,23 +103,23 @@ describe('contract fixtures', () => {
   })
 
   it('builds contract ProblemDetails responses with optional fields and headers', async () => {
-    const response = problemResponse(503, 'platform.unavailable', {
-      title: 'Service Unavailable',
-      detail: 'readiness check failed',
+    const response = problemResponse(500, 'platform.unexpected', {
+      title: 'Internal Server Error',
+      detail: 'unexpected failure',
       errors: { field: ['invalid'] },
       headers: { 'retry-after': '45' },
     })
 
-    expect(response.status).toBe(503)
+    expect(response.status).toBe(500)
     expect(response.headers.get('content-type')).toBe('application/problem+json')
     expect(response.headers.get('retry-after')).toBe('45')
     const body = (await response.json()) as ProblemDetails
     expect(body).toEqual({
       type: 'about:blank',
-      title: 'Service Unavailable',
-      status: 503,
-      detail: 'readiness check failed',
-      code: 'platform.unavailable',
+      title: 'Internal Server Error',
+      status: 500,
+      detail: 'unexpected failure',
+      code: 'platform.unexpected',
       traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
       errors: { field: ['invalid'] },
     })

@@ -14,7 +14,7 @@ internal sealed class UnexpectedErrorHandler(ILogger<UnexpectedErrorHandler> log
     /// <summary>
     /// 未预期异常的固定错误码。
     /// </summary>
-    public const string UnexpectedErrorCode = PlatformProblemCodes.Unexpected;
+    public static readonly ErrorCode UnexpectedErrorCode = PlatformProblemCodes.Unexpected;
 
     public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception exception, CancellationToken cancellationToken)
     {

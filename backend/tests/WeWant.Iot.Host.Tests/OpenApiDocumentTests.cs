@@ -19,6 +19,23 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
 {
     private static readonly string[] FailureStatuses = ["400", "401", "403", "404", "405", "409", "413", "415", "429", "500", "503"];
     private static readonly string[] HttpMethodNames = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+    private static readonly string[] RegisteredErrorCodes =
+    [
+        "platform.current-password-incorrect",
+        "platform.forbidden",
+        "platform.invalid-credentials",
+        "platform.malformed-request",
+        "platform.password-blocked",
+        "platform.password-change-required",
+        "platform.password-too-long",
+        "platform.password-too-short",
+        "platform.password-unchanged",
+        "platform.request-rejected",
+        "platform.too-many-attempts",
+        "platform.unauthenticated",
+        "platform.unexpected",
+        "platform.validation-failed",
+    ];
 
     private readonly WebApplicationFactory<Program> factory;
 
@@ -83,6 +100,11 @@ public sealed class OpenApiDocumentTests : IClassFixture<WebApplicationFactory<P
         var properties = components.GetProperty("schemas").GetProperty("ProblemDetails").GetProperty("properties");
 
         Assert.Equal("string", properties.GetProperty("code").GetProperty("type").GetString());
+        Assert.Equal(
+            RegisteredErrorCodes,
+            properties.GetProperty("code").GetProperty("enum").EnumerateArray()
+                .Select(value => value.GetString())
+                .ToArray());
         Assert.Equal("string", properties.GetProperty("traceId").GetProperty("type").GetString());
         Assert.Equal("object", properties.GetProperty("errors").GetProperty("type").GetString());
 

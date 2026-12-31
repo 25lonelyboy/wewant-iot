@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Framework.Identity;
 using WeWant.Iot.Framework.Modules;
 using WeWant.Iot.PlatformGovernance.Adapters.Identity;
@@ -23,6 +24,7 @@ public sealed class PlatformGovernanceModule : IModule
     {
         services.AddPlatformGovernanceAuthentication();
         services.AddPlatformGovernancePersistence();
+        services.AddProblemCodes("platform", AuthenticationErrors.ProblemCodeDefinitions);
 
         services.AddSingleton<UuidV7Generator>();
         services.AddSingleton<IIdentityGenerator>(provider =>

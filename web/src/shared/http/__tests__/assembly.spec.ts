@@ -125,12 +125,12 @@ describe('web api assembly', () => {
   it('maps ProblemDetails to an error carrying status, code and traceId', async () => {
     const client = createWebApiClient({
       fetch: vi.fn<typeof fetch>().mockResolvedValue(
-        problemResponse(503, {
+        problemResponse(500, {
           type: 'about:blank',
-          title: 'Service Unavailable',
-          status: 503,
-          detail: 'readiness check failed',
-          code: 'platform.unavailable',
+          title: 'Internal Server Error',
+          status: 500,
+          detail: 'unexpected failure',
+          code: 'platform.unexpected',
           traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
         }),
       ),
@@ -140,8 +140,8 @@ describe('web api assembly', () => {
 
     expect(error).toBeInstanceOf(ApiProblemError)
     const problem = error as ApiProblemError
-    expect(problem.status).toBe(503)
-    expect(problem.code).toBe('platform.unavailable')
+    expect(problem.status).toBe(500)
+    expect(problem.code).toBe('platform.unexpected')
     expect(problem.traceId).toBe('4bf92f3577b34da6a3ce929d0e0e4736')
   })
 

@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using WeWant.Iot.Framework.Http;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.ContractTests;
 
@@ -30,6 +31,8 @@ internal sealed class ContractTestHost : IAsyncDisposable
     }
 
     internal LogCapture Logs { get; }
+
+    internal ProblemCodeRegistry ProblemCodes => this.app.Services.GetRequiredService<ProblemCodeRegistry>();
 
     internal HttpClient Client => this.app.GetTestClient();
 
@@ -63,6 +66,7 @@ internal sealed class ContractTestHost : IAsyncDisposable
         builder.Logging.AddProvider(new CapturingLoggerProvider(capture));
 
         builder.AddPlatformHttp();
+        builder.Services.AddProblemCodes("probe", ProbeProblemCodes.Definitions);
         configureBuilder?.Invoke(builder);
 
         var app = builder.Build();
