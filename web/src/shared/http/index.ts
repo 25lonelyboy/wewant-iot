@@ -53,7 +53,6 @@ export type {
 } from '@wewant/api-client'
 export { createLogoutBroadcast, createSessionCoordinator } from './auth-coordination'
 export type { LogoutBroadcast, SessionCoordinator } from './auth-coordination'
-export { problemCopy, problemCopyWithRetryAfter } from './problem-copy'
 export {
   ApiProblemError,
   NetworkError,
