@@ -2,9 +2,9 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { describeFailure, presentFailure } from '@/shared/failure'
 import { createLogger } from '@/shared/logging'
 
-import { authErrorCode, authErrorMessage } from './auth-error'
 import { useAuthStore } from './auth-store'
 import { resolveLoginTarget } from './redirect'
 
@@ -29,8 +29,8 @@ async function handleSubmit(): Promise<void> {
     logger.info('auth.login.succeeded', { accountId: grant.account.id })
     await router.replace(resolveLoginTarget(route.query.redirect))
   } catch (error) {
-    logger.warn('auth.login.failed', { code: authErrorCode(error) })
-    errorMessage.value = authErrorMessage(error)
+    logger.warn('auth.login.failed', { failure: describeFailure(error) })
+    errorMessage.value = presentFailure(error).message
   } finally {
     submitting.value = false
   }

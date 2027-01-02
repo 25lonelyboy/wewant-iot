@@ -296,6 +296,190 @@ describe('password change flow', () => {
     })
   })
 
+  it('shows the current password error inline next to the current password field', async () => {
+    mounted = await mountApp({
+      path: '/change-password',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+          .on('POST', '/api/v1/auth/password-changes', () =>
+            problemResponse(400, 'platform.current-password-incorrect', {
+              errors: { currentPassword: ['The current password is incorrect.'] },
+            }),
+          )
+      },
+    })
+    const { root } = mounted
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
+    })
+    await fillPasswords(root, 'current-passphrase-123', 'new-passphrase-12345')
+    submitForm(root)
+
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('[data-testid="change-password-field-error-currentPassword"]')
+          ?.textContent,
+      ).toBe('当前密码不正确')
+    })
+    expect(root.querySelector('[data-testid="change-password-field-error-newPassword"]')).toBeNull()
+    expect(root.querySelector('[data-testid="change-password-error"]')?.textContent?.trim()).toBe(
+      '当前密码不正确',
+    )
+    expect(root.textContent).not.toContain('The current password is incorrect.')
+  })
+
+  it.each([
+    ['platform.password-too-short', '新密码太短，请再长一些'],
+    ['platform.password-too-long', '新密码太长，请缩短一些'],
+    ['platform.password-too-weak', '新密码太常见或容易猜到，请换一个'],
+    ['platform.password-unchanged', '新密码不能与当前密码相同'],
+  ] as [ErrorCode, string][])(
+    'shows %s inline next to the new password field',
+    async (code, expectedCopy) => {
+      mounted = await mountApp({
+        path: '/change-password',
+        handle: (backend) => {
+          backend
+            .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+            .on('POST', '/api/v1/auth/password-changes', () =>
+              problemResponse(400, code, {
+                errors: { newPassword: ['The new password is invalid.'] },
+              }),
+            )
+        },
+      })
+      const { root } = mounted
+      await vi.waitFor(() => {
+        expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
+      })
+      await fillPasswords(root, 'current-passphrase-123', 'new-passphrase-12345')
+      submitForm(root)
+
+      await vi.waitFor(() => {
+        expect(
+          root.querySelector('[data-testid="change-password-field-error-newPassword"]')
+            ?.textContent,
+        ).toBe(expectedCopy)
+      })
+      expect(
+        root.querySelector('[data-testid="change-password-field-error-currentPassword"]'),
+      ).toBeNull()
+      expect(root.textContent).not.toContain('The new password is invalid.')
+    },
+  )
+
+  it('marks both fields for validation failures without showing backend messages', async () => {
+    mounted = await mountApp({
+      path: '/change-password',
+      handle: (backend) => {
+        backend
+          .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+          .on('POST', '/api/v1/auth/password-changes', () =>
+            problemResponse(400, 'platform.validation-failed', {
+              errors: {
+                currentPassword: ['Current password is required.'],
+                newPassword: ['New password is required.'],
+              },
+            }),
+          )
+      },
+    })
+    const { root } = mounted
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
+    })
+    await fillPasswords(root, 'current-passphrase-123', 'new-passphrase-12345')
+    submitForm(root)
+
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('[data-testid="change-password-field-error-currentPassword"]')
+          ?.textContent,
+      ).toBe('填写内容有误，请检查后重试')
+      expect(
+        root.querySelector('[data-testid="change-password-field-error-newPassword"]')
+          ?.textContent,
+      ).toBe('填写内容有误，请检查后重试')
+    })
+    expect(root.querySelector('[data-testid="change-password-error"]')?.textContent?.trim()).toBe(
+      '填写内容有误，请检查后重试',
+    )
+    expect(root.textContent).not.toContain('Current password is required.')
+    expect(root.textContent).not.toContain('New password is required.')
+  })
+
+  it.each([
+    [{ 'retry-after': '30' }, '尝试太频繁，请在 30 秒后重试'],
+    [{}, '尝试太频繁，请稍后再试'],
+  ] as [Record<string, string>, string][])(
+    'uses the retry-after template when password changes are throttled',
+    async (headers, expectedCopy) => {
+      mounted = await mountApp({
+        path: '/change-password',
+        handle: (backend) => {
+          backend
+            .on('POST', '/api/v1/auth/refresh', () => jsonResponse(sessionGrant('token-1')))
+            .on('POST', '/api/v1/auth/password-changes', () =>
+              problemResponse(429, 'platform.too-many-attempts', { headers }),
+            )
+        },
+      })
+      const { root } = mounted
+      await vi.waitFor(() => {
+        expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
+      })
+      await fillPasswords(root, 'current-passphrase-123', 'new-passphrase-12345')
+      submitForm(root)
+
+      await vi.waitFor(() => {
+        expect(root.querySelector('[data-testid="change-password-error"]')?.textContent?.trim()).toBe(
+          expectedCopy,
+        )
+      })
+    },
+  )
+
+  it('shows daily Chinese password policy copy and local validation errors inline', async () => {
+    mounted = await mountApp({ path: '/change-password' })
+    const { root } = mounted
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="change-password-page"]')).not.toBeNull()
+    })
+
+    const policy = root.querySelector('[data-testid="change-password-policy"]')?.textContent ?? ''
+    expect(policy).toContain('15–128 个字符')
+    expect(policy).not.toContain('Unicode')
+    expect(policy).not.toContain('码点')
+
+    submitForm(root)
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('[data-testid="change-password-field-error-currentPassword"]')
+          ?.textContent,
+      ).toBe('请输入当前密码')
+    })
+
+    await typeInto(requireInput(root, 'currentPassword'), 'current-passphrase-123')
+    submitForm(root)
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('[data-testid="change-password-field-error-newPassword"]')
+          ?.textContent,
+      ).toBe('请输入新密码')
+    })
+
+    await typeInto(requireInput(root, 'newPassword'), 'new-passphrase-12345')
+    await typeInto(requireInput(root, 'confirmPassword'), 'different-passphrase-999')
+    submitForm(root)
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector('[data-testid="change-password-field-error-confirmPassword"]')
+          ?.textContent,
+      ).toBe('两次输入的新密码不一致')
+    })
+  })
+
   it('changes the password from the account menu and replaces the in-memory access token', async () => {
     mounted = await mountApp({
       path: '/system-status',
@@ -553,6 +737,13 @@ describe('password change flow', () => {
       expect(browserCookie).not.toContain(value)
     }
     expect(records.some((record) => record.event === 'auth.password-change.failed')).toBe(true)
+    const failedRecord = records.find((record) => record.event === 'auth.password-change.failed')
+    expect(failedRecord?.attributes.failure).toEqual({
+      kind: 'problem',
+      status: 400,
+      code: 'platform.current-password-incorrect',
+      traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+    })
     expect(records.some((record) => record.event === 'auth.password-change.succeeded')).toBe(true)
   })
 })

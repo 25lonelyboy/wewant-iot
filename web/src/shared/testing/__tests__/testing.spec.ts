@@ -2,7 +2,8 @@ import { defineComponent, h } from 'vue'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { RouteRecordRaw } from 'vue-router'
 
-import { getWebApiClient } from '@/shared/http'
+import { getFailureMessages, platformFailureMessages, presentFailure } from '@/shared/failure'
+import { ApiProblemError, getWebApiClient } from '@/shared/http'
 import type { ProblemDetails } from '@/shared/http'
 
 import {
@@ -181,5 +182,63 @@ describe('mountFeature', () => {
     mounted.dispose()
     mounted = undefined
     expect(() => getWebApiClient()).toThrow('共享 HTTP 客户端尚未安装')
+  })
+
+  it('installs platform failure messages by default and clears them on dispose', async () => {
+    const ProbeView = defineComponent({
+      name: 'ProbeView',
+      setup: () => () => h('div', '探针'),
+    })
+
+    mounted = await mountFeature([{ path: '/probe', name: 'probe', component: ProbeView }], {
+      path: '/probe',
+    })
+
+    expect(getFailureMessages()).toBe(platformFailureMessages)
+    expect(
+      presentFailure(
+        new ApiProblemError(500, {
+          type: 'about:blank',
+          title: 'Error',
+          status: 500,
+          code: 'platform.unexpected',
+          traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+        }),
+      ).message,
+    ).toBe('系统出了点问题，请稍后再试')
+
+    mounted.dispose()
+    mounted = undefined
+    expect(() => getFailureMessages()).toThrow('共享失败文案表尚未安装')
+  })
+
+  it('lets a mounted feature inject its own failure message table', async () => {
+    const ProbeView = defineComponent({
+      name: 'ProbeView',
+      setup: () => () => h('div', '探针'),
+    })
+    const customMessages = { 'platform.unexpected': { message: '自定义通用失败' } }
+
+    mounted = await mountFeature([{ path: '/probe', name: 'probe', component: ProbeView }], {
+      path: '/probe',
+      failureMessages: customMessages,
+    })
+
+    expect(getFailureMessages()).toBe(customMessages)
+    expect(
+      presentFailure(
+        new ApiProblemError(500, {
+          type: 'about:blank',
+          title: 'Error',
+          status: 500,
+          code: 'platform.unexpected',
+          traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+        }),
+      ).message,
+    ).toBe('自定义通用失败')
+
+    mounted.dispose()
+    mounted = undefined
+    expect(() => getFailureMessages()).toThrow('共享失败文案表尚未安装')
   })
 })

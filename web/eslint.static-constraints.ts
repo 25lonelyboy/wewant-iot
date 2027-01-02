@@ -8,6 +8,7 @@ export const staticConstraintMessages = {
   httpClient: 'HTTP 请求只能经共享装配模块（src/shared/http）。',
   apiClientImport: '客户端、错误类型与契约类型只能从共享装配模块（src/shared/http）导入。',
   globalFetch: 'HTTP 请求只能经共享装配模块（src/shared/http）。',
+  failurePurity: '失败呈现模块只能做纯数据映射，不得依赖 Vue、Element Plus、功能层与装配层。',
   console: 'console 只能出现在日志 sink（src/shared/logging/sink.ts）。',
 } as const
 
@@ -36,6 +37,28 @@ export const apiClientImportRule = {
     {
       name: '@wewant/api-client',
       message: staticConstraintMessages.apiClientImport,
+    },
+  ],
+}
+
+export const failurePresentationRule = {
+  paths: apiClientImportRule.paths,
+  patterns: [
+    {
+      group: [
+        'vue',
+        'vue/*',
+        'vue-router',
+        'pinia',
+        '@tanstack/vue-query',
+        'element-plus',
+        'element-plus/*',
+        '@/features/*',
+        '@/features/**',
+        '@/app/*',
+        '@/app/**',
+      ],
+      message: staticConstraintMessages.failurePurity,
     },
   ],
 }
@@ -144,6 +167,14 @@ export function createStaticConstraintConfigs(
           httpClientRule,
           consoleRule,
         ],
+      },
+    },
+
+    {
+      name: 'app/failure-pure-data',
+      files: ['src/shared/failure/**/*.{ts,vue}'],
+      rules: {
+        'no-restricted-imports': ['error', failurePresentationRule],
       },
     },
 

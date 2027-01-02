@@ -16,8 +16,10 @@ import {
   browserTimeRule,
   consoleRule,
   createStaticConstraintConfigs,
+  failurePresentationRule,
   globalFetchRule,
   httpClientRule,
+  staticConstraintMessages,
 } from '../../eslint.static-constraints'
 
 import type { Linter } from 'eslint'
@@ -68,12 +70,17 @@ const violationFixtures = [
   ['src/features/feature-a/api-path-template.ts', 'no-restricted-syntax'],
   ['src/features/feature-a/console-global.ts', 'no-restricted-syntax'],
   ['src/features/feature-a/console-bare.ts', 'no-console'],
+  ['src/shared/failure/element-plus-import.ts', 'no-restricted-imports'],
+  ['src/shared/failure/vue-import.ts', 'no-restricted-imports'],
+  ['src/shared/failure/feature-import.ts', 'boundaries/dependencies'],
+  ['src/shared/failure/app-import.ts', 'boundaries/dependencies'],
 ] as const
 
 const compliantFixtures = [
   'src/features/feature-a/api/index.ts',
   'src/features/feature-a/__tests__/api-path.ts',
   'src/shared/logging/sink.ts',
+  'src/shared/failure/compliant.ts',
 ] as const
 
 const require = createRequire(import.meta.url)
@@ -158,6 +165,16 @@ describe('static constraint violation fixtures', () => {
 
     expect(result.messages).toEqual([])
   })
+
+  it.each([
+    'src/shared/failure/element-plus-import.ts',
+    'src/shared/failure/vue-import.ts',
+  ])('%s reports the failure module purity message', async (relativePath) => {
+    const result = await lintFixture(relativePath)
+
+    expect(result.messages).toHaveLength(1)
+    expect(result.messages[0]?.message).toContain(staticConstraintMessages.failurePurity)
+  })
 })
 
 describe('static constraint oxlint bare console', () => {
@@ -187,7 +204,7 @@ describe('static constraint main config wiring', () => {
     return config
   }
 
-  it('enables all six constraints as error on production source paths', async () => {
+  it('enables all static constraints as error on production source paths', async () => {
     const config = await configFor('src/features/auth/LoginView.vue')
 
     expect(ruleSeverity(config, 'no-restricted-globals')).toBe(2)
@@ -196,6 +213,15 @@ describe('static constraint main config wiring', () => {
     expect(ruleOptions(config, 'no-restricted-imports')).toEqual([apiClientImportRule])
     expect(ruleSeverity(config, 'no-restricted-syntax')).toBe(2)
     expect(syntaxSelectors(config)).toEqual(allSyntaxSelectors)
+    expect(ruleSeverity(config, 'boundaries/dependencies')).toBe(2)
+    expect(ruleOptions(config, 'boundaries/dependencies')).toEqual([boundariesDependenciesRule])
+  })
+
+  it('enforces failure presentation purity on the shared failure module', async () => {
+    const config = await configFor('src/shared/failure/index.ts')
+
+    expect(ruleSeverity(config, 'no-restricted-imports')).toBe(2)
+    expect(ruleOptions(config, 'no-restricted-imports')).toEqual([failurePresentationRule])
     expect(ruleSeverity(config, 'boundaries/dependencies')).toBe(2)
     expect(ruleOptions(config, 'boundaries/dependencies')).toEqual([boundariesDependenciesRule])
   })
