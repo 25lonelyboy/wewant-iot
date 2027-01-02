@@ -76,8 +76,8 @@ describe('app shell and system status page', () => {
       path: '/system-status',
       handle: (backend) => {
         backend.on('GET', '/health/ready', () =>
-          problemResponse(503, 'platform.unavailable', {
-            title: 'Service Unavailable',
+          problemResponse(500, 'platform.unexpected', {
+            title: 'Internal Server Error',
             detail: 'readiness check failed',
           }),
         )
@@ -90,7 +90,7 @@ describe('app shell and system status page', () => {
     })
 
     expect(root.querySelector('[data-testid="system-status-error-code"]')?.textContent).toContain(
-      'platform.unavailable',
+      'platform.unexpected',
     )
     expect(
       root.querySelector('[data-testid="system-status-error-trace-id"]')?.textContent,

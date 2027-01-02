@@ -3,10 +3,13 @@ import type { components } from './schema'
 /** RFC 9457 问题响应中平台稳定依赖的成员（ADR-0019）。 */
 export type ProblemDetails = components['schemas']['ProblemDetails']
 
+/** 契约登记的稳定错误码联合类型，取自生成的 ProblemDetails.code 枚举。 */
+export type ErrorCode = ProblemDetails['code']
+
 /** 后端按契约返回的问题响应；业务分支只依赖 code，不解析人类可读消息。 */
 export class ApiProblemError extends Error {
   readonly status: number
-  readonly code: string
+  readonly code: ErrorCode
   readonly traceId: string
   readonly title?: string
   readonly detail?: string

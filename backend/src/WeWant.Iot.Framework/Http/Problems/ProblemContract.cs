@@ -133,6 +133,11 @@ internal static class ProblemContract
             HasErrors: false),
     });
 
+    /// <summary>
+    /// 闭合声明表中全部平台码的去重声明元数据：码、保留前缀、英文说明与语义类别，由公共 HTTP 装配登记进聚合注册表。
+    /// </summary>
+    internal static readonly IReadOnlyList<ProblemCodeDefinition> PlatformCodeDefinitions = BuildPlatformCodeDefinitions();
+
     private static readonly IReadOnlyDictionary<ErrorType, ProblemDeclaration> ByErrorType = BuildErrorTypeMap();
 
     private static readonly IReadOnlyDictionary<int, ProblemDeclaration> ProtocolByStatus =
@@ -182,6 +187,35 @@ internal static class ProblemContract
 
     internal static bool IsDeclaredStatus(int statusCode) =>
         DeclaredStatusCodes.Contains(statusCode);
+
+    private static IReadOnlyList<ProblemCodeDefinition> BuildPlatformCodeDefinitions() =>
+        Declarations
+            .Where(declaration => declaration.Code is not null)
+            .GroupBy(declaration => declaration.Code!.Value, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var categories = group
+                    .Select(declaration => declaration.ErrorType is { } errorType
+                        ? ProblemCodeRegistry.CategoryOf(errorType)
+                        : ProblemCodeCategory.Protocol)
+                    .Distinct()
+                    .ToArray();
+                if (categories.Length != 1)
+                {
+                    throw new InvalidOperationException(
+                        $"同码语义类别冲突：平台码 {group.Key} 在 Problem 闭合声明表中的语义类别不一致。");
+                }
+
+                var description = string.Join(
+                    " ",
+                    group.Select(declaration => declaration.OpenApiDescription).Distinct(StringComparer.Ordinal));
+                return new ProblemCodeDefinition(
+                    group.First().Code!,
+                    ProblemCodeRegistry.PlatformPrefix,
+                    description,
+                    categories[0]);
+            })
+            .ToArray();
 
     private static IReadOnlyDictionary<ErrorType, ProblemDeclaration> BuildErrorTypeMap()
     {

@@ -1,3 +1,5 @@
+using WeWant.Iot.Kernel.Results;
+
 namespace WeWant.Iot.Framework.Http.Problems;
 
 /// <summary>
@@ -6,12 +8,12 @@ namespace WeWant.Iot.Framework.Http.Problems;
 /// </summary>
 public static class PlatformProblemCodes
 {
-    public const string ValidationFailed = "platform.validation-failed";
-    public const string MalformedRequest = "platform.malformed-request";
-    public const string RequestRejected = "platform.request-rejected";
-    public const string Unauthenticated = "platform.unauthenticated";
-    public const string Forbidden = "platform.forbidden";
-    public const string PasswordChangeRequired = "platform.password-change-required";
-    public const string TooManyAttempts = "platform.too-many-attempts";
-    public const string Unexpected = "platform.unexpected";
+    public static readonly ErrorCode ValidationFailed = new ErrorCode("platform.validation-failed");
+    public static readonly ErrorCode MalformedRequest = new ErrorCode("platform.malformed-request");
+    public static readonly ErrorCode RequestRejected = new ErrorCode("platform.request-rejected");
+    public static readonly ErrorCode Unauthenticated = new ErrorCode("platform.unauthenticated");
+    public static readonly ErrorCode Forbidden = new ErrorCode("platform.forbidden");
+    public static readonly ErrorCode PasswordChangeRequired = new ErrorCode("platform.password-change-required");
+    public static readonly ErrorCode TooManyAttempts = new ErrorCode("platform.too-many-attempts");
+    public static readonly ErrorCode Unexpected = new ErrorCode("platform.unexpected");
 }

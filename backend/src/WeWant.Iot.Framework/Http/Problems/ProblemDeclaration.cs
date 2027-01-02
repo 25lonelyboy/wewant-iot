@@ -11,7 +11,7 @@ namespace WeWant.Iot.Framework.Http.Problems;
 internal sealed record ProblemDeclaration(
     ErrorType? ErrorType,
     int StatusCode,
-    string? Code,
+    ErrorCode? Code,
     string Title,
     string OpenApiDescription,
     bool HasErrors,

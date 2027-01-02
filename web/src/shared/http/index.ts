@@ -60,7 +60,7 @@ export {
   TimeoutError,
   UnexpectedResponseError,
 } from '@wewant/api-client'
-export type { ApiClient, ApiHeaderProvider, ProblemDetails } from '@wewant/api-client'
+export type { ApiClient, ApiHeaderProvider, ErrorCode, ProblemDetails } from '@wewant/api-client'
 export type { components, operations, paths } from '@wewant/api-client'
 export type CurrentAccount = components['schemas']['CurrentAccount']
 export type SessionGrant = components['schemas']['SessionGrant']

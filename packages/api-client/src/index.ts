@@ -11,5 +11,5 @@ export type {
 export { createApiClient } from './client'
 export type { ApiClient, ApiClientOptions, ApiHeaderProvider, ApiMiddleware } from './client'
 export { ApiProblemError, NetworkError, TimeoutError, UnexpectedResponseError } from './errors'
-export type { ProblemDetails } from './errors'
+export type { ErrorCode, ProblemDetails } from './errors'
 export type { components, operations, paths } from './schema'

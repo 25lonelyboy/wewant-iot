@@ -7,7 +7,7 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import type { RouteRecordRaw, Router } from 'vue-router'
 
 import { clearWebApiClient, createWebApiClient, setWebApiClient } from '@/shared/http'
-import type { CurrentAccount, ProblemDetails, SessionGrant } from '@/shared/http'
+import type { CurrentAccount, ErrorCode, ProblemDetails, SessionGrant } from '@/shared/http'
 
 export type { CurrentAccount, SessionGrant } from '@/shared/http'
 
@@ -32,7 +32,7 @@ export interface ProblemResponseOptions {
 /** 构造受契约类型约束的 ProblemDetails 响应，供功能与装配测试复用。 */
 export function problemResponse(
   status: number,
-  code: string,
+  code: ErrorCode,
   options: ProblemResponseOptions = {},
 ): Response {
   const body: ProblemDetails = {
@@ -116,7 +116,7 @@ export function createFakeBackend(): FakeBackend {
       const pathname = new URL(request.url).pathname
       const handler = handlers.get(`${request.method.toUpperCase()} ${pathname}`)
       if (!handler) {
-        return problemResponse(404, 'platform.not-found', { title: 'Not Found' })
+        return problemResponse(404, 'platform.request-rejected', { title: 'Not Found' })
       }
       return handler(request)
     },

@@ -32,6 +32,38 @@ public sealed class OpenApiContractTests
     }
 
     [Fact]
+    public async Task ProblemDetailsCodeIsTheSortedEnumOfEveryRegisteredErrorCode()
+    {
+        await using var host = await ContractTestHost.StartAsync();
+        using var document = JsonDocument.Parse(await host.Client.GetStringAsync("/openapi/v1.json"));
+
+        var code = document.RootElement.GetProperty("components").GetProperty("schemas")
+            .GetProperty("ProblemDetails").GetProperty("properties").GetProperty("code");
+        var documented = code.GetProperty("enum").EnumerateArray().Select(value => value.GetString()).ToArray();
+        var registered = host.ProblemCodes.Codes.Select(registeredCode => registeredCode.Value).ToArray();
+
+        Assert.Equal("string", code.GetProperty("type").GetString());
+        Assert.Equal(
+            new[]
+            {
+                "platform.forbidden",
+                "platform.malformed-request",
+                "platform.password-change-required",
+                "platform.request-rejected",
+                "platform.too-many-attempts",
+                "platform.unauthenticated",
+                "platform.unexpected",
+                "platform.validation-failed",
+                "probe.code-required",
+                "probe.code-taken",
+                "probe.not-found",
+                "probe.throttled",
+            },
+            documented);
+        Assert.Equal(registered, documented);
+    }
+
+    [Fact]
     public async Task OperationsUseRouteBasedOperationIdsAndDeclareOptionalTraceParent()
     {
         await using var host = await ContractTestHost.StartAsync();

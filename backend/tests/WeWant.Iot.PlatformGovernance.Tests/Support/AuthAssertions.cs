@@ -32,7 +32,7 @@ internal static class AuthAssertions
         return securityEvent;
     }
 
-    public static Error AssertFailed<T>(Result<T> result, ErrorType type, string code)
+    public static Error AssertFailed<T>(Result<T> result, ErrorType type, ErrorCode code)
     {
         Assert.True(result.IsFailure);
         Assert.Equal(type, result.Error!.Type);
@@ -40,7 +40,7 @@ internal static class AuthAssertions
         return result.Error;
     }
 
-    public static Error AssertFailed(Result result, ErrorType type, string code)
+    public static Error AssertFailed(Result result, ErrorType type, ErrorCode code)
     {
         Assert.True(result.IsFailure);
         Assert.Equal(type, result.Error!.Type);

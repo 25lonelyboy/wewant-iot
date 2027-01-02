@@ -2,6 +2,7 @@ import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { LogRecord } from '@/shared/logging'
+import type { ErrorCode } from '@/shared/http'
 import { setLogSink } from '@/shared/logging/sink'
 
 import {
@@ -143,7 +144,7 @@ describe('web authentication flow', () => {
     ['platform.invalid-credentials', 401, {}, '登录名或密码不正确'],
     ['platform.validation-failed', 400, {}, '填写内容有误，请检查后重试'],
     ['platform.too-many-attempts', 429, { 'retry-after': '45' }, '尝试太频繁，请在 45 秒后重试'],
-  ])(
+  ] as [ErrorCode, number, Record<string, string>, string][])(
     'shows the stable Chinese copy for %s',
     async (code, status, headers, expectedCopy) => {
       mounted = await mountApp({
@@ -278,7 +279,7 @@ describe('web authentication flow', () => {
               return problemResponse(401, 'platform.unauthenticated')
             }
             if (authorization === 'Bearer token-2') return textResponse('Healthy')
-            return problemResponse(404, 'platform.not-found')
+            return problemResponse(404, 'platform.request-rejected')
           })
       },
     })

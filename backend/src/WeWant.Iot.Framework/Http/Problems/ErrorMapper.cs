@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using WeWant.Iot.Framework.Http.RequestContext;
 using WeWant.Iot.Kernel.Results;
 
@@ -16,6 +17,7 @@ internal static class ErrorMapper
         ArgumentNullException.ThrowIfNull(error);
         ArgumentNullException.ThrowIfNull(http);
 
+        http.RequestServices.GetRequiredService<ProblemCodeRegistry>().ValidateError(error.Code, error.Type);
         var declaration = ProblemContract.For(error.Type);
         var problem = new ProblemDetails
         {
@@ -23,7 +25,7 @@ internal static class ErrorMapper
             Title = declaration.Title,
             Detail = error.Message,
         };
-        problem.Extensions[ProblemContract.CodeMember] = error.Code;
+        problem.Extensions[ProblemContract.CodeMember] = error.Code.Value;
         problem.Extensions[ProblemContract.TraceIdMember] = RequestTrace.Resolve(http);
 
         if (declaration.HasErrors && error.ValidationErrors is { Count: > 0 } validationErrors)
@@ -39,6 +41,9 @@ internal static class ErrorMapper
         ArgumentNullException.ThrowIfNull(http);
 
         var declaration = ProblemContract.ForProtocolFailure(statusCode);
+        var code = declaration.Code
+            ?? throw new InvalidOperationException($"协议级失败状态 {statusCode} 的声明行缺少平台规范码。");
+        http.RequestServices.GetRequiredService<ProblemCodeRegistry>().ValidateProtocolCode(code);
         var problem = new ProblemDetails
         {
             Status = declaration.StatusCode,
@@ -46,8 +51,7 @@ internal static class ErrorMapper
             Detail = declaration.Detail
                 ?? throw new InvalidOperationException($"协议级失败状态 {statusCode} 的声明行缺少 wire detail。"),
         };
-        problem.Extensions[ProblemContract.CodeMember] = declaration.Code
-            ?? throw new InvalidOperationException($"协议级失败状态 {statusCode} 的声明行缺少平台规范码。");
+        problem.Extensions[ProblemContract.CodeMember] = code.Value;
         problem.Extensions[ProblemContract.TraceIdMember] = RequestTrace.Resolve(http);
         return problem;
     }

@@ -209,12 +209,20 @@ public sealed class ChangePasswordUseCaseTests(PostgresDatabaseFixture database)
     }
 
     [Theory]
-    [InlineData("short", AuthenticationErrors.PasswordTooShort)]
-    [InlineData("too-long", AuthenticationErrors.PasswordTooLong)]
-    [InlineData("blocked", AuthenticationErrors.PasswordBlocked)]
-    [InlineData("unchanged", AuthenticationErrors.PasswordUnchanged)]
-    public async Task PasswordChangeMapsPolicyViolationsToStableErrors(string variant, string expectedCode)
+    [InlineData("short")]
+    [InlineData("too-long")]
+    [InlineData("blocked")]
+    [InlineData("unchanged")]
+    public async Task PasswordChangeMapsPolicyViolationsToStableErrors(string variant)
     {
+        var expectedCode = variant switch
+        {
+            "short" => AuthenticationErrors.PasswordTooShort,
+            "too-long" => AuthenticationErrors.PasswordTooLong,
+            "blocked" => AuthenticationErrors.PasswordBlocked,
+            "unchanged" => AuthenticationErrors.PasswordUnchanged,
+            _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "未知的密码策略拒绝变体。"),
+        };
         await this.auth.LoginAsync(
             new LoginCommand(TenantId, "alice", Password));
         var sessionId = Assert.Single(this.auth.AccessTokenIssuer.Requests).SessionId;

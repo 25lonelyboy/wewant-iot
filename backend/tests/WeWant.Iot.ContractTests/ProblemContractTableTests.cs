@@ -1,3 +1,4 @@
+using System.Reflection;
 using WeWant.Iot.Framework.Http.Problems;
 using WeWant.Iot.Kernel.Results;
 
@@ -88,7 +89,7 @@ public sealed class ProblemContractTableTests
 
         foreach (var (type, statusCode, code, title) in ExpectedErrorRows)
         {
-            var declaration = Assert.Single(errorRows, row => row.ErrorType == type && row.Code == code);
+            var declaration = Assert.Single(errorRows, row => row.ErrorType == type && row.Code?.Value == code);
             Assert.Equal(statusCode, declaration.StatusCode);
             Assert.Equal(title, declaration.Title);
         }
@@ -105,14 +106,14 @@ public sealed class ProblemContractTableTests
         foreach (var (statusCode, code, title, hasErrors) in ExpectedProtocolFailures)
         {
             var declaration = Assert.Single(protocolRows, row => row.StatusCode == statusCode);
-            Assert.Equal(code, declaration.Code);
+            Assert.Equal(code, declaration.Code?.Value);
             Assert.Equal(title, declaration.Title);
             Assert.Equal(hasErrors, declaration.HasErrors);
             Assert.False(string.IsNullOrWhiteSpace(declaration.Detail));
 
             var lookup = ProblemContract.ForProtocolFailure(statusCode);
             Assert.Equal(statusCode, lookup.StatusCode);
-            Assert.Equal(code, lookup.Code);
+            Assert.Equal(code, lookup.Code?.Value);
             Assert.Equal(title, lookup.Title);
         }
     }
@@ -122,7 +123,7 @@ public sealed class ProblemContractTableTests
     {
         var actual = ProblemContract.Declarations
             .Where(declaration => declaration.Code is not null)
-            .GroupBy(declaration => declaration.Code!, StringComparer.Ordinal)
+            .GroupBy(declaration => declaration.Code!.Value, StringComparer.Ordinal)
             .ToDictionary(
                 group => group.Key,
                 group => group.Select(declaration => declaration.StatusCode).Order().ToArray(),
@@ -134,5 +135,27 @@ public sealed class ProblemContractTableTests
             Assert.True(actual.ContainsKey(code), $"闭合声明表缺少平台码 {code} 的行。");
             Assert.Equal(statusCodes, actual[code]);
         }
+    }
+
+    [Fact]
+    public void PlatformCodeDefinitionsRegisterEveryFrameworkPlatformCodeOnce()
+    {
+        var declared = typeof(PlatformProblemCodes)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(field => field.FieldType == typeof(ErrorCode))
+            .Select(field => ((ErrorCode)field.GetValue(null)!).Value)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+        var registered = ProblemContract.PlatformCodeDefinitions
+            .Select(definition => definition.Code.Value)
+            .OrderBy(value => value, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(declared, registered);
+        Assert.All(ProblemContract.PlatformCodeDefinitions, definition =>
+        {
+            Assert.Equal(ProblemCodeRegistry.PlatformPrefix, definition.Prefix);
+            Assert.False(string.IsNullOrWhiteSpace(definition.Description));
+        });
     }
 }
