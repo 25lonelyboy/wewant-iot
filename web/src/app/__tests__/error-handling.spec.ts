@@ -113,5 +113,11 @@ describe('global error handling', () => {
     await vi.waitFor(() => {
       expect(router.currentRoute.value.name).toBe('route-error')
     })
+    await vi.waitFor(() => {
+      expect(mounted?.root.textContent).toContain('页面加载失败')
+    })
+    expect(mounted.root.textContent).toContain('请稍后重试，或返回首页继续。')
+    expect(mounted.root.textContent).not.toContain('navigation failed')
+    expect(JSON.stringify(records)).not.toContain('secret')
   })
 })
