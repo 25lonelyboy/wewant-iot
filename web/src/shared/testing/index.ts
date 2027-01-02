@@ -6,6 +6,8 @@ import { createApp, defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import type { RouteRecordRaw, Router } from 'vue-router'
 
+import { clearFailureMessages, platformFailureMessages, setFailureMessages } from '@/shared/failure'
+import type { PartialFailureMessages } from '@/shared/failure'
 import { clearWebApiClient, createWebApiClient, setWebApiClient } from '@/shared/http'
 import type { CurrentAccount, ErrorCode, ProblemDetails, SessionGrant } from '@/shared/http'
 
@@ -137,6 +139,7 @@ export interface MountFeatureOptions {
   path?: string
   backend?: FakeBackend
   handle?: (backend: FakeBackend) => void
+  failureMessages?: PartialFailureMessages
 }
 
 export interface MountedFeature {
@@ -172,6 +175,8 @@ export async function mountFeature(
 
   const client = createWebApiClient({ fetch: backend.fetch })
   setWebApiClient(client)
+  const failureMessages = options.failureMessages ?? platformFailureMessages
+  setFailureMessages(failureMessages)
 
   const rootComponent = defineComponent({
     name: 'FeatureTestRoot',
@@ -195,6 +200,7 @@ export async function mountFeature(
     disposed = true
     app.unmount()
     clearWebApiClient(client)
+    clearFailureMessages(failureMessages)
     root.remove()
   }
 

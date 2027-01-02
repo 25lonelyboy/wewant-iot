@@ -5,6 +5,7 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import type { Router } from 'vue-router'
 
+import { clearFailureMessages, setFailureMessages } from '@/shared/failure'
 import {
   clearWebApiClient,
   createWebApiClient,
@@ -15,6 +16,7 @@ import type { WebApiClientOptions } from '@/shared/http'
 import App from './App.vue'
 import { authSessionKey, installAuthSession } from './auth-session'
 import { installGlobalErrorHandling } from './error-handling'
+import { failureMessages } from './failure-messages'
 import { createAppQueryClient } from './query-client'
 import { createAppRouter } from './router'
 
@@ -31,6 +33,7 @@ export function createAppShell(options: CreateAppShellOptions = {}) {
   const client = createWebApiClient(options.requestAdapter)
 
   setWebApiClient(client)
+  setFailureMessages(failureMessages)
   installGlobalErrorHandling(app)
 
   app.use(pinia)
@@ -42,6 +45,7 @@ export function createAppShell(options: CreateAppShellOptions = {}) {
   app.onUnmount(() => {
     authSession.dispose()
     clearWebApiClient(client)
+    clearFailureMessages(failureMessages)
   })
   app.use(router)
 

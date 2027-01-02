@@ -144,6 +144,7 @@ describe('web authentication flow', () => {
     ['platform.invalid-credentials', 401, {}, '登录名或密码不正确'],
     ['platform.validation-failed', 400, {}, '填写内容有误，请检查后重试'],
     ['platform.too-many-attempts', 429, { 'retry-after': '45' }, '尝试太频繁，请在 45 秒后重试'],
+    ['platform.too-many-attempts', 429, {}, '尝试太频繁，请稍后再试'],
   ] as [ErrorCode, number, Record<string, string>, string][])(
     'shows the stable Chinese copy for %s',
     async (code, status, headers, expectedCopy) => {
@@ -173,6 +174,29 @@ describe('web authentication flow', () => {
       })
     },
   )
+
+  it('falls back to generic copy when the backend returns an unregistered code', async () => {
+    mounted = await mountApp({
+      path: '/login',
+      session: false,
+      handle: (backend) => {
+        backend.on('POST', '/api/v1/auth/login', () =>
+          problemResponse(500, 'platform.future-code' as ErrorCode),
+        )
+      },
+    })
+    const { root } = mounted
+
+    await typeInto(requireInput(root, 'username'), 'operator')
+    await typeInto(requireInput(root, 'password'), 'wrong-password')
+    root.querySelector<HTMLButtonElement>('button[type="submit"]')?.click()
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('[data-testid="login-error"]')?.textContent?.trim()).toBe(
+        '操作失败，请稍后重试',
+      )
+    })
+  })
 
   it('rejects protocol-relative, external and login-page redirect targets after login', async () => {
     for (const target of ['//evil.example/path', 'https://evil.example/path', '/login/']) {
@@ -446,6 +470,12 @@ describe('web authentication flow', () => {
     const serializedLogs = JSON.stringify(records)
     expect(serializedLogs).not.toContain(password)
     expect(serializedLogs).not.toContain('secret-access-token')
-    expect(records.some((record) => record.event === 'auth.login.failed')).toBe(true)
+    const failedRecord = records.find((record) => record.event === 'auth.login.failed')
+    expect(failedRecord?.attributes.failure).toEqual({
+      kind: 'problem',
+      status: 401,
+      code: 'platform.invalid-credentials',
+      traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+    })
   })
 })
