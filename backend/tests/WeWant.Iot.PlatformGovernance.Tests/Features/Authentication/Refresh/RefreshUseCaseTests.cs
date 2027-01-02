@@ -11,6 +11,7 @@ using WeWant.Iot.PlatformGovernance.Features.Authentication.Refresh;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthAssertions;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestContext;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.Refresh;
 
@@ -80,7 +81,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         var replay = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, oldToken));
 
-        AssertFailed(replay, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
+        AssertFailed(replay, ErrorType.Unauthorized, PlatformProblemCodes.Unauthenticated);
         var revokedSession = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1).AddSeconds(30), revokedSession.RevokedAt);
         Assert.Equal(StableCodes.ToCode(SessionRevocationReason.RefreshReplay), revokedSession.RevocationReason);
@@ -110,7 +111,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         var replay = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, firstToken));
 
-        AssertFailed(replay, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
+        AssertFailed(replay, ErrorType.Unauthorized, PlatformProblemCodes.Unauthenticated);
         var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1).AddSeconds(1), session.RevokedAt);
         Assert.Equal(StableCodes.ToCode(SessionRevocationReason.RefreshReplay), session.RevocationReason);
@@ -126,7 +127,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
             await this.auth.RefreshAsync(
                 new RefreshCommand(TenantId, thirdToken)),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
     }
 
     [Fact]
@@ -146,7 +147,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         var reuse = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, oldToken));
 
-        AssertFailed(reuse, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
+        AssertFailed(reuse, ErrorType.Unauthorized, PlatformProblemCodes.Unauthenticated);
         var session = Assert.Single(await this.auth.QueryAsync(db => db.AuthSessions.ToListAsync()));
         Assert.Equal(Now.AddMinutes(1), session.RevokedAt);
         Assert.Equal(StableCodes.ToCode(SessionRevocationReason.Logout), session.RevocationReason);
@@ -166,7 +167,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         var result = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, login.Value.RefreshToken));
 
-        AssertFailed(result, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
+        AssertFailed(result, ErrorType.Unauthorized, PlatformProblemCodes.Unauthenticated);
         Assert.Single(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
         Assert.Single(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync()));
     }
@@ -192,7 +193,7 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         var expired = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, current));
 
-        AssertFailed(expired, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
+        AssertFailed(expired, ErrorType.Unauthorized, PlatformProblemCodes.Unauthenticated);
     }
 
     [Fact]
@@ -201,16 +202,16 @@ public sealed class RefreshUseCaseTests(PostgresDatabaseFixture database) : IAsy
         AssertFailed(
             await this.auth.RefreshAsync(new RefreshCommand(TenantId, null)),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
         AssertFailed(
             await this.auth.RefreshAsync(new RefreshCommand(TenantId, "never-issued")),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
         AssertFailed(
             await this.auth.RefreshAsync(
                 new RefreshCommand(Guid.Parse("00000000-0000-0000-0000-000000000999"), "never-issued")),
             ErrorType.Unauthorized,
-            AuthenticationErrors.Unauthenticated);
+            PlatformProblemCodes.Unauthenticated);
         Assert.Empty(await this.auth.QueryAsync(db => db.SecurityEvents.ToListAsync()));
         Assert.Empty(await this.auth.QueryAsync(db => db.RefreshTokens.ToListAsync()));
     }

@@ -70,7 +70,7 @@ public sealed class PasswordChangeFlowTests : IClassFixture<WebApplicationFactor
             NewPassword);
         Assert.Equal(HttpStatusCode.BadRequest, wrongCurrent.StatusCode);
         AssertNoStore(wrongCurrent);
-        await AssertProblemAsync(wrongCurrent, 400, "Bad Request", "platform.current-password-incorrect");
+        await AssertProblemAsync(wrongCurrent, 400, "Bad Request", "platform.current-password-incorrect", "currentPassword");
 
         using var logout = await client.SendAsync(Request(
             HttpMethod.Post,
@@ -308,7 +308,7 @@ public sealed class PasswordChangeFlowTests : IClassFixture<WebApplicationFactor
             "1q2w3e4r5t6y7u8i9o0p",
             400,
             "Bad Request",
-            "platform.password-blocked");
+            "platform.password-too-weak");
         await AssertPasswordChangeErrorAsync(
             client,
             login.AccessToken,
@@ -366,7 +366,7 @@ public sealed class PasswordChangeFlowTests : IClassFixture<WebApplicationFactor
         Assert.Equal(status, (int)response.StatusCode);
         AssertNoStore(response);
         AssertNoCookie(response);
-        await AssertProblemAsync(response, status, title, code);
+        await AssertProblemAsync(response, status, title, code, "newPassword");
     }
 
     private async Task<LoginResult> LoginAsync(HttpClient client)
@@ -495,7 +495,8 @@ public sealed class PasswordChangeFlowTests : IClassFixture<WebApplicationFactor
         HttpResponseMessage response,
         int status,
         string title,
-        string code)
+        string code,
+        string? fieldError = null)
     {
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.ToString());
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -504,6 +505,13 @@ public sealed class PasswordChangeFlowTests : IClassFixture<WebApplicationFactor
         Assert.Equal(title, root.GetProperty("title").GetString());
         Assert.Equal(code, root.GetProperty("code").GetString());
         Assert.Matches("^[0-9a-f]{32}$", root.GetProperty("traceId").GetString()!);
+        if (fieldError is not null)
+        {
+            var errors = root.GetProperty("errors");
+            var field = Assert.Single(errors.EnumerateObject());
+            Assert.Equal(fieldError, field.Name);
+            Assert.Equal(root.GetProperty("detail").GetString(), Assert.Single(field.Value.EnumerateArray()).GetString());
+        }
     }
 
     private static JsonElement ReadJwtPayload(string token)

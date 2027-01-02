@@ -162,7 +162,7 @@ internal sealed class ChangePasswordUseCase(
     {
         PasswordPolicyViolation.TooShort => AuthenticationErrors.PasswordTooShortError(),
         PasswordPolicyViolation.TooLong => AuthenticationErrors.PasswordTooLongError(),
-        PasswordPolicyViolation.Blocked => AuthenticationErrors.PasswordBlockedError(),
+        PasswordPolicyViolation.Blocked => AuthenticationErrors.PasswordTooWeakError(),
         PasswordPolicyViolation.Unchanged => AuthenticationErrors.PasswordUnchangedError(),
         _ => throw new ArgumentOutOfRangeException(
             nameof(violation),

@@ -110,28 +110,13 @@
 
 ## 错误码
 
-错误码格式 `<模块>.<场景>`：小写英文、永不复用、永不本地化；平台级通用错误使用保留前缀 `platform`。本表是唯一注册表，新增码在同一 PR 登记并同步前端文案映射。
+错误码格式 `<小写模块>.<kebab 场景>`：小写英文、永不复用、永不本地化与不随意改语义；`platform` 是框架与平台治理共用的保留前缀，其余前缀由单个模块独占。错误码的唯一事实源是代码声明表：框架在 `PlatformProblemCodes` 保留平台码并在公共 HTTP 装配时把闭合声明表的平台码按 `platform` 前缀登记，各模块在所属功能的错误码声明文件（`*ProblemCodes.cs` 或 `*Errors.cs`）声明本模块场景码与登记元数据（码、前缀、英文说明、语义类别），由模块组合根 `RegisterServices` 经 `AddProblemCodes` 登记；`Error.Code` 为类型化 `ErrorCode`，模块写不出未声明的错误码。可机读清单是 `backend/openapi/v1.json` 中 `ProblemDetails.code` 的全量已注册码排序枚举，生成客户端据此得到联合类型；本规约不维护手写错误码表（[ADR-0032](../adr/0032-error-code-contract-and-failure-presentation.md)）。
 
-- `platform.unauthenticated` 只有平台一处定义，平台治理模块引用同一常量。
-- 请求解析失败与带字段级 `errors` 的 `platform.validation-failed` 分开；授权拒绝兜底与 `platform.password-change-required` 分开；路由级失败共用一个平台码，由 HTTP 状态区分具体性质，不按 HTTP 状态逐行扩表。
-- 平台级共用码、授权拒绝兜底码与请求解析失败码的登记随其运行时实现同 PR 完成，本表不为未实现的码预占行；前端文案映射只为有界面分支价值的码写文案，协议级共用码走通用兜底。
-
-| code | 语义 | HTTP |
-|------|------|------|
-| `platform.unexpected` | 未预期异常，响应不含内部细节 | 500 |
-| `platform.unauthenticated` | 认证缺失、请求来源校验失败，或 access/refresh 令牌无效、过期、吊销、重放 | 401 |
-| `platform.malformed-request` | 请求体无法读取或解析，不带字段级 `errors`，与 `platform.validation-failed` 分开 | 400 |
-| `platform.request-rejected` | 路由级失败共用，由 HTTP 状态区分未匹配路由或约束不匹配 404、方法不允许 405、请求体过大 413、媒体类型不支持 415 | 404/405/413/415 |
-| `platform.invalid-credentials` | 本地登录统一失败，不区分账号不存在、密码错误或账号停用 | 401 |
-| `platform.too-many-attempts` | 登录尝试超过频率限制，带 `Retry-After` 指示等待时长 | 429 |
-| `platform.validation-failed` | 请求字段校验失败，带字段级 `errors` | 400 |
-| `platform.forbidden` | 授权拒绝兜底，与 `platform.password-change-required` 分开 | 403 |
-| `platform.password-change-required` | 强制改密态访问受限端点 | 403 |
-| `platform.current-password-incorrect` | 改密时当前密码不正确 | 400 |
-| `platform.password-too-short` | 新密码短于 15 个 Unicode 码点 | 400 |
-| `platform.password-too-long` | 新密码长于 128 个 Unicode 码点 | 400 |
-| `platform.password-blocked` | 新密码命中弱密码清单或账号、产品上下文词 | 400 |
-| `platform.password-unchanged` | 新密码与当前密码相同 | 400 |
+- 注册表装配与校验：`ProblemCodeRegistry` 汇总框架平台码与各模块按前缀登记的声明，在全部模块装配完成后（`UsePlatformHttp` 阶段）构建校验；格式非法、全局重复码、前缀归属冲突（`platform` 外同一前缀只能有一次登记）、元数据缺失或同码语义类别冲突任一失败即宿主启动失败（含测试宿主）。运行时写出 Problem 前再校验码已注册且语义类别一致；架构与静态约束校验 `ErrorCode` 仅在声明文件定义、模块声明的码均由本模块组合根登记、前缀归属与 Framework 公开面账本。
+- 准入规则：纯字段格式、必填与类型校验走 `platform.validation-failed` 加字段 `errors`，不按字段或规则造码；字段消息为英文、面向集成方，界面只按字段键定位、不展示后端英文消息。领域规则拒绝且界面需要不同文案或定位（如密码策略、当前密码错误）可建场景码，并在 400 响应补字段 `errors` 键（字段名为契约字段名）。协议级/框架级失败共用平台码；403/401/429 使用平台通用码；404/409 使用模块语义码（用户文案与资源相关）；503 在首个实现场景时由平台补 `platform.unavailable`，不预占未实现码。同一客户端处理语义的变体不造新码，细节写英文 `detail`。
+- 平台级共用码边界：请求体解析失败 `platform.malformed-request` 与带字段级 `errors` 的 `platform.validation-failed` 分开；授权拒绝兜底 `platform.forbidden` 与 `platform.password-change-required` 分开；路由级失败共用 `platform.request-rejected`，由 HTTP 状态区分未匹配路由或约束不匹配 404、方法不允许 405、请求体过大 413、媒体类型不支持 415；`platform.unauthenticated` 只在 `PlatformProblemCodes` 定义，平台治理模块直接引用同一常量；`platform.too-many-attempts` 保持登录限流语义，非登录通用限流另立平台码。
+- 稳定与变更：同一 `code` 语义不变、永不复用；改名或删除是显式破坏性契约变更，须有充分理由、评审记录与对外说明；未发布前可经评审清理，发布后按 [ADR-0019](../adr/0019-http-contract-and-error-shape.md) 的破坏性变更流程（升主版本或新 ADR）处理，并同步契约产物、前端文案与文档。
+- 存量整理：`platform.password-blocked` 已改名 `platform.password-too-weak`（后端常量、契约枚举、前端文案、测试与文档同步）；五个密码策略类码（当前密码错误、过短、过长、过弱、与当前相同）保留为领域规则码并携带 `errors` 字段键。
 
 ## 标识
 
@@ -221,3 +206,4 @@
 - [ADR-0026：后端工程结构：单项目模块、能力用例切片与跨模块契约边](../adr/0026-backend-module-and-use-case-slices.md)
 - [ADR-0027：内核定位与准入：零框架依赖的跨层契约与词表元数据](../adr/0027-kernel-admission-criteria.md)
 - [ADR-0028：公共技术层职责与公开面：认证管道归平台治理、Problem 契约同源、公开类型账本与目录按关注点拆分](../adr/0028-framework-responsibility-and-public-surface.md)
+- [ADR-0032：错误码契约与统一失败呈现](../adr/0032-error-code-contract-and-failure-presentation.md)

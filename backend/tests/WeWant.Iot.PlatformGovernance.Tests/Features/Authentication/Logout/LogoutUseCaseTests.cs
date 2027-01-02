@@ -10,6 +10,7 @@ using WeWant.Iot.PlatformGovernance.Features.Authentication.Refresh;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthAssertions;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestContext;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.Logout;
 
@@ -48,7 +49,7 @@ public sealed class LogoutUseCaseTests(PostgresDatabaseFixture database) : IAsyn
 
         var refreshAfterLogout = await this.auth.RefreshAsync(
             new RefreshCommand(TenantId, login.Value.RefreshToken));
-        AssertFailed(refreshAfterLogout, ErrorType.Unauthorized, AuthenticationErrors.Unauthenticated);
+        AssertFailed(refreshAfterLogout, ErrorType.Unauthorized, PlatformProblemCodes.Unauthenticated);
 
         Assert.True((await this.auth.LogoutAsync(
             new LogoutCommand(TenantId, login.Value.RefreshToken))).IsSuccess);

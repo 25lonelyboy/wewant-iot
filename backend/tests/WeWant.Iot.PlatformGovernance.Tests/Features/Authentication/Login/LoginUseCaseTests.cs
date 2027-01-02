@@ -14,6 +14,7 @@ using WeWant.Iot.PlatformGovernance.Features.Authentication.Refresh;
 using WeWant.Iot.PlatformGovernance.Tests.Support;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthAssertions;
 using static WeWant.Iot.PlatformGovernance.Tests.Support.AuthenticationTestContext;
+using WeWant.Iot.Framework.Http.Problems;
 
 namespace WeWant.Iot.PlatformGovernance.Tests.Features.Authentication.Login;
 
@@ -124,7 +125,7 @@ public sealed class LoginUseCaseTests(PostgresDatabaseFixture database) : IAsync
         var result = await this.auth.LoginAsync(
             new LoginCommand(TenantId, " ", string.Empty));
 
-        var error = AssertFailed(result, ErrorType.Validation, AuthenticationErrors.ValidationFailed);
+        var error = AssertFailed(result, ErrorType.Validation, PlatformProblemCodes.ValidationFailed);
         Assert.NotNull(error.ValidationErrors);
         Assert.Contains("username", error.ValidationErrors.Keys);
         Assert.Contains("password", error.ValidationErrors.Keys);
